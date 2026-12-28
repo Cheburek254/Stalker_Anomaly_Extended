@@ -26,7 +26,7 @@ function regional(loc,day,section)
     local group=groups[section]
     if not group and section then
         if section:sub(1,8)=="ammo_lz_" then group=groups["ammo_5.45x39_fmj"]
-        elseif section:sub(1,6)=="lz_ak_" then group=groups["prt_i_ammo"] end
+        elseif section:sub(1,6)=="lz_ak_" or section:sub(1,7)=="lz_fit_" then group=groups["prt_i_ammo"] end
     end
     local m=multipliers[group or 0]
     if real_proxies and proxies[section] then m=m*proxies[section] end

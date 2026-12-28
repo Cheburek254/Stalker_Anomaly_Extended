@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живая Зона · Подбор деталей</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111713;color:#e3e7de;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1140px,94%);margin:32px auto 70px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:#c6dab3}small,label{color:#b4cda8;font:600 13px/1.45 Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(34px,5vw,54px);letter-spacing:-.04em;margin:19px 0 0}h2{font-size:23px;margin:6px 0 15px}
+p{color:#c7cfc2;margin:8px 0 14px;max-width:84ch}button,select,input{background:#24332a;color:inherit;padding:10px;border:1px solid #546552;border-radius:4px;font:inherit;max-width:100%}
+button,select,summary{cursor:pointer}button:hover,select:hover{border-color:#e5b46d}select,input{width:100%;margin-top:5px;font:16px system-ui}
+label{flex:1;min-width:172px}.wide{flex:2;min-width:min(100%,310px)}
+section,details,article{border:1px solid #3b4b3b;border-radius:8px;background:#1a231c;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid article{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+article.selected{border-color:#bbd9a8;background:#283b2e}strong,b,output{color:#efc384}button:disabled{opacity:.55;cursor:default}
+output{font-weight:bold;font-size:19px}summary{font-weight:600}code{color:#c4d6c6;overflow-wrap:anywhere}#notice{font-size:14px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}section,details,article{padding:13px}main{margin-top:15px}}
+</style></head>
+<body><main>
+<header><small>Living Zone · 0.15 / Оружейная</small><a href="ammo.html">Сравнить патроны →</a></header>
+<h1>Подбор деталей</h1>
+<p id="count"></p>
+<section><div class="line"><label>Группа<select id="family"><option value="">Все группы</option></select></label>
+<label>Поиск<input id="search" placeholder="АК-74, СВД, m4a1…" type="search"></label>
+<label class="wide">Вариант<select id="gun"></select></label></div>
+<p id="notice"></p>
+<div class="line"><output id="total" aria-live="polite"></output><button id="reset">Вернуть штатные детали</button></div>
+</section>
+<div class="grid" id="kits"></div>
+<details open><summary>Как пользоваться в игре</summary>
+<p>Открой личный тайник из рюкзака и нажми Home для привязки базы. Оставь в нём вещь. Перетащи комплект на оружие в рюкзаке. В радиусе четырёх метров от базы можно менять все детали без инструментов.</p>
+<p>Наведи курсор на оружие в рюкзаке. PgUp показывает группу и активные детали. Home перебирает верхние детали и штатный вариант, End меняет заднюю деталь, Insert переключает рукоять или чехол, PgDn — балансир. Для смены основания сначала сними балансир.</p>
+<p>Тут можно примерить детали без покупки. Цена рассчитана по базовым ценам выбранных комплектов. В игре она зависит от торговца и региона. Указана минимальная ступень поставки. Наличие товара случайно.</p></details>
+<details><summary>Модели в руках и в мире</summary><div id="models"></div>
+<p>Для пар с костью priklad подсчитаны вершины, прямо привязанные к ней. При нуле простого скрытия этой кости может быть недостаточно. На штатных моделях новые детали меняют характеристики. Для визуальной замены нужны подготовленные модели с отдельными костями Living Zone.</p></details>
+</main><script>
+const data=/*DATA*/
+const $=id=>document.getElementById(id)
+const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
+const chosen=new Map()
+$('count').textContent=data.rows.length+' переносные секции · '+Object.keys(data.groups).length+' групп · '+data.kits.length+' комплектов'
+for(const [k,v] of Object.entries(data.groups))$('family').add(new Option(v,k))
+function render(){
+ const row=data.rows.find(r=>r.sec===$('gun').value)
+ const grid=$('kits'),models=$('models')
+ grid.replaceChildren();models.replaceChildren()
+ $('notice').textContent=row?data.groups[row.group]+' · '+row.sec:'Совпадений нет. Измени запрос или группу.'
+ $('total').textContent='Выбрано '+chosen.size+' · '+[...chosen.values()].reduce((s,p)=>s+p.cost,0).toLocaleString('ru-RU')+' ₽'
+ if(!row)return
+ for(const kit of data.kits.filter(p=>p.group===row.group)){
+  const active=chosen.get(kit.slot)===kit
+  const blocked=kit.needs&&chosen.get('top')?.id!==kit.needs
+  const lock=kit.slot==='top'&&chosen.has('side')
+  const box=node('article',''),info=node('div',''),bar=node('div','')
+  bar.className='line';if(active)box.className='selected'
+  info.append(node('small',data.keys[kit.slot]+' / Поставка '+kit.rank),node('h2',kit.name),node('p',kit.desc),node('p',kit.shops.join(' · ')))
+  const btn=node('button',lock?'Сними балансир':blocked?'Нужен «Мост»':active?'Снять':'Установить')
+  btn.disabled=!!(lock||blocked)
+  btn.onclick=()=>{if(active)chosen.delete(kit.slot);else chosen.set(kit.slot,kit);render()}
+  bar.append(node('b',kit.cost.toLocaleString('ru-RU')+' ₽'),btn)
+  box.append(info,bar);grid.append(box)
+ }
+ for(const [k,label] of [['hud','В руках'],['world','В мире']]){
+  models.append(node('h2',label),node('code',row[k]),node('p',(data.models[row[k]]||[]).join(' · ')||'Нет данных о скелете'))
+  if(row[k] in data.weights)models.append(node('p','Вершин с прямой привязкой к priklad — '+(data.weights[row[k]]??'не определено')))
+ }
+ models.append(node('strong',row.ready.length?'Разметка LZ есть для '+row.ready.join(', '):'На этой паре моделей нет разметки LZ'))
+}
+function filter(initial){
+ const norm=s=>s.toLowerCase().replace(/[-_ .]/g,'')
+ const q=norm($('search').value),group=$('family').value
+ $('gun').replaceChildren()
+ for(const r of data.rows){
+  if((!group||group===r.group)&&norm(r.title+' '+r.sec).includes(q))$('gun').add(new Option(r.title+' · '+r.sec,r.sec))
+ }
+ if(initial)$('gun').value=initial
+ chosen.clear();render()
+}
+$('family').onchange=()=>{$('search').value='';filter()}
+$('search').oninput=()=>filter()
+$('gun').onchange=$('reset').onclick=()=>{chosen.clear();render()}
+filter('wpn_ak74')
+</script></body></html>

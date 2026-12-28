@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import ammo_lab
+import fittings
 from economy import parse, lookup, ROOT
 
 OUT=ROOT/'mod/gamedata/configs'
@@ -23,9 +24,7 @@ VENDORS={
 }
 # Entries at the supplied rank and above. Prices are per inherited box.
 SUPPLY={1:'4, 0.65',2:'3, 0.50',3:'2, 0.40',4:'2, 0.24',5:'1, 0.14'}
-PARTS={'lz_ak_cover':('Крышка ствольной коробки АК · «Север»',2800,'На базе. Снижает отклонение камеры при прицеливании.'),
-       'lz_ak_stock':('Приклад АК · «Марш»',3500,'На базе. Смягчает движение камеры при стрельбе от бедра.'),
-       'lz_ak_grip':('Быстросъёмная рукоять АК · «Тропа»',1800,'В поле или на базе. Уменьшает нарастание отклонения камеры.')}
+PARTS=fittings.PARTS
 TRACERS={'545_t','545_bt','556_856','556_856a','76239_t45','76251_m62',
          '76254_t','76254_bt','918_ppt','919_gt','45_laser','57_l191','76225_pt'}
 SHOT={'lz_g12_mag':8,'lz_g12_ex':9,'lz_g12_fl':8,'lz_g12_pir':10}
@@ -64,7 +63,7 @@ def clean_settings(game, new, configs):
             if lines:out+=['',f'![{sec}]',*lines]
     return patches
 
-def generate(game):
+def generate(game, scripts=None):
     report=ammo_lab.scan(game)
     configs={}
     for path in sorted((game/'configs/items/weapons').glob('*.ltx')):
@@ -101,11 +100,16 @@ def generate(game):
                 f'description = st_{sec}_desc',f'cost = {price}',f'tier = {tier}',f'buck_shot = {n}',
                 '4to1_tracer = false','tracer = '+('on' if tracer else 'off'),*damage(row,n)]
         new[sec]=row
-    for key,(name,cost,desc) in PARTS.items():
-        string('st_'+key,name)
-        string('st_'+key+'_desc',desc+' Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.')
+    roster=fittings.roster(configs,report['guns'])
+    if scripts is not None:scripts[fittings.LUA]=fittings.generate(roster)
+    for group,label in fittings.LABELS.items():
+        string('st_lz_family_'+group,label)
+    for key,part in PARTS.items():
+        string('st_'+key,part.name)
+        string('st_'+key+'_desc',part.description+' Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.')
         lines+=['',f'[{key}]:prt_i_ammo',f'inv_name = st_{key}',f'inv_name_short = st_{key}',
-                f'description = st_{key}_desc',f'cost = {cost}','inv_weight = 0.2']
+                f'description = st_{key}_desc',f'cost = {part.cost}',
+                'inv_weight = '+('0.02' if part.group in fittings.CARRY else '0.2')]
     for group in ('guns','upgrades'):
         for sec,w in report[group].items():
             fields=[]
@@ -130,10 +134,13 @@ def generate(game):
         'base':'База привязана к этому тайнику. Радиус работы 4 м.',
         'private':'Нужен собственный тайник из рюкзака.',
         'far':'Для этой детали подойдите к базе. Откройте личный тайник и нажмите Home для привязки.',
-        'incompatible':'Этот комплект подходит только для поддерживаемых АК.',
+        'incompatible':'Несовместимый комплект. Наведите курсор на оружие и нажмите PgUp для проверки группы.',
+        'requires':'Сначала установите модульное основание «Мост» на базе.',
+        'occupied':'Сначала снимите балансир клавишей PgDn.',
+        'default':'Штатная комплектация',
         'failed':'Не удалось изменить оружие. Проверьте версию MT.',
         'missing':'Сначала перетащите комплект на оружие в рюкзаке.',
-        'already':'Комплект уже установлен. Для переключения наведите курсор на АК и нажмите Home, End или Insert.',
+        'already':'Комплект уже установлен. Клавиша переключения указана в описании.',
         'on':'Установлено',
         'off':'Возвращена штатная деталь вместо'
     }.items():string('st_lz_bench_'+k,msg)
@@ -149,9 +156,10 @@ def generate(game):
             if row['family'] not in families or (dealer=='stalker_sidorovich' and n>2):continue
             stock[n].append(f'{key} = {SUPPLY[n]}')
             distributed.add(key)
-        if dealer in ('duty','military','csky_spore','stalker_owl'):
-            for key in PARTS:
-                stock[1 if key.endswith('grip') else 2].append(key+' = 1, 0.65')
+        for key,part in PARTS.items():
+            if dealer in part.shops.split() or dealer=='stalker_owl':
+                if dealer=='stalker_sidorovich' and part.rank>2:continue
+                stock[part.rank].append(key+' = 1, '+('0.35' if dealer=='stalker_owl' else '0.65'))
         rows=[]
         for n,entries in stock.items():
             assert 'supplies_'+str(n) in t
@@ -166,8 +174,11 @@ def generate(game):
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('game',type=Path)
-    for name,payload in generate(cli.parse_args().game).items():
+    scripts={}
+    for name,payload in generate(cli.parse_args().game,scripts).items():
         dest=OUT/name
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_bytes(payload)
         print(name,len(payload))
+    for path,payload in scripts.items():
+        path.write_bytes(payload)

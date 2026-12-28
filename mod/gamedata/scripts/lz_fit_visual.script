@@ -1,0 +1,47 @@
+-- Opt in per weapon section and slot via lz_visual_<slot> = true.
+-- Both skeletons must carry reserved LZ bones. Never toggle native accessory bones.
+local function sync_slot(obj,hud,slot,keys,state)
+    local targets={{name="lz_default_"..slot,visible=true}}
+    for _,key in ipairs(keys) do
+        local active=state[key] and state[key].active or false
+        if active then targets[1].visible=false end
+        targets[#targets+1]={name=key,visible=active}
+    end
+    local seen={}
+    for _,t in ipairs(targets) do
+        local id=obj:get_bone_id(t.name,hud)
+        if not id or id<=0 or id>=65535 or seen[id] or obj:bone_name(id,hud)~=t.name then return false end
+        seen[id]=true
+        t.id=id
+        t.before=obj:bone_visible(id,hud)
+    end
+    local changed={}
+    for _,t in ipairs(targets) do
+        if t.before~=t.visible then
+            changed[#changed+1]=t
+            local ok=pcall(function()
+                obj:set_bone_visible(t.id,t.visible,false,hud)
+                assert(obj:bone_visible(t.id,hud)==t.visible)
+            end)
+            if not ok then
+                for _,prev in ipairs(changed) do
+                    pcall(function() obj:set_bone_visible(prev.id,prev.before,false,hud) end)
+                end
+                return false
+            end
+        end
+    end
+    return true
+end
+
+function sync(obj,state)
+    local group=lz_fittings.groups[obj:section()]
+    if not group or not ini_sys.r_bool_ex then return end
+    for slot,keys in pairs(lz_fittings.slots[group]) do
+        if ini_sys:r_bool_ex(obj:section(),"lz_visual_"..slot) then
+            pcall(sync_slot,obj,false,slot,keys,state or {})
+            local active=db.actor:active_item()
+            if active and active:id()==obj:id() then pcall(sync_slot,obj,true,slot,keys,state or {}) end
+        end
+    end
+end

@@ -8,11 +8,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import build_ammo as build
 import scenarios
 import payload
+import fittings as ft
+import fitting_lab
+import struct
+import tempfile
 
 
 class Arsenal(unittest.TestCase):
     def setUp(self):
-        self.lua=scenarios.engine('lz_bench','lz_ammo','lz_clean_ammo').execute
+        self.lua=scenarios.engine('lz_fittings','lz_fit_visual','lz_bench','lz_ammo','lz_clean_ammo').execute
         self.lua("""
             function noop() end
             db={actor={id=function() return 0 end,level_vertex_id=noop,game_vertex_id=noop,
@@ -66,8 +70,167 @@ class Arsenal(unittest.TestCase):
                 local price=lz_market.regional
                 assert(price(loc,7,"ammo_lz_545_bs")==price(loc,7,"ammo_5.45x39_fmj"))
                 assert(price(loc,3,"lz_ak_grip")==price(loc,3,"prt_i_ammo"))
+                assert(price(loc,3,"lz_fit_pistol_rail")==price(loc,3,"prt_i_ammo"))
             end
         """)
+
+    def test_complete_roster(self):
+        counts=self.lua("""
+            assert(b.bind(bag))
+            local total,installs=0,0
+            for sec,group in pairs(lz_fittings.groups) do
+                total=total+1
+                gun=item(sec,100+total)
+                local props={}
+                local w={}
+                function gun:cast_Weapon() return w end
+                function gun:weight() return props.weight or 1 end
+                function gun:set_weight(x) props.weight=x end
+                local function fit(k)
+                    local spec=lz_fittings.parts[k]
+                    local name=spec.stat
+                    w["Get"..name]=function() return props[name] or 1 end
+                    w["Set"..name]=function(_,x) props[name]=x end
+                    assert(b.drag(item(k,8),gun,3,3) and not objs[8],sec.." "..k)
+                    assert(props[name]==spec.factor,k)
+                    installs=installs+1
+                end
+                for _,slot in ipairs({"top","rear","hold","side"}) do
+                    for _,key in ipairs(lz_fittings.slots[group][slot] or {}) do fit(key) end
+                end
+                b.restore(gun)
+                b.restore(gun)
+                for k,v in pairs(se_load_var(gun:id(),nil,"lz_fittings")) do
+                    local part=lz_fittings.parts[k]
+                    assert(props[part.stat]==(v.active and part.factor or 1))
+                end
+                for _,slot in ipairs({"side","top","rear","hold"}) do
+                    if lz_fittings.slots[group][slot] then assert(b.cycle(gun,slot)) end
+                end
+                for _,v in pairs(props) do assert(v==1) end
+            end
+            return total,installs
+        """)
+        self.assertEqual(counts,(543,531*5+12))
+
+    def test_exclusive_mount_and_dependency(self):
+        self.lua("""
+            assert(b.bind(bag))
+            stat.GetCamMaxAngleVert=function() return stat.v or 1 end
+            stat.SetCamMaxAngleVert=function(_,v) stat.v=v end
+            stat.GetCamStepAngleHorz=function() return stat.h or 1 end
+            stat.SetCamStepAngleHorz=function(_,v) stat.h=v end
+            local rail=item("lz_ak_rail",4)
+            local side=item("lz_ak_balance",5)
+            assert(not b.drag(side,gun,3,3) and objs[5])
+            assert(b.drag(kit,gun,3,3))
+            fail=rail
+            assert(not b.drag(rail,gun,3,3) and objs[4])
+            assert(stat.v==1 and stat.ZoomCamDispersion==0.93)
+            fail=nil
+            assert(b.drag(rail,gun,3,3))
+            assert(stat.v==0.94 and stat.ZoomCamDispersion==1)
+            distance=25
+            assert(b.drag(side,gun,3,3) and stat.h==0.92)
+            distance=1
+            assert(not b.cycle(gun,"top") and not b.change(gun,"lz_ak_cover"))
+            assert(b.cycle(gun,"side") and stat.h==1)
+            assert(b.cycle(gun,"top") and stat.v==1)
+            assert(b.cycle(gun,"top") and stat.ZoomCamDispersion==0.93)
+            assert(b.cycle(gun,"top") and stat.ZoomCamDispersion==1 and stat.v==0.94)
+        """)
+
+    def test_no_cross_fit_or_unknown_prefix(self):
+        self.lua("""
+            assert(b.bind(bag))
+            assert(not b.drag(item("lz_fit_ar_cover",4),gun,3,3) and objs[4])
+            gun=item("wpn_ak74_unknown",5)
+            assert(not b.compatible(gun))
+            assert(not b.drag(kit,gun,3,3) and objs[3])
+            gun=item("mounted_weapon",6)
+            assert(not b.compatible(gun))
+        """)
+
+    def test_visual_pair_and_recovery(self):
+        self.lua("""
+            local names={"lz_default_rear","lz_ak_stock"}
+            local shown={[false]={true,false},[true]={true,false}}
+            local state={lz_ak_stock={active=true}}
+            local enabled,missing,broken,active=false,false,false,gun
+            ini_sys.r_bool_ex=function(_,_,flag) return enabled and flag=="lz_visual_rear" end
+            db.actor.active_item=function() return active end
+            function gun:get_bone_id(name,hud)
+                if missing and name==names[2] then return 65535 end
+                return name==names[1] and 1 or 2
+            end
+            function gun:bone_name(id) return names[id] end
+            function gun:bone_visible(id,hud) return shown[hud][id] end
+            function gun:set_bone_visible(id,v,recursive,hud)
+                assert(not recursive)
+                if broken and id==2 then error("absent") end
+                shown[hud][id]=v
+            end
+            local function check(hud,on)
+                assert(shown[hud][1]==not on and shown[hud][2]==on)
+            end
+            lz_fit_visual.sync(gun,state)
+            check(true,false);check(false,false)
+            enabled=true;missing=true
+            lz_fit_visual.sync(gun,state)
+            check(true,false);check(false,false)
+            missing=false;broken=true
+            lz_fit_visual.sync(gun,state)
+            check(true,false);check(false,false)
+            broken=false;active=nil
+            lz_fit_visual.sync(gun,state)
+            check(true,false);check(false,true)
+            active=gun
+            lz_fit_visual.sync(gun,state)
+            check(true,true);check(false,true)
+            lz_fit_visual.sync(gun,{})
+            check(true,false);check(false,false)
+        """)
+
+    def test_skeleton_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'test.ogf'
+            blob=struct.pack('<I',1)+b'lz_default_rear\0wpn_body\0'+bytes(60)
+            p.write_bytes(struct.pack('<II',13,len(blob))+blob)
+            self.assertEqual(fitting_lab.bones(p),['lz_default_rear'])
+            p.write_bytes(p.read_bytes()[:-1])
+            with self.assertRaises(ValueError):fitting_lab.bones(p)
+
+    def test_vertex_influences(self):
+        def chunk(idx,data):
+            return struct.pack('<II',idx,len(data))+data
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'test.ogf'
+            def mesh(kind,fmt,*args):
+                vertex=struct.pack('<II',kind,1)+struct.pack(fmt,*args)
+                p.write_bytes(chunk(9,chunk(0,chunk(3,vertex))))
+            mesh(0x12071980,'<56xI',7)
+            self.assertEqual(fitting_lab.weighted_vertices(p,7),1)
+            self.assertEqual(fitting_lab.weighted_vertices(p,0),0)
+            mesh(2,'<2H48xf8x',3,4,0)
+            self.assertEqual(fitting_lab.weighted_vertices(p,4),0)
+            self.assertEqual(fitting_lab.weighted_vertices(p,3),1)
+            mesh(3,'<3H48x2f8x',1,2,3,0.25,0.5)
+            self.assertEqual(fitting_lab.weighted_vertices(p,3),1)
+            mesh(101,'<I',1)
+            self.assertIsNone(fitting_lab.weighted_vertices(p,1))
+
+    @unittest.skipUnless(os.getenv('LZ_MESHES') and os.getenv('LZ_GAME'),'local stock meshes')
+    def test_model_pairs(self):
+        data=fitting_lab.inspect(Path(os.environ['LZ_GAME']),Path(os.environ['LZ_MESHES']))
+        self.assertEqual(len(data['models']),989)
+        self.assertTrue(all(data['models'].values()))
+        self.assertFalse(any(r['ready'] for r in data['rows']))
+        rows={r['sec']:r for r in data['rows']}
+        self.assertEqual(len(rows),543)
+        self.assertEqual(data['weights'][rows['wpn_mp153']['world']],1732)
+        for side in ('hud','world'):
+            self.assertEqual(data['weights'][rows['wpn_ak74'][side]],0)
+        self.assertNotIn('/*DATA*/',fitting_lab.render(data))
 
     def test_base_permissions_and_kit(self):
         self.lua("""
@@ -206,15 +369,44 @@ class Patch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         game=Path(os.environ['LZ_GAME'])
-        cls.files=build.generate(game)
+        cls.scripts={}
+        cls.files=build.generate(game,cls.scripts)
         cls.info=build.ammo_lab.scan(game)
 
     def test_package_reproducible(self):
         packaged=set(payload.files())
+        self.assertIn(ft.LUA,packaged)
+        self.assertEqual(ft.LUA.read_bytes().replace(b'\r\n',b'\n'),self.scripts[ft.LUA])
         for name,expected in self.files.items():
             f=build.OUT/name
             self.assertIn(f,packaged)
             self.assertEqual(f.read_bytes().replace(b'\r\n',b'\n'),expected,name)
+
+    def test_roster_properties_and_supply(self):
+        configs={}
+        for path in sorted((Path(os.environ['LZ_GAME'])/'configs/items/weapons').glob('*.ltx')):
+            configs.update(build.parse(path))
+        roster=ft.roster(configs,self.info['guns'])
+        self.assertEqual(set(roster.values()),set(ft.LABELS))
+        self.assertEqual(len(ft.PARTS),63)
+        self.assertEqual(set(self.info['guns'])-set(roster),{'stationary_mgun','mounted_weapon'})
+        fields=dict(ZoomCamDispersion='zoom_cam_dispersion',CamDispersion='cam_dispersion',
+                    CamMaxAngleVert='cam_max_angle',CamMaxAngleHorz='cam_max_angle_horz',
+                    CamStepAngleHorz='cam_step_angle_horz',CamRelaxSpeed='cam_relax_speed',
+                    CamDispersionInc='cam_dispersion_inc',weight='inv_weight')
+        for k,part in ft.PARTS.items():
+            for name,data in self.files.items():
+                if not name.startswith('items/trade/'):continue
+                shop=name.split('mod_trade_')[1].split('_lz_')[0]
+                found=k+' = ' in data.decode()
+                self.assertEqual(found,shop=='stalker_owl' or (shop in part.shops.split()
+                    and (shop!='stalker_sidorovich' or part.rank<=2)),(k,shop))
+                if found:
+                    section=data.decode().split(k+' = ')[0].split('![supplies_')[-1].split(']')[0]
+                    self.assertEqual(int(section),part.rank)
+            for sec,group in roster.items():
+                if group==part.group:
+                    self.assertGreater(float(build.lookup(configs,sec,fields[part.stat])),0,(k,sec))
 
     def test_all_lists(self):
         data=self.files['mod_system_lz_arsenal.ltx'].decode()

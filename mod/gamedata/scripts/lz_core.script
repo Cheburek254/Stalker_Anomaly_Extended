@@ -106,5 +106,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.14 core ready")
+    printf("[Living Zone] 0.15 core ready")
 end

@@ -504,23 +504,428 @@
   <string id="st_ammo_lz_g12_po_desc">
     <text>12-й калибр · Poleva-6u. Индекс урона за выстрел 78, пробитие 40 из 100. Ступень поставки 2 из 5.</text>
   </string>
+  <string id="st_lz_family_ak">
+    <text>АК</text>
+  </string>
+  <string id="st_lz_family_ar">
+    <text>AR</text>
+  </string>
+  <string id="st_lz_family_bull">
+    <text>Булл-пап</text>
+  </string>
+  <string id="st_lz_family_rifle">
+    <text>Винтовки</text>
+  </string>
+  <string id="st_lz_family_mg">
+    <text>Пулемёты</text>
+  </string>
+  <string id="st_lz_family_smg">
+    <text>ПП</text>
+  </string>
+  <string id="st_lz_family_pistol">
+    <text>Пистолеты</text>
+  </string>
+  <string id="st_lz_family_sniper">
+    <text>Снайперские</text>
+  </string>
+  <string id="st_lz_family_shotgun">
+    <text>Дробовики</text>
+  </string>
+  <string id="st_lz_family_short">
+    <text>Обрезы</text>
+  </string>
+  <string id="st_lz_family_gauss">
+    <text>Гаусс</text>
+  </string>
+  <string id="st_lz_family_launcher">
+    <text>Гранатомёты</text>
+  </string>
+  <string id="st_lz_family_knife">
+    <text>Ножи</text>
+  </string>
+  <string id="st_lz_family_axe">
+    <text>Топоры</text>
+  </string>
+  <string id="st_lz_family_throw">
+    <text>Ручные гранаты</text>
+  </string>
   <string id="st_lz_ak_cover">
-    <text>Крышка ствольной коробки АК · «Север»</text>
+    <text>Крышка ствольной коробки «Север» · АК</text>
   </string>
   <string id="st_lz_ak_cover_desc">
-    <text>На базе. Снижает отклонение камеры при прицеливании. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_ak_rail">
+    <text>Модульное основание «Мост» · АК</text>
+  </string>
+  <string id="st_lz_ak_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
   </string>
   <string id="st_lz_ak_stock">
-    <text>Приклад АК · «Марш»</text>
+    <text>Приклад «Марш» · АК</text>
   </string>
   <string id="st_lz_ak_stock_desc">
-    <text>На базе. Смягчает движение камеры при стрельбе от бедра. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
   </string>
   <string id="st_lz_ak_grip">
-    <text>Быстросъёмная рукоять АК · «Тропа»</text>
+    <text>Быстросъёмная рукоять «Тропа» · АК</text>
   </string>
   <string id="st_lz_ak_grip_desc">
-    <text>В поле или на базе. Уменьшает нарастание отклонения камеры. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+    <text>В поле и на базе. Insert · прирост отклонения камеры -8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_ak_balance">
+    <text>Съёмный балансир «Вектор» · АК</text>
+  </string>
+  <string id="st_lz_ak_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_ar_cover">
+    <text>Верхняя накладка «Север» · AR</text>
+  </string>
+  <string id="st_lz_fit_ar_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_ar_rail">
+    <text>Модульное основание «Мост» · AR</text>
+  </string>
+  <string id="st_lz_fit_ar_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_ar_stock">
+    <text>Приклад «Марш» · AR</text>
+  </string>
+  <string id="st_lz_fit_ar_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_ar_grip">
+    <text>Быстросъёмная рукоять «Тропа» · AR</text>
+  </string>
+  <string id="st_lz_fit_ar_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_ar_balance">
+    <text>Съёмный балансир «Вектор» · AR</text>
+  </string>
+  <string id="st_lz_fit_ar_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_bull_cover">
+    <text>Верхний кожух «Север» · Булл-пап</text>
+  </string>
+  <string id="st_lz_fit_bull_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_bull_rail">
+    <text>Модульное основание «Мост» · Булл-пап</text>
+  </string>
+  <string id="st_lz_fit_bull_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_bull_stock">
+    <text>Затыльник «Марш» · Булл-пап</text>
+  </string>
+  <string id="st_lz_fit_bull_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_bull_grip">
+    <text>Накладка цевья «Тропа» · Булл-пап</text>
+  </string>
+  <string id="st_lz_fit_bull_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_bull_balance">
+    <text>Съёмный балансир «Вектор» · Булл-пап</text>
+  </string>
+  <string id="st_lz_fit_bull_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_rifle_cover">
+    <text>Верхняя накладка «Север» · Винтовки</text>
+  </string>
+  <string id="st_lz_fit_rifle_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_rifle_rail">
+    <text>Модульное основание «Мост» · Винтовки</text>
+  </string>
+  <string id="st_lz_fit_rifle_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_rifle_stock">
+    <text>Плечевой упор «Марш» · Винтовки</text>
+  </string>
+  <string id="st_lz_fit_rifle_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_rifle_grip">
+    <text>Накладка рукояти «Тропа» · Винтовки</text>
+  </string>
+  <string id="st_lz_fit_rifle_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_rifle_balance">
+    <text>Съёмный балансир «Вектор» · Винтовки</text>
+  </string>
+  <string id="st_lz_fit_rifle_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_mg_cover">
+    <text>Кожух «Север» · Пулемёты</text>
+  </string>
+  <string id="st_lz_fit_mg_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_mg_rail">
+    <text>Модульное основание «Мост» · Пулемёты</text>
+  </string>
+  <string id="st_lz_fit_mg_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_mg_stock">
+    <text>Плечевой упор «Марш» · Пулемёты</text>
+  </string>
+  <string id="st_lz_fit_mg_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_mg_grip">
+    <text>Накладка рукояти «Тропа» · Пулемёты</text>
+  </string>
+  <string id="st_lz_fit_mg_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_mg_balance">
+    <text>Съёмный балансир «Вектор» · Пулемёты</text>
+  </string>
+  <string id="st_lz_fit_mg_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_smg_cover">
+    <text>Верхняя накладка «Север» · ПП</text>
+  </string>
+  <string id="st_lz_fit_smg_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_smg_rail">
+    <text>Модульное основание «Мост» · ПП</text>
+  </string>
+  <string id="st_lz_fit_smg_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_smg_stock">
+    <text>Упор «Марш» · ПП</text>
+  </string>
+  <string id="st_lz_fit_smg_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_smg_grip">
+    <text>Накладка рукояти «Тропа» · ПП</text>
+  </string>
+  <string id="st_lz_fit_smg_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_smg_balance">
+    <text>Съёмный балансир «Вектор» · ПП</text>
+  </string>
+  <string id="st_lz_fit_smg_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_pistol_cover">
+    <text>Прицельная вставка «Север» · Пистолеты</text>
+  </string>
+  <string id="st_lz_fit_pistol_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_pistol_rail">
+    <text>Модульное основание «Мост» · Пистолеты</text>
+  </string>
+  <string id="st_lz_fit_pistol_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_pistol_stock">
+    <text>Щёчки рукояти «Марш» · Пистолеты</text>
+  </string>
+  <string id="st_lz_fit_pistol_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_pistol_grip">
+    <text>Накладка хвата «Тропа» · Пистолеты</text>
+  </string>
+  <string id="st_lz_fit_pistol_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_pistol_balance">
+    <text>Съёмный балансир «Вектор» · Пистолеты</text>
+  </string>
+  <string id="st_lz_fit_pistol_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_sniper_cover">
+    <text>Прицельная вставка «Север» · Снайперские</text>
+  </string>
+  <string id="st_lz_fit_sniper_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_sniper_rail">
+    <text>Модульное основание «Мост» · Снайперские</text>
+  </string>
+  <string id="st_lz_fit_sniper_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_sniper_stock">
+    <text>Щека приклада «Марш» · Снайперские</text>
+  </string>
+  <string id="st_lz_fit_sniper_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_sniper_grip">
+    <text>Накладка цевья «Тропа» · Снайперские</text>
+  </string>
+  <string id="st_lz_fit_sniper_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_sniper_balance">
+    <text>Съёмный балансир «Вектор» · Снайперские</text>
+  </string>
+  <string id="st_lz_fit_sniper_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_shotgun_cover">
+    <text>Прицельная планка «Север» · Дробовики</text>
+  </string>
+  <string id="st_lz_fit_shotgun_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_shotgun_rail">
+    <text>Модульное основание «Мост» · Дробовики</text>
+  </string>
+  <string id="st_lz_fit_shotgun_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_shotgun_stock">
+    <text>Затыльник «Марш» · Дробовики</text>
+  </string>
+  <string id="st_lz_fit_shotgun_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_shotgun_grip">
+    <text>Накладка хвата «Тропа» · Дробовики</text>
+  </string>
+  <string id="st_lz_fit_shotgun_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_shotgun_balance">
+    <text>Съёмный балансир «Вектор» · Дробовики</text>
+  </string>
+  <string id="st_lz_fit_shotgun_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_short_cover">
+    <text>Мушка «Север» · Обрезы</text>
+  </string>
+  <string id="st_lz_fit_short_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_short_rail">
+    <text>Модульное основание «Мост» · Обрезы</text>
+  </string>
+  <string id="st_lz_fit_short_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_short_stock">
+    <text>Рукоять «Марш» · Обрезы</text>
+  </string>
+  <string id="st_lz_fit_short_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_short_grip">
+    <text>Обмотка рукояти «Тропа» · Обрезы</text>
+  </string>
+  <string id="st_lz_fit_short_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_short_balance">
+    <text>Съёмный балансир «Вектор» · Обрезы</text>
+  </string>
+  <string id="st_lz_fit_short_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_gauss_cover">
+    <text>Верхний кожух «Север» · Гаусс</text>
+  </string>
+  <string id="st_lz_fit_gauss_cover_desc">
+    <text>Только на базе. Home · отклонение камеры в прицеле -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_gauss_rail">
+    <text>Модульное основание «Мост» · Гаусс</text>
+  </string>
+  <string id="st_lz_fit_gauss_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_gauss_stock">
+    <text>Плечевой упор «Марш» · Гаусс</text>
+  </string>
+  <string id="st_lz_fit_gauss_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_gauss_grip">
+    <text>Накладка хвата «Тропа» · Гаусс</text>
+  </string>
+  <string id="st_lz_fit_gauss_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_gauss_balance">
+    <text>Съёмный балансир «Вектор» · Гаусс</text>
+  </string>
+  <string id="st_lz_fit_gauss_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_launcher_cover">
+    <text>Прицельная рамка «Север» · Гранатомёты</text>
+  </string>
+  <string id="st_lz_fit_launcher_cover_desc">
+    <text>Только на базе. Home · предел бокового отклонения -7%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_launcher_rail">
+    <text>Модульное основание «Мост» · Гранатомёты</text>
+  </string>
+  <string id="st_lz_fit_launcher_rail_desc">
+    <text>Только на базе. Home · предел вертикального отклонения -6%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_launcher_stock">
+    <text>Плечевой упор «Марш» · Гранатомёты</text>
+  </string>
+  <string id="st_lz_fit_launcher_stock_desc">
+    <text>Только на базе. End · отклонение камеры от бедра -10%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_launcher_grip">
+    <text>Накладка хвата «Тропа» · Гранатомёты</text>
+  </string>
+  <string id="st_lz_fit_launcher_grip_desc">
+    <text>В поле и на базе. Insert · скорость возврата камеры +8%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_launcher_balance">
+    <text>Съёмный балансир «Вектор» · Гранатомёты</text>
+  </string>
+  <string id="st_lz_fit_launcher_balance_desc">
+    <text>В поле и на базе. PgDn · боковое смещение камеры -8%. Требуется основание «Мост». Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_knife_case">
+    <text>Лёгкие ножны · Ножи</text>
+  </string>
+  <string id="st_lz_fit_knife_case_desc">
+    <text>В поле и на базе. Insert · масса предмета в рюкзаке -12%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_axe_case">
+    <text>Лёгкий чехол · Топоры</text>
+  </string>
+  <string id="st_lz_fit_axe_case_desc">
+    <text>В поле и на базе. Insert · масса предмета в рюкзаке -12%. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
+  </string>
+  <string id="st_lz_fit_throw_case">
+    <text>Лёгкий чехол · Ручные гранаты</text>
+  </string>
+  <string id="st_lz_fit_throw_case_desc">
+    <text>В поле и на базе. Insert · масса предмета в рюкзаке -12%. Чехол расходуется вместе с предметом. Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.</text>
   </string>
   <string id="st_lz_bench_base">
     <text>База привязана к этому тайнику. Радиус работы 4 м.</text>
@@ -532,7 +937,16 @@
     <text>Для этой детали подойдите к базе. Откройте личный тайник и нажмите Home для привязки.</text>
   </string>
   <string id="st_lz_bench_incompatible">
-    <text>Этот комплект подходит только для поддерживаемых АК.</text>
+    <text>Несовместимый комплект. Наведите курсор на оружие и нажмите PgUp для проверки группы.</text>
+  </string>
+  <string id="st_lz_bench_requires">
+    <text>Сначала установите модульное основание «Мост» на базе.</text>
+  </string>
+  <string id="st_lz_bench_occupied">
+    <text>Сначала снимите балансир клавишей PgDn.</text>
+  </string>
+  <string id="st_lz_bench_default">
+    <text>Штатная комплектация</text>
   </string>
   <string id="st_lz_bench_failed">
     <text>Не удалось изменить оружие. Проверьте версию MT.</text>
@@ -541,7 +955,7 @@
     <text>Сначала перетащите комплект на оружие в рюкзаке.</text>
   </string>
   <string id="st_lz_bench_already">
-    <text>Комплект уже установлен. Для переключения наведите курсор на АК и нажмите Home, End или Insert.</text>
+    <text>Комплект уже установлен. Клавиша переключения указана в описании.</text>
   </string>
   <string id="st_lz_bench_on">
     <text>Установлено</text>

@@ -1,11 +1,5 @@
 -- Tool-free fittings. Stock attachments and Anomaly technician work stay native.
-local parts={
-    lz_ak_cover={stat="ZoomCamDispersion",factor=0.93},
-    lz_ak_stock={stat="CamDispersion",factor=0.90},
-    lz_ak_grip={stat="CamDispersionInc",factor=0.92,field=true}
-}
-local models={ak=true,akm=true,akms=true,ak74=true,ak74m=true,aks74=true,ak74u=true,
-    aks74u=true,ak101=true,ak102=true,ak103=true,ak104=true,ak105=true}
+local order={"top","rear","hold","side"}
 
 local function message(key,part)
     local text=game.translate_string("st_lz_bench_"..key)
@@ -43,27 +37,41 @@ local function owned(obj)
     return obj and obj:parent() and obj:parent():id()==db.actor:id() and alife_object(obj:id())
 end
 
-function compatible(obj)
-    return obj and models[obj:section():match("^wpn_([^_]+)")] and IsWeapon(obj)
+function compatible(obj,key)
+    local group=obj and lz_fittings.groups[obj:section()]
+    if not group or (group~="throw" and not IsWeapon(obj)) then return false end
+    local part=key and lz_fittings.parts[key]
+    return not key or (part and part.group==group) or false
 end
 
 -- Keep the last applied value on the weapon to avoid stacking after a load.
 -- If an upgrade or the engine restored a different value, adopt that baseline.
 local function apply(gun,key,active,previous)
-    local w=gun:cast_Weapon()
-    local spec=parts[key]
-    local get,set=w["Get"..spec.stat],w["Set"..spec.stat]
+    local spec=lz_fittings.parts[key]
+    local carry=spec.stat=="weight"
+    local w=carry and gun or gun:cast_Weapon()
+    local get,set
+    if carry then get,set=w.weight,w.set_weight
+    else get,set=w["Get"..spec.stat],w["Set"..spec.stat] end
     local current=get(w)
+    assert(current and current>0)
     local base=current
     if previous and math.abs(current-previous.last)<0.000001 then base=previous.base end
     local target=active and base*spec.factor or base
-    set(w,target)
-    return {active=active,base=base,last=target},function() set(w,current) end
+    local function undo() set(w,current) end
+    local ok,actual=pcall(function()
+        set(w,target)
+        local value=get(w)
+        assert(math.abs(value-target)<math.max(0.000001,target*0.00001))
+        return value
+    end)
+    if not ok then pcall(undo);error("MT property not writable") end
+    return {active=active,base=base,last=actual},undo
 end
 
 function change(gun,key,kit)
-    local part=parts[key]
-    if not part or not owned(gun) or not compatible(gun) then return message("incompatible") end
+    local part=lz_fittings.parts[key]
+    if not part or not owned(gun) or not compatible(gun,key) then return message("incompatible") end
     if kit and (not owned(kit) or kit:section()~=key) then return message("failed") end
     if not part.field and not at_base() then return message("far") end
     local id=gun:id()
@@ -72,22 +80,45 @@ function change(gun,key,kit)
     if kit and previous then return message("already") end
     if not kit and not previous then return message("missing") end
     local active=not (previous and previous.active)
-    local ok,record,undo=pcall(apply,gun,key,active,previous)
-    if not ok then return message("failed") end
+    if active and part.requires and not (old and old[part.requires] and old[part.requires].active) then
+        return message("requires")
+    end
     local new={}
     for k,v in pairs(old or {}) do new[k]=v end
-    new[key]=record
-    se_save_var(id,nil,"lz_fittings",new)
-    if se_load_var(id,nil,"lz_fittings")~=new or (kit and not alife_release(kit)) then
+    local undo={}
+    local function update(k,on)
+        local record,revert=apply(gun,k,on,new[k])
+        undo[#undo+1]=revert
+        new[k]=record
+    end
+    local replacing
+    for _,k in ipairs(lz_fittings.slots[part.group][part.slot]) do
+        if new[k] and new[k].active then replacing=k end
+    end
+    if replacing then
+        for k,r in pairs(new) do
+            local spec=lz_fittings.parts[k]
+            if r.active and spec and spec.requires==replacing then return message("occupied") end
+        end
+    end
+    local success=pcall(function()
+        if replacing and replacing~=key then update(replacing,false) end
+        update(key,active)
+        se_save_var(id,nil,"lz_fittings",new)
+        assert(se_load_var(id,nil,"lz_fittings")==new)
+        if kit then assert(alife_release(kit)) end
+    end)
+    if not success then
+        for i=#undo,1,-1 do pcall(undo[i]) end
         se_save_var(id,nil,"lz_fittings",old)
-        undo()
         return message("failed")
     end
+    lz_fit_visual.sync(gun,new)
     return message(active and "on" or "off",key)
 end
 
 function drag(kit,gun,from,to)
-    if kit and parts[kit:section()] and from==EDDListType.iActorBag and to==EDDListType.iActorBag then
+    if kit and lz_fittings.parts[kit:section()] and from==EDDListType.iActorBag and to==EDDListType.iActorBag then
         return change(gun,kit:section(),kit)
     end
 end
@@ -96,11 +127,41 @@ function restore(obj)
     if not compatible(obj) or not owned(obj) then return end
     local state=se_load_var(obj:id(),nil,"lz_fittings")
     for key,v in pairs(state or {}) do
-        if parts[key] and v.active then
+        if v.active and compatible(obj,key) then
             local ok,record=pcall(apply,obj,key,true,v)
             if ok then state[key]=record end
         end
     end
+    lz_fit_visual.sync(obj,state)
+end
+
+function cycle(gun,slot)
+    local group=lz_fittings.groups[gun:section()]
+    local keys=lz_fittings.slots[group] and lz_fittings.slots[group][slot]
+    if not keys then return message("incompatible") end
+    local state=se_load_var(gun:id(),nil,"lz_fittings") or {}
+    local first,current
+    for _,key in ipairs(keys) do
+        if state[key] then
+            first=first or key
+            if current then return change(gun,key) end
+            if state[key].active then current=key end
+        end
+    end
+    return change(gun,current or first or keys[1])
+end
+
+local function inspect(gun)
+    local group=lz_fittings.groups[gun:section()]
+    local state=se_load_var(gun:id(),nil,"lz_fittings") or {}
+    local lines={game.translate_string("st_lz_family_"..group)}
+    for _,slot in ipairs(order) do
+        for _,k in ipairs(lz_fittings.slots[group][slot] or {}) do
+            if state[k] and state[k].active then lines[#lines+1]=game.translate_string("st_"..k) end
+        end
+    end
+    if #lines==1 then lines[2]=game.translate_string("st_lz_bench_default") end
+    actor_menu.set_msg(1,table.concat(lines," / "),6)
 end
 
 local hooked=false
@@ -114,12 +175,16 @@ function install()
                     bind(self:GetPartner())
                     return true
                 elseif self.mode=="inventory" then
-                    local part=dik==DIK_keys.DIK_HOME and "lz_ak_cover"
-                        or dik==DIK_keys.DIK_END and "lz_ak_stock"
-                        or dik==DIK_keys.DIK_INSERT and "lz_ak_grip"
-                    if part then
+                    local slot=dik==DIK_keys.DIK_HOME and "top"
+                        or dik==DIK_keys.DIK_END and "rear"
+                        or dik==DIK_keys.DIK_INSERT and "hold"
+                        or dik==DIK_keys.DIK_NEXT and "side"
+                    if slot or dik==DIK_keys.DIK_PRIOR then
                         local _,_,gun=self.CC.actor_bag:GetCell_Focused()
-                        if compatible(gun) then change(gun,part);return true end
+                        if compatible(gun) then
+                            if slot then cycle(gun,slot) else inspect(gun) end
+                            return true
+                        end
                     end
                 end
             end
