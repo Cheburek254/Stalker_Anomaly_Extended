@@ -7,6 +7,7 @@
     "candidate_tag": "2026.12.26",
     "expected_short_commit": "5bfd2f8",
     "verified_build": false,
+    "binary_tested": "Modded Exes MT 2026.12.26 DX11, xrCore 10184",
     "solution": "src/engine-vs2026.sln",
     "toolset": "v145",
     "required": [
@@ -25,7 +26,7 @@
     "MCM"
   ],
   "tested_optional": [],
-  "prototype": "0.3",
-  "prototype_ingame_verified": false,
+  "prototype": "0.7",
+  "ingame_checks": ["MO2 profile", "new game", "F8 wallet", "BTC purchase"],
   "design": "0.6"
 }

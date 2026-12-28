@@ -1,0 +1,18 @@
+-- Snapshot the cart before UIInventory transfers ownership.
+function cart(ui,buy)
+    local npc = ui:GetPartner()
+    local cc = ui.CC[buy and "npc_trade" or "actor_trade"]
+    if not (npc and cc and db.actor) then return end
+    local count,label = 0,nil
+    for id in pairs(cc.indx_id) do
+        local obj = level.object_by_id(id)
+        if obj and cc:GetCell_ID(id) then
+            local section = obj:section()
+            if not label then label = section elseif section~=label then label="*" end
+            count = count+1
+        end
+    end
+    if count==0 then return end
+    return {buy=buy, npc=npc:id(), label=label, count=count,
+            cash=db.actor:money(), partner_cash=npc:money()}
+end

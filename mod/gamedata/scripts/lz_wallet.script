@@ -1,4 +1,4 @@
--- Living Zone: offline exchange, vanilla Anomaly 1.5.2, Windows-1251.
+-- Living Zone: offline exchange, Anomaly 1.5.3 MT, Windows-1251.
 -- Quotes mirror rates.js. Rows: RUB per USD/EUR/10 UAH, USD per BTC/ETH.
 local hist = {
     {101.6143,105.2512,24.2655,98676.10,3492.05},
@@ -53,23 +53,8 @@ end
 local codes = {"USD","EUR","UAH","BTC","ETH"}
 local lots = {USD=1, EUR=1, UAH=50, BTC=0.00001, ETH=0.0003}
 local sizes = {1,5,10,20}
-local balances = {USD=0,EUR=0,UAH=0,BTC=0,ETH=0}
-local limit = 1000000
-local function copy_lots(t)
-    local result = {}
-    for _,code in ipairs(codes) do
-        local n = type(t)=="table" and t[code] or 0
-        result[code] = (type(n)=="number" and n>=0 and n<=limit and n==math.floor(n)) and n or 0
-    end
-    return result
-end
-
-local function save_state(data)
-    data.lz_wallet_v1 = copy_lots(balances)
-end
-local function load_state(data)
-    balances = copy_lots(data and data.lz_wallet_v1)
-    if GUI then GUI.quote = nil end
+local function load_state()
+    if GUI then GUI.quote=nil GUI.history=false end
 end
 local function amount(code,n)
     local fmt = (code=="BTC" and "%.5f") or (code=="ETH" and "%.4f") or "%.0f"
@@ -78,7 +63,7 @@ end
 local function quote(day,code,n,buy)
     local price = get_rates(day)[code]*lots[code]*n
     local rub = buy and math.ceil(price*1.02) or math.floor(price*0.98)
-    return {day=day,code=code,n=n,buy=buy,rub=rub}
+    return {day=day,code=code,n=n,buy=buy,rub=rub,ticket=lz_core.ticket()}
 end
 
 local function actor_ready()
@@ -92,20 +77,14 @@ local function execute(q)
     if q.day~=get_day() then return "Курс изменился. Повторите выбор." end
     local rub = quote(q.day,q.code,q.n,q.buy).rub
     if rub~=q.rub or rub<=0 then return "Повторите выбор." end
-    local count = balances[q.code]+(q.buy and q.n or -q.n)
-    if count<0 then return "Недостаточно "..q.code end
-    if count>limit then return "Достигнут лимит кошелька." end
-    local before = db.actor:money()
-    local delta = q.buy and -rub or rub
-    if before+delta<0 then return "Недостаточно рублей." end
-    if before+delta>2147483647 then return "Достигнут лимит рублей." end
-    db.actor:give_money(delta)
-    local after = db.actor:money()
-    if after~=before+delta then
-        if after~=before then db.actor:give_money(before-after) end
-        return "Проверьте баланс. Обмен отменён."
+    local ok,reason = lz_core.exchange(q.ticket,q.day,db.actor,q.code,
+        q.buy and q.n or -q.n,q.buy and -rub or rub)
+    if not ok then
+        if reason=="funds" then return q.buy and "Недостаточно рублей." or "Превышен лимит рублей." end
+        if reason=="lots" then return q.buy and "Превышен лимит кошелька." or "Недостаточно "..q.code end
+        if reason=="stale" then return "Заявка устарела. Повторите обмен." end
+        return "Обмен отклонён."
     end
-    balances[q.code]=count
     return (q.buy and "Куплено " or "Продано ")..amount(q.code,q.n).." за "..rub.." RUB"
 end
 
@@ -139,12 +118,32 @@ function UILZWallet:Refresh(message)
         self.lines[i]:SetTextColor(highlight and GetARGB(255,244,198,100) or GetARGB(255,219,225,222))
         self.lines[i]:SetText(text)
     end
+    if self.history then
+        local j=lz_core.journal()
+        local names={buy="Покупка",sell="Продажа",fx="Обмен"}
+        line(1,"Живая Зона    /    Последние операции",true)
+        line(2,"Товары     Расход "..j.spent.."     Доход "..j.earned.." RUB")
+        for i=1,10 do
+            local r=j.receipts[#j.receipts-i+1]
+            local text=""
+            if r then
+                local label=r.label=="*" and "набор" or r.label=="bandage" and "бинт" or string.sub(r.label,1,16)
+                if r.kind=="fx" then label=amount(label,r.count)
+                else label=label.." x"..r.count end
+                text=string.format("Д%d   %s   %s   %+d RUB",r.day,names[r.kind],label,r.delta)
+            elseif i==1 then text="Операций пока нет." end
+            line(i+2,text)
+        end
+        line(13,"Обмен валют в итоги торговли не входит.")
+        line(14,"Tab - кошелёк     Esc - выход",true)
+        return
+    end
     line(1,"ЖИВАЯ ЗОНА    /    ОБМЕН    /    День "..day,true)
     line(2,"Наличные: "..db.actor:money().." RUB")
     line(3,"Остатки в кошельке")
     for i,c in ipairs(codes) do
         local focus = self.index==i
-        line(i+3,(focus and ">  " or "    ")..amount(c,balances[c]),focus)
+        line(i+3,(focus and ">  " or "    ")..amount(c,lz_core.balance(c)),focus)
     end
     line(9,"Курс: 1 "..code.." = "..string.format("%.5f",prices[code]).." RUB")
     line(10,"Лот x"..n..": "..amount(code,n).."     Обмен: 2%")
@@ -157,7 +156,7 @@ function UILZWallet:Refresh(message)
     else
         line(12,message or "Выберите валюту и число лотов.",true)
         line(13,"Вверх / вниз - валюта    Влево / вправо - лоты")
-        line(14,"B - купить     S - продать     Esc - выход")
+        line(14,"B - купить   S - продать   Tab - журнал   Esc - выход")
     end
 end
 function UILZWallet:OnKeyboard(dik,action)
@@ -179,6 +178,12 @@ function UILZWallet:OnKeyboard(dik,action)
         end
         return true
     end
+    if dik==k.DIK_TAB then
+        self.history=not self.history
+        self:Refresh()
+        return true
+    end
+    if self.history then return true end
     if dik==k.DIK_UP then self.index=(self.index-2)%#codes+1
     elseif dik==k.DIK_DOWN then self.index=self.index%#codes+1
     elseif dik==k.DIK_LEFT then self.size_index=(self.size_index-2)%#sizes+1
@@ -200,6 +205,7 @@ local function open_wallet(key)
     if not GUI then GUI=UILZWallet() end
     if GUI:IsShown() then return end
     GUI.quote=nil
+    GUI.history=false
     GUI:ShowDialog(true)
     Register_UI("UILZWallet","lz_wallet")
     GUI:Refresh()
@@ -208,7 +214,6 @@ local function close_wallet()
     if GUI and Check_UI("UILZWallet") then GUI:Close() end
 end
 function on_game_start()
-    RegisterScriptCallback("save_state",save_state)
     RegisterScriptCallback("load_state",load_state)
     RegisterScriptCallback("on_key_press",open_wallet)
     RegisterScriptCallback("actor_on_before_death",close_wallet)

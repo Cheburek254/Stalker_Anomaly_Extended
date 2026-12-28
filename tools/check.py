@@ -13,8 +13,11 @@ def load():
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--game',type=Path)
+    parser.add_argument('--mt',type=Path,help='Unpacked Modded Exes overlay')
     parser.add_argument('--package',action='store_true')
     arg=parser.parse_args()
+    if arg.mt and (not arg.game or not (arg.mt/'scripts/axr_main.script').is_file()):
+        parser.error('--mt needs unpacked MT scripts and --game')
     m=load()
     with (R/'data/traders.csv').open(encoding='utf-8-sig',newline='') as f: rows=list(csv.DictReader(f,delimiter=';'))
     if len(set(r['npc_id'] for r in rows))!=len(rows) or len(rows)!=66:raise ValueError('trader ids')
@@ -27,15 +30,20 @@ def main():
     if not scripts or not hooks:raise ValueError('scripts missing')
     print(len(m),'modules,',len(rows),'traders,',len(scripts),'scripts,',len(hooks),'event names')
     if arg.game:
-        def read(k):return (arg.game/k).read_bytes().decode('cp1251',errors='replace')
+        def read(k):
+            root = arg.mt if arg.mt and (arg.mt/k).is_file() else arg.game
+            return (root/k).read_bytes().decode('cp1251',errors='replace')
         if 'Anomaly 1.5.3' not in read('configs/text/rus/_game_version.xml'):raise ValueError('expected 1.5.3')
         found=set(re.findall(r'^\s*(\w+)\s*=\s*\{',read('scripts/axr_main.script'),re.M))
         if hooks-found:raise ValueError(sorted(hooks-found))
         if 'SendScriptCallback("on_get_item_cost"' not in read('scripts/utils_item.script'):raise ValueError('price callback missing')
+        inventory=read('scripts/ui_inventory.script')
+        for method in ('TMode_Buy','TMode_Sell'):
+            if 'function UIInventory:'+method+'()' not in inventory:raise ValueError(method)
         print('Static check OK. No game launched.')
     target=R/'build';target.mkdir(exist_ok=True)
     (target/'modules.json').write_text(json.dumps(m,ensure_ascii=False,indent=2),'utf8')
     if arg.package:
-        with zipfile.ZipFile(target/'LivingZone-prototype-0.3-check.zip','w',zipfile.ZIP_DEFLATED)as z:
+        with zipfile.ZipFile(target/'LivingZone-0.7-MO2.zip','w',zipfile.ZIP_DEFLATED)as z:
             for p in scripts:z.write(p,p.relative_to(R/'mod'))
 if __name__=='__main__':main()

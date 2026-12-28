@@ -1,0 +1,42 @@
+-- Main thread, Lua only. Intercept UIInventory once, without changing its payment.
+local installed = {}
+local function observe(t,cart)
+    if not lz_core.current(t) then return end
+    local npc = level.object_by_id(cart.npc)
+    if npc and db.actor then
+        lz_core.settled(t,lz_wallet.get_day(),cart,db.actor:money()-cart.cash,
+                        npc:money()-cart.partner_cash)
+    end
+end
+local function attach(ui,name,buy)
+    if installed[name] then return end
+    local original = ui[name]
+    if not original then return end
+    ui[name] = function(self,...)
+        local t = lz_core.ticket()
+        local ok,cart = pcall(lz_catalog.cart,self,buy)
+        local result = original(self,...)
+        if ok and cart then
+            local done,err = pcall(observe,t,cart)
+            if not done then printf("[Living Zone] receipt skipped: %s",tostring(err)) end
+        elseif not ok then
+            printf("[Living Zone] cart skipped: %s",tostring(cart))
+        end
+        return result
+    end
+    installed[name]=true
+end
+local function install()
+    local ui = ui_inventory.UIInventory
+    attach(ui,"TMode_Buy",true)
+    attach(ui,"TMode_Sell",false)
+    if installed.TMode_Buy and installed.TMode_Sell then
+        printf("[Living Zone] trade journal ready")
+    else
+        printf("[Living Zone] UIInventory methods unavailable")
+    end
+end
+function on_game_start()
+    local ok,err = pcall(install)
+    if not ok then printf("[Living Zone] trade journal unavailable: %s",tostring(err)) end
+end
