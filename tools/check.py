@@ -29,9 +29,16 @@ def main():
     scripts=[p for p in files if p.suffix=='.script']
     if traders.OUT.read_bytes().replace(b'\r\n',b'\n')!=traders.generate():
         raise ValueError('Run tools/traders.py to update the trader list')
+    labels=set()
     for p in files:
-        if p.suffix=='.xml' and not ElementTree.parse(p).findtext("string[@id='st_lz_finance']/text"):
-            raise ValueError('Missing finance label')
+        if p.suffix=='.xml':
+            for entry in ElementTree.parse(p).getroot().findall('string'):
+                key=entry.get('id')
+                if not key or key in labels or not entry.findtext('text'):
+                    raise ValueError((p,key))
+                labels.add(key)
+    if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base'} <= labels:
+        raise ValueError('Missing labels')
     hooks=set()
     for p in scripts:
         code=p.read_bytes().decode('cp1251')

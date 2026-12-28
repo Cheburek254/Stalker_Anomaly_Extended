@@ -8,7 +8,11 @@ def files():
     scripts = sorted((MOD / "gamedata/scripts").glob("lz_*.script"))
     if not scripts:
         raise ValueError("Missing Lua scripts")
-    items = scripts + [MOD / "gamedata/configs/text/rus/st_lz_finance.xml"]
+    cfg = MOD / "gamedata/configs"
+    items = scripts + [cfg / "text/rus/st_lz_finance.xml", cfg / "text/rus/st_lz_arsenal.xml",
+                       cfg / "mod_system_lz_arsenal.ltx"]
+    for folder in ("trade", "settings"):
+        items.extend(sorted((cfg / "items" / folder).glob("mod_*_lz_arsenal.ltx")))
     for path in items:
         if not path.is_file() or path.resolve() != path:
             raise ValueError(path)

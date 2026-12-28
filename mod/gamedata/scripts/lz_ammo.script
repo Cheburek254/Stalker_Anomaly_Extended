@@ -1,0 +1,134 @@
+-- Preserve engine indices even when only some of the rounds are carried.
+-- Never let the original 12-button wheel truncate a Living Zone list.
+local installed=false
+local function live_rounds()
+    local counts={}
+    db.actor:iterate_inventory(function(_,it)
+        local k=it:section()
+        if IsItem("ammo",k) or IsItem("grenade_ammo",k) then counts[k]=(counts[k] or 0)+it:ammo_get_count() end
+    end,nil)
+    return counts
+end
+
+function choices(list,counts,current)
+    local result={}
+    for index,key in ipairs(list) do
+        if key~="ammo_12x70_buck_self" and not key:match("_verybad$") and not key:match("_bad$")
+            and (index==current+1 or (counts[key] or 0)>0) then
+            result[#result+1]=index
+        end
+    end
+    return result
+end
+
+local function draw(w)
+    local slots=w.show_verybad and {1,2,3,4,5,6,7,8,9} or {1,2,4,5,7,8}
+    local pages=math.max(1,math.ceil(#w.lz_options/#slots))
+    w.lz_page=(w.lz_page-1)%pages+1
+    w.key,w.avail,w.lz_map={},{},{}
+    w.extended:Show(false)
+    for n=1,w.ammo_max do
+        w.box[n]:Show(false)
+        w.box_txt_r[n]:Show(false)
+        w.box_icon_r[n]:Show(false)
+    end
+    for pos,n in ipairs(slots) do
+        local idx=w.lz_options[(w.lz_page-1)*#slots+pos]
+        if idx then
+            local key=w.ammo_list[idx]
+            local amount=w.ammo_inv[key] or 0
+            w.lz_map[n],w.key[pos],w.avail[n]=idx,n,amount>0
+            w.box[n]:Show(true)
+            w.box_hl_1[n]:Show(idx==w.ammo_type+1)
+            w.box_hl_2[n]:Show(idx==w.ammo_type+1)
+            utils_xml.set_icon(key,amount==0,w.box_icon[n],w.box_icon_tmp[n])
+            utils_xml.set_icon(key,nil,w.box_icon_tmp_r,w.box_icon_r[n])
+            w.box_num[n]:SetText(tostring(pos))
+            w.box_txt[n]:SetText("x"..amount)
+            local label=ui_item.get_sec_name(key)
+            if pages>1 then label=label.."  ["..w.lz_page.."/"..pages.."]" end
+            w.box_txt_r[n]:SetText(label)
+        end
+    end
+    if pages>1 then actor_menu.set_msg(1,"PgUp / PgDn   "..w.lz_page.." / "..pages,3) end
+end
+
+local function switch(w,idx)
+    local obj=db.actor:active_item()
+    if idx and obj and obj:id()==w.id and obj:section()==w.section and not obj:weapon_in_grenade_mode()
+        and obj:get_ammo_type()~=idx-1 then
+        local key=w.ammo_list[idx]
+        local actual=utils_item.get_ammo(w.section,w.id)
+        if key and actual[idx]==key and (live_rounds()[key] or 0)>0 then
+            obj:unload_magazine(true)
+            obj:set_ammo_type(idx-1)
+            db.actor:reload_weapon()
+        end
+    end
+    w:Close()
+end
+
+function install()
+    if installed then return end
+    local wheel=item_weapon and item_weapon.UIWheelAmmo
+    if not (wheel and wheel.Reset and wheel.OnAmmo and wheel.OnKeyboard and wheel.SwitchNextAmmo) then return end
+    local reset,select,key,next_ammo=wheel.Reset,wheel.OnAmmo,wheel.OnKeyboard,wheel.SwitchNextAmmo
+    wheel.Reset=function(w,obj)
+        w.lz_options=nil
+        local list=utils_item.get_ammo(obj:section(),obj:id())
+        local extended=false
+        for _,k in ipairs(list or {}) do
+            if k:sub(1,8)=="ammo_lz_" then extended=true;break end
+        end
+        if not extended then return reset(w,obj) end
+        -- A long primary list must not enter the stock reset even in grenade mode.
+        w.object,w.id,w.section=obj,obj:id(),obj:section()
+        w.ammo_type,w.grenade_mode=obj:get_ammo_type(),obj:weapon_in_grenade_mode()
+        w.ammo_list=w.grenade_mode and item_weapon.get_grenades(w.section) or list
+        if not w.ammo_list then return w:Close() end
+        w.ammo_inv=live_rounds()
+        w.lz_options=choices(w.ammo_list,w.ammo_inv,w.ammo_type)
+        w.lz_page=1
+        draw(w)
+    end
+    wheel.OnAmmo=function(w,n)
+        if not w.lz_options then return select(w,n) end
+        if w.grenade_mode then
+            local index=w.lz_map[n]
+            if not index or not w.avail[n] then return w:Close() end
+            w.avail[index]=true
+            return select(w,index)
+        end
+        return switch(w,w.lz_map[n])
+    end
+    wheel.SwitchNextAmmo=function(w)
+        if not w.lz_options then return next_ammo(w) end
+        local first
+        for _,idx in ipairs(w.lz_options) do
+            if idx~=w.ammo_type+1 and (w.ammo_inv[w.ammo_list[idx]] or 0)>0 then
+                first=first or idx
+                if idx>w.ammo_type+1 then first=idx;break end
+            end
+        end
+        if w.grenade_mode then
+            if not first then return w:Close() end
+            w.avail[first]=true
+            return select(w,first)
+        end
+        return switch(w,first)
+    end
+    wheel.OnKeyboard=function(w,dik,action)
+        if w.lz_options and (dik==DIK_keys.DIK_PRIOR or dik==DIK_keys.DIK_NEXT) then
+            if action==ui_events.WINDOW_KEY_RELEASED then
+                w.lz_page=w.lz_page+(dik==DIK_keys.DIK_NEXT and 1 or -1)
+                draw(w)
+            end
+            return true
+        end
+        return key(w,dik,action)
+    end
+    installed=true
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",install)
+end

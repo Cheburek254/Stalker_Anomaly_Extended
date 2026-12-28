@@ -1,0 +1,139 @@
+-- Tool-free fittings. Stock attachments and Anomaly technician work stay native.
+local parts={
+    lz_ak_cover={stat="ZoomCamDispersion",factor=0.93},
+    lz_ak_stock={stat="CamDispersion",factor=0.90},
+    lz_ak_grip={stat="CamDispersionInc",factor=0.92,field=true}
+}
+local models={ak=true,akm=true,akms=true,ak74=true,ak74m=true,aks74=true,ak74u=true,
+    aks74u=true,ak101=true,ak102=true,ak103=true,ak104=true,ak105=true}
+
+local function message(key,part)
+    local text=game.translate_string("st_lz_bench_"..key)
+    if part then text=text.." "..game.translate_string("st_"..part) end
+    actor_menu.set_msg(1,text,4)
+    return key=="base" or key=="on" or key=="off",key
+end
+
+local function personal(box)
+    local stashes=alife_storage_manager.get_state().player_created_stashes
+    return box and box:section()=="inv_backpack" and stashes and stashes[box:id()]
+        and alife_object(box:id()) and db.actor:position():distance_to(box:position())<=4
+end
+
+function bind(box)
+    if not personal(box) then return message("private") end
+    local id=box:id()
+    se_save_var(id,nil,"lz_base",true)
+    if not se_load_var(id,nil,"lz_base") then return message("failed") end
+    alife_storage_manager.get_state().lz_personal_base=id
+    return message("base")
+end
+
+function at_base()
+    local id=alife_storage_manager.get_state().lz_personal_base
+    return id and se_load_var(id,nil,"lz_base") and personal(level.object_by_id(id))
+end
+
+function removed(data)
+    local state=alife_storage_manager.get_state()
+    if data.stash_id==state.lz_personal_base and not data.cancel then state.lz_personal_base=nil end
+end
+
+local function owned(obj)
+    return obj and obj:parent() and obj:parent():id()==db.actor:id() and alife_object(obj:id())
+end
+
+function compatible(obj)
+    return obj and models[obj:section():match("^wpn_([^_]+)")] and IsWeapon(obj)
+end
+
+-- Keep the last applied value on the weapon to avoid stacking after a load.
+-- If an upgrade or the engine restored a different value, adopt that baseline.
+local function apply(gun,key,active,previous)
+    local w=gun:cast_Weapon()
+    local spec=parts[key]
+    local get,set=w["Get"..spec.stat],w["Set"..spec.stat]
+    local current=get(w)
+    local base=current
+    if previous and math.abs(current-previous.last)<0.000001 then base=previous.base end
+    local target=active and base*spec.factor or base
+    set(w,target)
+    return {active=active,base=base,last=target},function() set(w,current) end
+end
+
+function change(gun,key,kit)
+    local part=parts[key]
+    if not part or not owned(gun) or not compatible(gun) then return message("incompatible") end
+    if kit and (not owned(kit) or kit:section()~=key) then return message("failed") end
+    if not part.field and not at_base() then return message("far") end
+    local id=gun:id()
+    local old=se_load_var(id,nil,"lz_fittings")
+    local previous=old and old[key]
+    if kit and previous then return message("already") end
+    if not kit and not previous then return message("missing") end
+    local active=not (previous and previous.active)
+    local ok,record,undo=pcall(apply,gun,key,active,previous)
+    if not ok then return message("failed") end
+    local new={}
+    for k,v in pairs(old or {}) do new[k]=v end
+    new[key]=record
+    se_save_var(id,nil,"lz_fittings",new)
+    if se_load_var(id,nil,"lz_fittings")~=new or (kit and not alife_release(kit)) then
+        se_save_var(id,nil,"lz_fittings",old)
+        undo()
+        return message("failed")
+    end
+    return message(active and "on" or "off",key)
+end
+
+function drag(kit,gun,from,to)
+    if kit and parts[kit:section()] and from==EDDListType.iActorBag and to==EDDListType.iActorBag then
+        return change(gun,kit:section(),kit)
+    end
+end
+
+function restore(obj)
+    if not compatible(obj) or not owned(obj) then return end
+    local state=se_load_var(obj:id(),nil,"lz_fittings")
+    for key,v in pairs(state or {}) do
+        if parts[key] and v.active then
+            local ok,record=pcall(apply,obj,key,true,v)
+            if ok then state[key]=record end
+        end
+    end
+end
+
+local hooked=false
+function install()
+    local ui=ui_inventory.UIInventory
+    if not hooked and ui and ui.OnKeyboard then
+        local original=ui.OnKeyboard
+        ui.OnKeyboard=function(self,dik,event)
+            if event==ui_events.WINDOW_KEY_RELEASED then
+                if self.mode=="loot" and dik==DIK_keys.DIK_HOME then
+                    bind(self:GetPartner())
+                    return true
+                elseif self.mode=="inventory" then
+                    local part=dik==DIK_keys.DIK_HOME and "lz_ak_cover"
+                        or dik==DIK_keys.DIK_END and "lz_ak_stock"
+                        or dik==DIK_keys.DIK_INSERT and "lz_ak_grip"
+                    if part then
+                        local _,_,gun=self.CC.actor_bag:GetCell_Focused()
+                        if compatible(gun) then change(gun,part);return true end
+                    end
+                end
+            end
+            return original(self,dik,event)
+        end
+        hooked=true
+    end
+    if db.actor.iterate_inventory then db.actor:iterate_inventory(function(_,it) restore(it) end,nil) end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",install)
+    RegisterScriptCallback("actor_on_item_take",restore)
+    RegisterScriptCallback("actor_on_weapon_raise",restore)
+    RegisterScriptCallback("ActorMenu_on_item_drag_drop",drag)
+    RegisterScriptCallback("actor_on_stash_remove",removed)
+end

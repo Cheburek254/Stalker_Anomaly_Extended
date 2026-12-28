@@ -23,7 +23,12 @@ end
 function regional(loc,day,section)
     if not places[loc] then return 1 end
     if day~=stamp or here~=loc then refresh(loc,day) end
-    local m=multipliers[groups[section] or 0]
+    local group=groups[section]
+    if not group and section then
+        if section:sub(1,8)=="ammo_lz_" then group=groups["ammo_5.45x39_fmj"]
+        elseif section:sub(1,6)=="lz_ak_" then group=groups["prt_i_ammo"] end
+    end
+    local m=multipliers[group or 0]
     if real_proxies and proxies[section] then m=m*proxies[section] end
     return m
 end

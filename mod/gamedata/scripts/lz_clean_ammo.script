@@ -1,0 +1,48 @@
+-- Preserve old section definitions for third-party references, never issue them.
+function clean(sec)
+    if type(sec)~="string" or sec:sub(1,5)~="ammo_" then return sec end
+    local base=sec:gsub("_verybad$",""):gsub("_bad$","")
+    if base~=sec and ini_sys:section_exist(base) and
+        (IsItem("ammo",base) or IsItem("grenade_ammo",base)) then return base end
+    return sec
+end
+
+-- Engine loot and external scripts may bypass the standard creation helpers.
+-- Work after inventory changes and only replace the actual stack still owned.
+function convert(id,sec)
+    local obj=level.object_by_id(id)
+    local actor=db.actor
+    if not (actor and obj and obj:section()==sec and obj:parent()
+        and obj:parent():id()==actor:id() and alife_object(id)) then return true end
+    local base=clean(sec)
+    if base==sec then return true end
+    local n=obj:ammo_get_count()
+    if not n or n<=0 or n>ini_sys:r_u32(base,"box_size") then return true end
+    local fresh=alife():create_ammo(base,actor:position(),actor:level_vertex_id(),
+                                    actor:game_vertex_id(),actor:id(),n)
+    if fresh then
+        alife_record(fresh,true)
+        if not alife_release(obj) then alife_release(fresh) end
+    end
+    return true
+end
+
+function taken(obj)
+    if obj and clean(obj:section())~=obj:section() then
+        CreateTimeEvent("lz_clean_ammo",obj:id(),0,convert,obj:id(),obj:section())
+    end
+end
+
+local wrapped=false
+function on_game_start()
+    if wrapped or not (itms_manager and itms_manager.create_item and _G.alife_create) then return end
+    wrapped=true
+    local create=itms_manager.create_item
+    itms_manager.create_item=function(sec,...) return create(clean(sec),...) end
+    local spawn=_G.alife_create
+    _G.alife_create=function(sec,...) return spawn(clean(sec),...) end
+    RegisterScriptCallback("actor_on_item_take",taken)
+    RegisterScriptCallback("actor_on_first_update",function()
+        db.actor:iterate_inventory(function(_,it) taken(it) end,nil)
+    end)
+end

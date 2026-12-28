@@ -1,0 +1,552 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="st_ammo_lz_127_a">
+    <text>12,7&#215;55 · PS12A</text>
+  </string>
+  <string id="st_ammo_lz_127_a_desc">
+    <text>12,7&#215;55 · PS12A. Индекс урона за выстрел 100, пробитие 18 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_127_b">
+    <text>12,7&#215;55 · PS12B</text>
+  </string>
+  <string id="st_ammo_lz_127_b_desc">
+    <text>12,7&#215;55 · PS12B. Индекс урона за выстрел 77, пробитие 70 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_127_ps">
+    <text>12,7&#215;55 · PS12</text>
+  </string>
+  <string id="st_ammo_lz_127_ps_desc">
+    <text>12,7&#215;55 · PS12. Индекс урона за выстрел 91, пробитие 43 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_338_ap">
+    <text>.338 Lapua Magnum · AP</text>
+  </string>
+  <string id="st_ammo_lz_338_ap_desc">
+    <text>.338 Lapua Magnum · AP. Индекс урона за выстрел 78, пробитие 99 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_338_tac">
+    <text>.338 Lapua Magnum · TAC-X</text>
+  </string>
+  <string id="st_ammo_lz_338_tac_desc">
+    <text>.338 Lapua Magnum · TAC-X. Индекс урона за выстрел 100, пробитие 24 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_338_ucw">
+    <text>.338 Lapua Magnum · UCW</text>
+  </string>
+  <string id="st_ammo_lz_338_ucw_desc">
+    <text>.338 Lapua Magnum · UCW. Индекс урона за выстрел 94, пробитие 52 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_357_fmj">
+    <text>.357 Magnum · FMJ</text>
+  </string>
+  <string id="st_ammo_lz_357_fmj_desc">
+    <text>.357 Magnum · FMJ. Индекс урона за выстрел 56, пробитие 48 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_357_jhp">
+    <text>.357 Magnum · JHP</text>
+  </string>
+  <string id="st_ammo_lz_357_jhp_desc">
+    <text>.357 Magnum · JHP. Индекс урона за выстрел 72, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_357_sp">
+    <text>.357 Magnum · SP</text>
+  </string>
+  <string id="st_ammo_lz_357_sp_desc">
+    <text>.357 Magnum · SP. Индекс урона за выстрел 69, пробитие 23 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_45_ap">
+    <text>.45 ACP · AP</text>
+  </string>
+  <string id="st_ammo_lz_45_ap_desc">
+    <text>.45 ACP · AP. Индекс урона за выстрел 49, пробитие 55 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_45_laser">
+    <text>.45 ACP · Lasermatch FMJ</text>
+  </string>
+  <string id="st_ammo_lz_45_laser_desc">
+    <text>.45 ACP · Lasermatch FMJ. Индекс урона за выстрел 59, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_45_rip">
+    <text>.45 ACP · RIP</text>
+  </string>
+  <string id="st_ammo_lz_45_rip_desc">
+    <text>.45 ACP · RIP. Индекс урона за выстрел 90, пробитие 5 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_7n40">
+    <text>5,45&#215;39 · 7N40</text>
+  </string>
+  <string id="st_ammo_lz_545_7n40_desc">
+    <text>5,45&#215;39 · 7N40. Индекс урона за выстрел 58, пробитие 58 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_bs">
+    <text>5,45&#215;39 · BS</text>
+  </string>
+  <string id="st_ammo_lz_545_bs_desc">
+    <text>5,45&#215;39 · BS. Индекс урона за выстрел 46, пробитие 78 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_bt">
+    <text>5,45&#215;39 · BT</text>
+  </string>
+  <string id="st_ammo_lz_545_bt_desc">
+    <text>5,45&#215;39 · BT. Индекс урона за выстрел 51, пробитие 54 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_fmj">
+    <text>5,45&#215;39 · FMJ</text>
+  </string>
+  <string id="st_ammo_lz_545_fmj_desc">
+    <text>5,45&#215;39 · FMJ. Индекс урона за выстрел 59, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_hp">
+    <text>5,45&#215;39 · HP</text>
+  </string>
+  <string id="st_ammo_lz_545_hp_desc">
+    <text>5,45&#215;39 · HP. Индекс урона за выстрел 78, пробитие 10 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_ppbs">
+    <text>5,45&#215;39 · PPBS / Igolnik</text>
+  </string>
+  <string id="st_ammo_lz_545_ppbs_desc">
+    <text>5,45&#215;39 · PPBS / Igolnik. Индекс урона за выстрел 40, пробитие 94 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_prs">
+    <text>5,45&#215;39 · PRS</text>
+  </string>
+  <string id="st_ammo_lz_545_prs_desc">
+    <text>5,45&#215;39 · PRS. Индекс урона за выстрел 62, пробитие 21 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_sp">
+    <text>5,45&#215;39 · SP</text>
+  </string>
+  <string id="st_ammo_lz_545_sp_desc">
+    <text>5,45&#215;39 · SP. Индекс урона за выстрел 68, пробитие 18 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_t">
+    <text>5,45&#215;39 · T</text>
+  </string>
+  <string id="st_ammo_lz_545_t_desc">
+    <text>5,45&#215;39 · T. Индекс урона за выстрел 56, пробитие 28 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_545_us">
+    <text>5,45&#215;39 · US</text>
+  </string>
+  <string id="st_ammo_lz_545_us_desc">
+    <text>5,45&#215;39 · US. Индекс урона за выстрел 51, пробитие 29 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_255">
+    <text>5,56&#215;45 · Mk 255 Mod 0</text>
+  </string>
+  <string id="st_ammo_lz_556_255_desc">
+    <text>5,56&#215;45 · Mk 255 Mod 0. Индекс урона за выстрел 69, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_318">
+    <text>5,56&#215;45 · Mk 318 Mod 0</text>
+  </string>
+  <string id="st_ammo_lz_556_318_desc">
+    <text>5,56&#215;45 · Mk 318 Mod 0. Индекс урона за выстрел 56, пробитие 50 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_856">
+    <text>5,56&#215;45 · M856</text>
+  </string>
+  <string id="st_ammo_lz_556_856_desc">
+    <text>5,56&#215;45 · M856. Индекс урона за выстрел 57, пробитие 34 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_856a">
+    <text>5,56&#215;45 · M856A1</text>
+  </string>
+  <string id="st_ammo_lz_556_856a_desc">
+    <text>5,56&#215;45 · M856A1. Индекс урона за выстрел 53, пробитие 56 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_995">
+    <text>5,56&#215;45 · M995</text>
+  </string>
+  <string id="st_ammo_lz_556_995_desc">
+    <text>5,56&#215;45 · M995. Индекс урона за выстрел 45, пробитие 81 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_hp">
+    <text>5,56&#215;45 · HP</text>
+  </string>
+  <string id="st_ammo_lz_556_hp_desc">
+    <text>5,56&#215;45 · HP. Индекс урона за выстрел 78, пробитие 9 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_ssa">
+    <text>5,56&#215;45 · SSA AP</text>
+  </string>
+  <string id="st_ammo_lz_556_ssa_desc">
+    <text>5,56&#215;45 · SSA AP. Индекс урона за выстрел 41, пробитие 94 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_556_warm">
+    <text>5,56&#215;45 · Warmageddon</text>
+  </string>
+  <string id="st_ammo_lz_556_warm_desc">
+    <text>5,56&#215;45 · Warmageddon. Индекс урона за выстрел 81, пробитие 6 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_57_197">
+    <text>5,7&#215;28 · SS197SR</text>
+  </string>
+  <string id="st_ammo_lz_57_197_desc">
+    <text>5,7&#215;28 · SS197SR. Индекс урона за выстрел 52, пробитие 24 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_57_198">
+    <text>5,7&#215;28 · SS198LF</text>
+  </string>
+  <string id="st_ammo_lz_57_198_desc">
+    <text>5,7&#215;28 · SS198LF. Индекс урона за выстрел 53, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_57_l191">
+    <text>5,7&#215;28 · L191</text>
+  </string>
+  <string id="st_ammo_lz_57_l191_desc">
+    <text>5,7&#215;28 · L191. Индекс урона за выстрел 44, пробитие 42 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_57_r37">
+    <text>5,7&#215;28 · R37.F</text>
+  </string>
+  <string id="st_ammo_lz_57_r37_desc">
+    <text>5,7&#215;28 · R37.F. Индекс урона за выстрел 72, пробитие 5 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_57_sb">
+    <text>5,7&#215;28 · SB193</text>
+  </string>
+  <string id="st_ammo_lz_57_sb_desc">
+    <text>5,7&#215;28 · SB193. Индекс урона за выстрел 49, пробитие 30 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76225_43">
+    <text>7,62&#215;25 · FMJ43</text>
+  </string>
+  <string id="st_ammo_lz_76225_43_desc">
+    <text>7,62&#215;25 · FMJ43. Индекс урона за выстрел 49, пробитие 25 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76225_akbs">
+    <text>7,62&#215;25 · AKBS</text>
+  </string>
+  <string id="st_ammo_lz_76225_akbs_desc">
+    <text>7,62&#215;25 · AKBS. Индекс урона за выстрел 54, пробитие 15 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76225_lrn">
+    <text>7,62&#215;25 · LRN</text>
+  </string>
+  <string id="st_ammo_lz_76225_lrn_desc">
+    <text>7,62&#215;25 · LRN. Индекс урона за выстрел 61, пробитие 9 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76225_lrnpc">
+    <text>7,62&#215;25 · LRNPC</text>
+  </string>
+  <string id="st_ammo_lz_76225_lrnpc_desc">
+    <text>7,62&#215;25 · LRNPC. Индекс урона за выстрел 67, пробитие 6 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76225_pt">
+    <text>7,62&#215;25 · PT</text>
+  </string>
+  <string id="st_ammo_lz_76225_pt_desc">
+    <text>7,62&#215;25 · PT. Индекс урона за выстрел 46, пробитие 22 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_bp">
+    <text>7,62&#215;39 · BP</text>
+  </string>
+  <string id="st_ammo_lz_76239_bp_desc">
+    <text>7,62&#215;39 · BP. Индекс урона за выстрел 56, пробитие 75 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_hp">
+    <text>7,62&#215;39 · HP</text>
+  </string>
+  <string id="st_ammo_lz_76239_hp_desc">
+    <text>7,62&#215;39 · HP. Индекс урона за выстрел 87, пробитие 12 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_mai">
+    <text>7,62&#215;39 · MAI AP</text>
+  </string>
+  <string id="st_ammo_lz_76239_mai_desc">
+    <text>7,62&#215;39 · MAI AP. Индекс урона за выстрел 50, пробитие 92 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_pp">
+    <text>7,62&#215;39 · PP</text>
+  </string>
+  <string id="st_ammo_lz_76239_pp_desc">
+    <text>7,62&#215;39 · PP. Индекс урона за выстрел 60, пробитие 62 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_sp">
+    <text>7,62&#215;39 · SP</text>
+  </string>
+  <string id="st_ammo_lz_76239_sp_desc">
+    <text>7,62&#215;39 · SP. Индекс урона за выстрел 79, пробитие 22 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_t45">
+    <text>7,62&#215;39 · T-45M1</text>
+  </string>
+  <string id="st_ammo_lz_76239_t45_desc">
+    <text>7,62&#215;39 · T-45M1. Индекс урона за выстрел 65, пробитие 39 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76239_us">
+    <text>7,62&#215;39 · US</text>
+  </string>
+  <string id="st_ammo_lz_76239_us_desc">
+    <text>7,62&#215;39 · US. Индекс урона за выстрел 63, пробитие 33 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_993">
+    <text>7,62&#215;51 · M993</text>
+  </string>
+  <string id="st_ammo_lz_76251_993_desc">
+    <text>7,62&#215;51 · M993. Индекс урона за выстрел 60, пробитие 97 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_a1">
+    <text>7,62&#215;51 · M80A1</text>
+  </string>
+  <string id="st_ammo_lz_76251_a1_desc">
+    <text>7,62&#215;51 · M80A1. Индекс урона за выстрел 71, пробитие 73 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_bcp">
+    <text>7,62&#215;51 · BCP FMJ</text>
+  </string>
+  <string id="st_ammo_lz_76251_bcp_desc">
+    <text>7,62&#215;51 · BCP FMJ. Индекс урона за выстрел 84, пробитие 43 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_m62">
+    <text>7,62&#215;51 · M62 Tracer</text>
+  </string>
+  <string id="st_ammo_lz_76251_m62_desc">
+    <text>7,62&#215;51 · M62 Tracer. Индекс урона за выстрел 75, пробитие 66 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_nosler">
+    <text>7,62&#215;51 · Ultra Nosler</text>
+  </string>
+  <string id="st_ammo_lz_76251_nosler_desc">
+    <text>7,62&#215;51 · Ultra Nosler. Индекс урона за выстрел 98, пробитие 17 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76251_sp">
+    <text>7,62&#215;51 · TCW SP</text>
+  </string>
+  <string id="st_ammo_lz_76251_sp_desc">
+    <text>7,62&#215;51 · TCW SP. Индекс урона за выстрел 92, пробитие 28 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_bs">
+    <text>7,62&#215;54R · BS</text>
+  </string>
+  <string id="st_ammo_lz_76254_bs_desc">
+    <text>7,62&#215;54R · BS. Индекс урона за выстрел 63, пробитие 97 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_bt">
+    <text>7,62&#215;54R · BT</text>
+  </string>
+  <string id="st_ammo_lz_76254_bt_desc">
+    <text>7,62&#215;54R · BT. Индекс урона за выстрел 74, пробитие 75 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_fmj">
+    <text>7,62&#215;54R · FMJ</text>
+  </string>
+  <string id="st_ammo_lz_76254_fmj_desc">
+    <text>7,62&#215;54R · FMJ. Индекс урона за выстрел 89, пробитие 40 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_hp">
+    <text>7,62&#215;54R · HP BT</text>
+  </string>
+  <string id="st_ammo_lz_76254_hp_desc">
+    <text>7,62&#215;54R · HP BT. Индекс урона за выстрел 100, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_lps">
+    <text>7,62&#215;54R · LPS</text>
+  </string>
+  <string id="st_ammo_lz_76254_lps_desc">
+    <text>7,62&#215;54R · LPS. Индекс урона за выстрел 84, пробитие 51 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_snb">
+    <text>7,62&#215;54R · SNB</text>
+  </string>
+  <string id="st_ammo_lz_76254_snb_desc">
+    <text>7,62&#215;54R · SNB. Индекс урона за выстрел 69, пробитие 87 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_sp">
+    <text>7,62&#215;54R · SP BT</text>
+  </string>
+  <string id="st_ammo_lz_76254_sp_desc">
+    <text>7,62&#215;54R · SP BT. Индекс урона за выстрел 94, пробитие 30 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_76254_t">
+    <text>7,62&#215;54R · T-46M</text>
+  </string>
+  <string id="st_ammo_lz_76254_t_desc">
+    <text>7,62&#215;54R · T-46M. Индекс урона за выстрел 82, пробитие 49 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_bzt">
+    <text>9&#215;18 · BZhT</text>
+  </string>
+  <string id="st_ammo_lz_918_bzt_desc">
+    <text>9&#215;18 · BZhT. Индекс урона за выстрел 35, пробитие 31 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_pbm">
+    <text>9&#215;18 · PBM</text>
+  </string>
+  <string id="st_ammo_lz_918_pbm_desc">
+    <text>9&#215;18 · PBM. Индекс урона за выстрел 33, пробитие 43 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_ppt">
+    <text>9&#215;18 · PPT</text>
+  </string>
+  <string id="st_ammo_lz_918_ppt_desc">
+    <text>9&#215;18 · PPT. Индекс урона за выстрел 43, пробитие 12 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_pst">
+    <text>9&#215;18 · Pst</text>
+  </string>
+  <string id="st_ammo_lz_918_pst_desc">
+    <text>9&#215;18 · Pst. Индекс урона за выстрел 40, пробитие 18 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_sp7">
+    <text>9&#215;18 · SP7</text>
+  </string>
+  <string id="st_ammo_lz_918_sp7_desc">
+    <text>9&#215;18 · SP7. Индекс урона за выстрел 68, пробитие 5 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_918_sp8">
+    <text>9&#215;18 · SP8</text>
+  </string>
+  <string id="st_ammo_lz_918_sp8_desc">
+    <text>9&#215;18 · SP8. Индекс урона за выстрел 62, пробитие 7 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_ap63">
+    <text>9&#215;19 · AP 6.3</text>
+  </string>
+  <string id="st_ammo_lz_919_ap63_desc">
+    <text>9&#215;19 · AP 6.3. Индекс урона за выстрел 40, пробитие 46 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_cci">
+    <text>9&#215;19 · Luger CCI</text>
+  </string>
+  <string id="st_ammo_lz_919_cci_desc">
+    <text>9&#215;19 · Luger CCI. Индекс урона за выстрел 59, пробитие 15 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_gt">
+    <text>9&#215;19 · Green Tracer</text>
+  </string>
+  <string id="st_ammo_lz_919_gt_desc">
+    <text>9&#215;19 · Green Tracer. Индекс урона за выстрел 48, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_pbp">
+    <text>9&#215;19 · PBP</text>
+  </string>
+  <string id="st_ammo_lz_919_pbp_desc">
+    <text>9&#215;19 · PBP. Индекс урона за выстрел 37, пробитие 60 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_pst">
+    <text>9&#215;19 · Pst</text>
+  </string>
+  <string id="st_ammo_lz_919_pst_desc">
+    <text>9&#215;19 · Pst. Индекс урона за выстрел 45, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_qm">
+    <text>9&#215;19 · QuakeMaker</text>
+  </string>
+  <string id="st_ammo_lz_919_qm_desc">
+    <text>9&#215;19 · QuakeMaker. Индекс урона за выстрел 73, пробитие 7 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_919_rip">
+    <text>9&#215;19 · RIP</text>
+  </string>
+  <string id="st_ammo_lz_919_rip_desc">
+    <text>9&#215;19 · RIP. Индекс урона за выстрел 79, пробитие 3 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_939_bp">
+    <text>9&#215;39 · BP</text>
+  </string>
+  <string id="st_ammo_lz_939_bp_desc">
+    <text>9&#215;39 · BP. Индекс урона за выстрел 54, пробитие 83 из 100. Ступень поставки 5 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_939_fmj">
+    <text>9&#215;39 · FMJ</text>
+  </string>
+  <string id="st_ammo_lz_939_fmj_desc">
+    <text>9&#215;39 · FMJ. Индекс урона за выстрел 72, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_939_pab9">
+    <text>9&#215;39 · PAB-9</text>
+  </string>
+  <string id="st_ammo_lz_939_pab9_desc">
+    <text>9&#215;39 · PAB-9. Индекс урона за выстрел 58, пробитие 70 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_939_spp">
+    <text>9&#215;39 · SPP</text>
+  </string>
+  <string id="st_ammo_lz_939_spp_desc">
+    <text>9&#215;39 · SPP. Индекс урона за выстрел 65, пробитие 52 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_ap">
+    <text>12-й калибр · AP-20</text>
+  </string>
+  <string id="st_ammo_lz_g12_ap_desc">
+    <text>12-й калибр · AP-20. Индекс урона за выстрел 71, пробитие 63 из 100. Ступень поставки 4 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_ex">
+    <text>12-й калибр · 6.5 Express</text>
+  </string>
+  <string id="st_ammo_lz_g12_ex_desc">
+    <text>12-й калибр · 6.5 Express. Индекс урона за выстрел 90, пробитие 8 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_fl">
+    <text>12-й калибр · Flechette</text>
+  </string>
+  <string id="st_ammo_lz_g12_fl_desc">
+    <text>12-й калибр · Flechette. Индекс урона за выстрел 68, пробитие 51 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_mag">
+    <text>12-й калибр · 8.5 Magnum</text>
+  </string>
+  <string id="st_ammo_lz_g12_mag_desc">
+    <text>12-й калибр · 8.5 Magnum. Индекс урона за выстрел 99, пробитие 10 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_pir">
+    <text>12-й калибр · Piranha</text>
+  </string>
+  <string id="st_ammo_lz_g12_pir_desc">
+    <text>12-й калибр · Piranha. Индекс урона за выстрел 74, пробитие 39 из 100. Ступень поставки 3 из 5.</text>
+  </string>
+  <string id="st_ammo_lz_g12_po">
+    <text>12-й калибр · Poleva-6u</text>
+  </string>
+  <string id="st_ammo_lz_g12_po_desc">
+    <text>12-й калибр · Poleva-6u. Индекс урона за выстрел 78, пробитие 40 из 100. Ступень поставки 2 из 5.</text>
+  </string>
+  <string id="st_lz_ak_cover">
+    <text>Крышка ствольной коробки АК · «Север»</text>
+  </string>
+  <string id="st_lz_ak_cover_desc">
+    <text>На базе. Снижает отклонение камеры при прицеливании. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+  </string>
+  <string id="st_lz_ak_stock">
+    <text>Приклад АК · «Марш»</text>
+  </string>
+  <string id="st_lz_ak_stock_desc">
+    <text>На базе. Смягчает движение камеры при стрельбе от бедра. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+  </string>
+  <string id="st_lz_ak_grip">
+    <text>Быстросъёмная рукоять АК · «Тропа»</text>
+  </string>
+  <string id="st_lz_ak_grip_desc">
+    <text>В поле или на базе. Уменьшает нарастание отклонения камеры. Перетащите на совместимый АК в рюкзаке. После установки комплект закреплён за оружием.</text>
+  </string>
+  <string id="st_lz_bench_base">
+    <text>База привязана к этому тайнику. Радиус работы 4 м.</text>
+  </string>
+  <string id="st_lz_bench_private">
+    <text>Нужен собственный тайник из рюкзака.</text>
+  </string>
+  <string id="st_lz_bench_far">
+    <text>Для этой детали подойдите к базе. Откройте личный тайник и нажмите Home для привязки.</text>
+  </string>
+  <string id="st_lz_bench_incompatible">
+    <text>Этот комплект подходит только для поддерживаемых АК.</text>
+  </string>
+  <string id="st_lz_bench_failed">
+    <text>Не удалось изменить оружие. Проверьте версию MT.</text>
+  </string>
+  <string id="st_lz_bench_missing">
+    <text>Сначала перетащите комплект на оружие в рюкзаке.</text>
+  </string>
+  <string id="st_lz_bench_already">
+    <text>Комплект уже установлен. Для переключения наведите курсор на АК и нажмите Home, End или Insert.</text>
+  </string>
+  <string id="st_lz_bench_on">
+    <text>Установлено</text>
+  </string>
+  <string id="st_lz_bench_off">
+    <text>Возвращена штатная деталь вместо</text>
+  </string>
+</string_table>
