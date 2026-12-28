@@ -1,4 +1,4 @@
--- Living Zone 0.8. State belongs to a game save. Tickets are synchronous.
+-- Living Zone. State belongs to a game save. Tickets are synchronous.
 local epoch = 0
 local function fresh()
     return {schema=2, next_id=1, day=0, spent=0, earned=0, receipts={},
@@ -106,5 +106,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.9 core ready")
+    printf("[Living Zone] 0.10 core ready")
 end

@@ -11,10 +11,23 @@ local function integer(x)
     return type(x)=="number" and x>=0 and x<=2147483647 and x==math.floor(x)
 end
 
-function new(family)
-    assert(not family or family==360000 or family==480000 or family==600000 or family==840000)
+local function book(family)
     return {now=0,clock=0,open=true,next_id=1,jobs=0,weeks={},
             family=family and {original=family,total=family,paid=0,dues={}} or nil}
+end
+function new(family)
+    assert(not family or family==360000 or family==480000 or family==600000 or family==840000)
+    return book(family)
+end
+-- Optional origin contract. Targets are always RUB equivalents. The cashier
+-- adapter converts the preferred tender before handing a confirmed payment in.
+function new_for(faction)
+    local amount,currency,area=lz_debtor.profile(faction)
+    if not amount then return end
+    local s=book(amount)
+    local f=s.family
+    f.origin,f.tender,f.reference_area=faction,currency,area
+    return s
 end
 
 -- Cumulative targets, with the last installment absorbing any rounding.
@@ -151,7 +164,10 @@ end
 
 local function evidence(s,source)
     local f=s.family
-    if not f or f.proof or #f.dues==0 or (source~="driver" and source~="archive") then return nil end
+    if not f or f.proof or #f.dues==0 then return nil end
+    if f.origin and f.origin~="stalker" then
+        if source~="proof_"..f.origin then return nil end
+    elseif source~="driver" and source~="archive" then return nil end
     f.proof=source
     f.total=f.original*3/4
     local refund=math.max(0,f.paid-f.total)

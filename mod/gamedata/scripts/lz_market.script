@@ -1,4 +1,4 @@
--- Living Zone / prices, vanilla Anomaly 1.5.2. No base files replaced.
+-- Regional calibration from 1.5.2, shared by the 1.5.3 preview and price hook.
 -- false: regional prices. true: also use the 34 real-world proxies.
 local real_proxies = false
 local places = {["l01_escape"]={1,1,1,1,1,1,1},["k00_marsh"]={1.12,1.08,1.18,1.2,1.16,0.94,2},["l02_garbage"]={1.06,1.12,1.14,0.9,1.04,1.05,3},["l03_agroprom"]={1.1,1.16,1.09,1,0.95,1.12,4},["l04_darkvalley"]={1.15,1.18,1.26,1.18,1.06,1.08,5},["k01_darkscape"]={1.16,1.2,1.21,1.07,1.16,1.1,6},["k02_trucks_cemetery"]={1.19,1.27,1.29,0.94,1.12,1.15,7},["l05_bar"]={1.04,0.96,1.05,0.97,0.98,1.14,8},["l08_yantar"]={1.13,1.18,0.92,1.03,1.18,1.28,9},["l07_military"]={1.16,1.23,1.12,1.05,0.93,1.1,10},["l09_deadcity"]={1.2,1.28,1.18,1.08,1.02,1.16,11},["l10_red_forest"]={1.38,1.45,1.5,1.29,1.35,1.08,12},["jupiter"]={1.24,1.29,1.21,1.12,1.18,1.17,13},["zaton"]={1.28,1.33,1.26,1.18,1.22,1.12,14},["l11_pripyat"]={1.5,1.65,1.55,1.4,1.34,1.04,15},["pripyat"]={1.53,1.67,1.6,1.43,1.39,1.06,16}}
@@ -20,16 +20,21 @@ local function refresh(loc, day)
     end
     stamp,here=day,loc
 end
+function regional(loc,day,section)
+    if not places[loc] then return 1 end
+    if day~=stamp or here~=loc then refresh(loc,day) end
+    local m=multipliers[groups[section] or 0]
+    if real_proxies and proxies[section] then m=m*proxies[section] end
+    return m
+end
 local function adjust(kind,obj,profile,cost,ret)
     if not (obj and profile and cost and cost>0 and ret) or ret.new_cost~=nil then return end
     if profile.mode~=1 and profile.mode~=2 then return end
     local loc=level.name()
     if not places[loc] then return end
     local day=lz_wallet.get_day()
-    if day~=stamp or here~=loc then refresh(loc,day) end
     local s=obj:section()
-    local m=multipliers[groups[s] or 0]
-    if real_proxies and proxies[s] then m=m*proxies[s] end
+    local m=regional(loc,day,s)
     if profile.mode==1 and profile.cfg then
         local b=game_difficulties.get_eco_factor("buy")
         local a=game_difficulties.get_eco_factor("sell")

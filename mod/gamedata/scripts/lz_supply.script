@@ -1,0 +1,225 @@
+-- Pure model. Whole intact units, RUB, absolute hours. No engine objects.
+local function nat(n) return type(n)=="number" and n>=0 and n<=2147483647 and n==math.floor(n) end
+local function pos(n) return nat(n) and n>0 end
+local function free(g) return g.stock-g.reserved end
+local function update(g)
+    local f=free(g)
+    if f*4<g.target then g.alert="urgent"
+    elseif f*10<=6*g.target or (g.alert~="normal" and f*10<9*g.target) then g.alert="order"
+    else g.alert="normal" end
+    g.need=g.alert=="normal" and 0 or math.max(0,g.target-f-g.incoming)
+    g.rev=g.rev+1
+end
+function new(rescue)
+    assert(nat(rescue))
+    return {hour=0,shops={},routes={},next_route=1,rescue=rescue}
+end
+function add_shop(s,id,area,cash)
+    assert(nat(cash) and not s.shops[id] and area)
+    s.shops[id]={area=area,cash=cash,goods={},demand={},aid=0}
+end
+function add_item(s,id,item,p,initial)
+    local shop=s.shops[id]
+    assert(shop and not shop.goods[item] and pos(p.target) and pos(p.base)
+        and p.ask>0 and p.bid>=0 and nat(initial))
+    local g={target=p.target,stock=initial,base=p.base,ask=p.ask,bid=p.bid,
+             pressure=0,reserved=0,incoming=0,rev=0,alert="normal"}
+    update(g)
+    shop.goods[item]=g
+end
+function available(s,id,service)
+    local h=s.shops[id]
+    return h~=nil and (service=="emergency" or service=="debt" or not h.until_hour)
+end
+
+-- Pass raw neutral prices. The existing regional and FX curve is applied once.
+function prices(s,id,item)
+    local h=s.shops[id]
+    local g=h and h.goods[item]
+    if not g then return end
+    local base=g.base*lz_market.regional(h.area,math.floor(s.hour/24),item)
+    local function value(n)
+        return base*(1+math.max(-0.2,0.5*(1-n/g.target))+g.pressure/100)
+    end
+    local price=value(free(g))
+    local ask=math.max(1,math.floor(price*g.ask+0.5))
+    -- Bound the bid by the ask AFTER restocking, even on a one-unit shelf.
+    local bid=math.min(math.floor(price*g.bid),math.floor(value(free(g)+1)*g.ask*0.85))
+    return ask,bid
+end
+function quote(s,id,item,action)
+    if not available(s,id,"trade") then return end
+    local h=s.shops[id]
+    local g=h.goods[item]
+    if not g then return end
+    local ask,bid=prices(s,id,item)
+    local delta
+    if action=="buy" and free(g)>0 then delta=-ask
+    elseif action=="sell" and bid>0 and bid<=h.cash then delta=bid
+    else return end
+    return {shop=id,item=item,action=action,delta=delta,rev=g.rev,hour=s.hour}
+end
+-- Per-unit execution. Caller commits actor cash and units together with shop.
+function trade(s,q,funds,owned)
+    if type(q)~="table" or q.hour~=s.hour or not nat(funds) or not nat(owned) then return end
+    local live=quote(s,q.shop,q.item,q.action)
+    if not live or q.delta~=live.delta or q.rev~=live.rev or funds+q.delta<0
+       or (q.action=="sell" and owned==0) then return end
+    local h=s.shops[q.shop]
+    local g=h.goods[q.item]
+    local units=q.action=="buy" and 1 or -1
+    h.cash=h.cash-q.delta
+    g.stock=g.stock-units
+    update(g)
+    return q.delta,units
+end
+
+-- Finite local spending budgets, not unlimited destruction of stock.
+function demand(s,id,item,units,budget)
+    local h=s.shops[id]
+    if not h or not h.goods[item] or h.demand[item] or not nat(units) or not nat(budget) then return false end
+    h.demand[item]={rate=units,budget=budget,consumed=0}
+    return true
+end
+local function pulse(s,id,h)
+    for item,d in pairs(h.demand) do
+        local g=h.goods[item]
+        local ask=prices(s,id,item)
+        local wanted=math.min(d.rate,math.floor(d.budget/ask))
+        local sold=math.min(wanted,free(g))
+        d.consumed=d.consumed+sold
+        d.budget=d.budget-sold*ask
+        h.cash=h.cash+sold*ask
+        g.stock=g.stock-sold
+        g.pressure=math.max(0,math.min(25,g.pressure+(sold<wanted and 5 or -5)))
+        update(g)
+    end
+end
+
+-- Candidates are authorized roads supplied by the world layer. Do not fetch
+-- a second premium at retail: freight and risk are in the invoice only.
+function plan(s,to,item,roads)
+    if not available(s,to,"trade") then return end
+    local dest=s.shops[to]
+    local g=dest.goods[item]
+    if not g or g.need==0 then return end
+    local retail=prices(s,to,item)
+    local best
+    for _,road in ipairs(roads) do
+        local from=road.source
+        local src=s.shops[from]
+        local stock=src and src.goods[item]
+        if stock and from~=to and not src.until_hour and road.open and nat(road.freight)
+            and nat(road.risk) and road.risk<=100 then
+            local spare=free(stock)-math.ceil(stock.target*0.6)
+            local wholesale=math.ceil(prices(s,from,item)*60*(100+road.risk)/10000)+road.freight
+            local n=math.min(spare,g.need,math.floor(dest.cash/wholesale))
+            if n>0 and wholesale<retail and (not best or wholesale<best.unit
+                or (wholesale==best.unit and from<best.source)) then
+                best={source=from,dest=to,item=item,unit=wholesale,n=n,invoice=wholesale*n}
+            end
+        end
+    end
+    return best
+end
+-- Reserve actual units and the whole wholesale invoice. Payment on arrival.
+function reserve(s,from,to,item,n,invoice)
+    local a,b=s.shops[from],s.shops[to]
+    if not a or not b or a==b or a.until_hour or b.until_hour or not pos(n)
+        or not pos(invoice) or b.cash<invoice then return end
+    local src,dst=a.goods[item],b.goods[item]
+    if not src or not dst or n>free(src) or n>dst.need then return end
+    local id=s.next_route
+    s.next_route=id+1
+    b.cash=b.cash-invoice
+    src.reserved=src.reserved+n
+    dst.incoming=dst.incoming+n
+    update(src)
+    update(dst)
+    s.routes[id]={source=from,dest=to,item=item,n=n,escrow=invoice,status="reserved"}
+    return id
+end
+function route(s,id,event)
+    local r=s.routes[id]
+    if not r then return false end
+    local a,b=s.shops[r.source],s.shops[r.dest]
+    local src,dst=a.goods[r.item],b.goods[r.item]
+    if r.status=="reserved" and event=="dispatch" then
+        src.reserved=src.reserved-r.n
+        src.stock=src.stock-r.n
+        r.status="moving"
+    elseif r.status=="moving" and event=="delay" then
+        r.status="delayed"
+    elseif r.status=="reserved" and event=="cancel" then
+        src.reserved=src.reserved-r.n
+        b.cash=b.cash+r.escrow
+        dst.incoming=dst.incoming-r.n
+        r.status,r.escrow="cancelled",0
+    elseif (r.status=="moving" or r.status=="delayed") and
+        (event=="arrive" or event=="lost" or event=="return") then
+        dst.incoming=dst.incoming-r.n
+        if event=="arrive" then
+            dst.stock=dst.stock+r.n
+            a.cash=a.cash+r.escrow
+        else
+            if event=="return" then src.stock=src.stock+r.n end
+            b.cash=b.cash+r.escrow
+        end
+        r.status,r.escrow=event,0
+    else return false end
+    update(src)
+    update(dst)
+    return true
+end
+
+-- Atomic recipe. A repair consumes parts but creates no shelf item.
+function process(s,id,inputs,output,quantity,fee,funds)
+    local h=s.shops[id]
+    if not h or h.until_hour or type(inputs)~="table" or not next(inputs)
+        or not nat(fee) or not nat(funds) or fee>funds then return end
+    if output and (not h.goods[output] or not pos(quantity) or inputs[output]) then return end
+    for item,n in pairs(inputs) do
+        local g=h.goods[item]
+        if not g or not pos(n) or free(g)<n then return end
+    end
+    for item,n in pairs(inputs) do
+        local g=h.goods[item]
+        g.stock=g.stock-n
+        update(g)
+    end
+    if output then
+        local g=h.goods[output]
+        g.stock=g.stock+quantity
+        update(g)
+    end
+    h.cash=h.cash+fee
+    return -fee
+end
+
+function crisis(s,id,aid)
+    local h=s.shops[id]
+    if not h or h.cash~=0 or h.until_hour or not nat(aid) then return false end
+    h.until_hour=s.hour+48
+    h.aid=math.min(s.rescue,aid)
+    s.rescue=s.rescue-h.aid
+    return true
+end
+local function reopen(s,h)
+    if h.until_hour and s.hour>=h.until_hour then
+        h.cash=h.cash+h.aid
+        h.aid,h.until_hour=0,nil
+    end
+end
+function advance(s,hour)
+    if not nat(hour) or hour<s.hour then return false end
+    for tick=math.floor(s.hour/6)+1,math.floor(hour/6) do
+        s.hour=tick*6
+        for id,h in pairs(s.shops) do
+            reopen(s,h)
+            if not h.until_hour then pulse(s,id,h) end
+        end
+    end
+    s.hour=hour
+    for _,h in pairs(s.shops) do reopen(s,h) end
+    return true
+end

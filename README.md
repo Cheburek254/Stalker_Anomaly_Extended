@@ -8,7 +8,7 @@
 - [Политики торговцев](data/traders.csv)
 - [Зафиксированные зависимости](data/dependencies.json)
 
-В каталоге mod лежат собственные скрипты 0.9 для Anomaly 1.5.3 MT. Кодировка игровых скриптов Windows-1251, технических документов UTF-8. Скрипты подключаются через MO2. [Проверка 0.7 в игре](docs/test-07.md) и [результаты автономных проверок 0.8–0.9](docs/test-09.md). Для каждой конфигурации начинать новую игру.
+В каталоге mod лежат собственные скрипты 0.10 для Anomaly 1.5.3 MT. Кодировка игровых скриптов Windows-1251, технических документов UTF-8. Скрипты подключаются через MO2. [Проверка 0.7 в игре](docs/test-07.md), [автономные проверки 0.8–0.9](docs/test-09.md), [экономика и режим должника 0.10](docs/economy-10.md). Для каждой конфигурации начинать новую игру.
 
 Из корня репозитория запустить проверки и при необходимости создать архив для отдельного профиля MO2. Первый аргумент после --game указывает на локально распакованную базу, содержащую scripts и configs.
 
@@ -18,6 +18,8 @@ python -X utf8 tools/check.py --game ../work/inspect153/data --mt ../work/inspec
 $env:LZ_GAME = (Resolve-Path ../work/inspect153/data).Path
 # Для автотестов нужен пакет lupa 2.9 с luajit21
 python -X utf8 -m unittest discover -s tests -v
+python -X utf8 tools/economy.py $env:LZ_GAME
+python -X utf8 tools/fieldbook.py $env:LZ_GAME
 python -X utf8 tools/map.py
 ```
 

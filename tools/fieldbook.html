@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона · Торговля и режим должника</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141a19;color:#ebeadf;font:16px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1180px;padding:32px 32px 60px;margin:auto}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:3px solid #d6b271;padding:15px 0 0}.eyebrow,small,th{font:600 12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:#b1bfaf}.eyebrow,b,strong,.amber{color:#ebc27f}
+h1{font-size:clamp(29px,4.6vw,50px);line-height:1.12;letter-spacing:-1.6px;margin:26px 0 20px}h2{font-size:26px;line-height:1.25;margin:6px 0 15px}h3{margin:15px 0 4px;font-size:17px}p{margin:7px 0 14px}nav{justify-content:flex-start;border-bottom:1px solid #424e47;margin-bottom:24px}
+button,input,select{font:inherit;color:inherit;background:#18211f;border:1px solid #536059;border-radius:4px;padding:9px 13px;max-width:100%}button,select{cursor:pointer}button:hover,tr[data-i]:hover{background:#374035}button.on{color:#17201f;background:#e4bd7d;border-color:#e4bd7d}nav button{border:0;border-bottom:3px solid transparent;background:transparent;padding:10px 15px;border-radius:0}nav button.on{background:transparent;color:#ebc27f;border-bottom-color:#ebc27f}
+.box{padding:21px;border:1px solid #3e4b45;border-radius:7px;background:#1d2724;min-width:0}.grid{display:grid;grid-template-columns:1.06fr 1fr;gap:18px;margin:15px 0}.muted,details,.note{color:#b5c3ba;font-size:14px}.note{border-left:3px solid #9fa987;padding:6px 13px;margin:15px 0}details{margin-top:18px}summary{cursor:pointer;color:#debd86}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;white-space:nowrap}td,th{padding:10px 8px;border-bottom:1px solid #35443e}th:first-child,td:first-child{text-align:left}th{font-size:11px;letter-spacing:.4px}tr[data-i]{cursor:pointer}tr.chosen{color:#ecc888;background:#354039}td button{border:none;background:none;padding:0;text-align:left}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.metrics div{padding:10px;background:#131c1b;border-radius:4px}.metrics b{display:block;font-size:clamp(15px,1.9vw,22px);white-space:nowrap}
+.bar{height:9px;border-radius:4px;background:#43564a;overflow:hidden;margin:12px 0}.bar i{display:block;background:#e6bc74;height:100%}.danger{color:#faa789}.good{color:#94d6ac}.track{display:flex;gap:3px;justify-content:flex-end}.track span{height:14px;width:13px;border:1px solid #6c8374}.track .yes{background:#9ec5ac}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}select{max-width:100%}[hidden]{display:none!important}
+@media(max-width:930px){main{padding:20px 14px}.grid{grid-template-columns:1fr}.box{padding:15px}.metrics{gap:4px}.metrics div{padding:7px}nav{gap:3px}nav button{padding:8px}td,th{padding:8px 6px}}
+@media print{body,.box{background:white;color:black}section[hidden]{display:block!important}nav{display:none}.grid{display:block}.box{break-inside:avoid}*{color:black!important}.scroll{overflow:visible}}
+</style></head>
+<body><main>
+<header><span class="eyebrow">ЖИВАЯ ЗОНА　/　0.10</span><small>ANOMALY 1.5.3　·　АВТОНОМНАЯ МОДЕЛЬ</small></header>
+<h1>Цена вылазки</h1>
+<nav><button class="on">Режим должника</button><button>Склады и цены</button><button>Как считали</button></nav>
+<section>
+<div class="row"><div><h2>Шесть недель на расчёт</h2>Выбери группировку в таблице, чтобы открыть её историю.</div>
+<label>Заказов в день　<select id="pace"><option value="0">По сценарию</option><option>2</option><option>3</option><option value="3.5">3,5</option><option>4</option><option>5</option><option>6</option></select></label></div>
+<div class="grid">
+<div class="box"><div class="scroll"><table><thead><tr><th>Группировка</th><th>Заказов в день</th><th>Долг, ₽</th><th>Нагрузка</th></tr></thead><tbody id="origins"></tbody></table></div>
+<p class="muted">Нагрузка показывает долю чистого дохода за 42 дня до получения доказательства. Цель 60–70%. Темп меняет прогноз дохода. Сумма договора остаётся прежней.</p></div>
+<article class="box" id="story" aria-live="polite"></article>
+</div>
+<div class="box"><div class="eyebrow">Порядок взыскания</div>
+<p>После двух оплаченных заказов приходит требование. Срок начинает идти после вручения. На 7-й, 21-й и 42-й дни проверяется общая внесённая сумма. Отсутствие связи не останавливает срок, если доступна хотя бы одна касса для этого договора.</p>
+<p>Через сутки просрочки приходит напоминание, через трое предлагают отработку, через пять высылают последнее предупреждение. Выход группы возможен с седьмых суток, после двух вручённых сообщений и 48 часов с момента вручения последнего. Внутри убежища нападений нет.</p>
+<p class="muted">Это проект вступлений. В Lua проверены суммы, график платежей и скидка за доказательство. Диалоги, приём валют у NPC и появление отрядов ещё требуют подключения.</p>
+</div>
+</section>
+<section hidden>
+<h2>Когда кончатся бинты</h2>
+<p>На Кордоне у Сидоровича четыре бинта. Раз в шесть часов покупатели забирают один. Лемур отправляет два бинта со склада на ферме. По дороге отряд задерживается.</p>
+<div class="grid"><div class="box scroll"><table><thead><tr><th>Час</th><th>Событие</th><th>Полка</th><th>В пути</th><th>Цена</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="box"><small>Правила снабжения</small><h2>Сначала резерв, потом доставка</h2>
+<p>При остатке до 60% от цели открывается заявка. Ниже 25% она срочная. Отбой наступает с 90%. Пока груз в пути, его нельзя купить ни у одной стороны.</p>
+<p>Если дорогу перекрыли, товар остаётся у перевозчика. Если груз уничтожен, заказчик получает назад зарезервированные деньги, а поставщик теряет товар. Новый запрос учитывает другие грузы в пути.</p>
+<p class="muted">Пустая полка означает отказ в продаже. Стоимость пополнения пересчитывается с учётом дня, местности и неудовлетворённого спроса.</p></div></div>
+<div class="box"><div class="row"><h2>Ассортимент первого уровня</h2><small id="count"></small></div>
+<div class="toolbar"><select id="shop" aria-label="Торговец"></select><input id="query" placeholder="Например, бинт или medkit" aria-label="Название товара"></div>
+<div class="scroll"><table><thead><tr><th>Товар</th><th>Цель, шт.</th><th>Продажа, ₽</th><th>Скупка, ₽</th><th>Последняя штука, ₽</th><th>Избыток, ₽</th></tr></thead><tbody id="goods"></tbody></table></div>
+<p class="muted">Цены со стороны NPC. Первые две цены при целевом остатке. Избыток — 150% от цели с округлением вверх. Показаны целые предметы и полные упаковки, день 0. Прочерк означает отсутствие выкупа в модели. Для поиска подойдут внутренние коды предметов.</p></div>
+</section>
+<section hidden><div class="grid">
+<div class="box"><h2>Экономика должника</h2>
+<p>Берём среднее по повторяемым местным шаблонам с явно заданной денежной наградой. Для случайной выплаты округляем границы вверх до 50 ₽ по правилам Anomaly. Множитель сложности 1,25. Исключены сюжетные, отключённые и разовые задания.</p>
+<p>За неделю считаем 7 активных дней и 16 546 ₽ за добычу. Ориентир — 3 обыска и 4 разделки в день, продажа 2–3 артефактов в неделю ближайшему торговцу. Это оценка из предыдущей модели. Доступность заданий, выпадение добычи и расходы ещё не измерены в игре.</p>
+<p>Базовые расходы составляют 66 500 ₽ в неделю. Индекс региона учитывает боеприпасы 35%, аптечки 15%, бинты, антирад, воду, хлеб и колбасу по 10%. Темп в калькуляторе меняет только число заданий. В интенсивном режиме дополнительные расходы могут уменьшить остаток.</p>
+<p>Долг равен 65% от шестинедельного чистого дохода с округлением до 6 000 ₽ и пределами 360–840 тысяч. Выбранные 3 заказа в день у четырёх изолированных группировок и 3,5 у остальных — допущение для баланса.</p></div>
+<div class="box"><h2>Источники и границы</h2>
+<p>Локальные файлы Anomaly 1.5.3. Ассортимент взят из начального раздела поставок, цена — из базовой стоимости, коэффициента профиля и региона. Целевой запас равен числу попыток поставки, умноженному на шанс, с округлением до ближайшего целого и минимумом в одну штуку. Это модель, а не фактический инвентарь при спавне.</p>
+<p>Не использованы восемь типов артефактов с дробным числом попыток на Барахолке и костюм stalker_vineleaf_outfit без подтверждённой стоимости. Спеццены по репутации, разряженные магазины, износ и старшие уровни поставок требуют отдельной проверки.</p>
+<p>У «Греха», ИИГ и ренегатов обычные шаблоны не дают надёжной оценки личного заработка. В карточках указан заменяющий источник. Для экологии на Янтаре всего два шаблона. Набор у каждой фракции может отличаться от набора локации.</p>
+<p class="note">Зомбированные не входят в 12 доступных стартов штатного меню. Эскиз «Чужое имя» для отдельного режима — КПК погибшего передаёт чужие требования на 360 000 ₽. Запись госпиталя позволяет оспорить личность должника. В баланс и код этот эскиз не входит.</p></div>
+</div>
+<details open><summary>Что можно воспроизвести без игры</summary>
+<p>Источники в распакованной gamedata — configs/items/trade, configs/misc/task, configs/plugins/new_game_start_locations.ltx, scripts/xr_effects.script и scripts/ui_mm_faction_select.script. Генератор tools/fieldbook.py запускает LuaJIT локально. Он не подключается к игровому процессу. Для отдельной таблицы см. prices153.csv в каталоге build.</p></details>
+</section></main>
+<script>
+const data=/*MODEL*/;
+const $=s=>document.getElementById(s);
+const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+const pct=n=>Number.isFinite(n)?n.toFixed(1).replace('.',',')+'%':'нет дохода';
+const buttons=Array.from(document.querySelectorAll('nav button'));
+buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j)});
+let chosen=0;
+const pace=t=>+$('pace').value||t.pace;
+const week=t=>Math.round(t.mean*pace(t)*7+t.loot-t.cost);
+const load=t=>week(t)>0?t.amount/6/week(t)*100:Infinity;
+function show(){
+$('origins').innerHTML=data.rows.map((t,i)=>'<tr data-i="'+i+'" class="'+(chosen===i?'chosen':'')+'"><td><button>'+t.name+'</button></td><td>'+String(pace(t)).replace('.',',')+'</td><td>'+money(t.amount)+'</td><td class="'+(load(t)>70?'danger':load(t)<60?'':'good')+'">'+pct(load(t))+'</td></tr>').join('');
+const t=data.rows[chosen],a=t.amount,net=week(t),ratio=load(t);
+$('story').innerHTML='<small>'+t.name+'　/　'+t.place+'</small><h2>«'+t.title+'»</h2><p>'+t.intro+'</p><div class="metrics">'+[7,21,42].map((n,i)=>'<div><small>День '+n+'</small><b>'+money(a*[1/6,.5,1][i])+'</b></div>').join('')+'</div><small>Накопительные цели</small><p>Кредитор — '+t.creditor+'. Взносы принимает <b>'+t.channel+'</b> ('+t.currency+'). Суммы в рублёвом эквиваленте.</p><h3>Как снять четверть долга</h3><p>'+t.proof+' Итог снизится до <b>'+money(a*.75)+'</b>.</p><p>Кто выйдет на поиски — '+t.hunters+'.</p><div class="bar"><i style="width:'+Math.min(100,ratio)+'%"></i></div><div class="row"><span>Чистыми в неделю</span><b>'+money(net)+'</b></div><div class="row"><span>После долга за 42 дня</span><strong class="'+(net*6<a?'danger':'good')+'">'+money(net*6-a)+'</strong></div><p class="muted">Средний заказ '+money(t.mean)+' · шаблонов '+t.n+' · расходы за неделю '+money(t.cost)+'.</p>'+(t.proxy?'<p class="note">'+t.proxy+'</p>':'');
+}
+$('origins').onclick=e=>{const r=e.target.closest('tr');if(!r)return;chosen=+r.dataset.i;show();if(innerWidth<930)$('story').scrollIntoView({block:'start'})};
+$('pace').onchange=show;show();
+$('events').innerHTML=data.series.map(([h,label,n,incoming,p])=>'<tr><td>+'+h+'</td><td>'+label+'</td><td><div class="track">'+[0,1,2,3].map(i=>'<span class="'+(i<n?'yes':'')+'"></span>').join('')+'</div></td><td>'+incoming+'</td><td class="'+(p?'amber':'danger')+'">'+(p?money(p):'нет')+'</td></tr>').join('');
+const names={bandage:'Бинт',bread:'Хлеб',antirad:'Антирад',medkit:'Аптечка',ammo_9x18_fmj:'Патроны 9×18',mineral_water:'Вода',sausage:'Колбаса',duct_tape:'Изолента',gun_oil:'Масло'};
+data.shops.forEach((s,i)=>$('shop').add(new Option(s.place+' · '+s.name,i,false,s.id==='esc_2_12_stalker_trader')));
+function goods(){
+const s=data.shops[+$('shop').value],term=$('query').value.toLowerCase().trim();
+const rows=s.goods.filter(([k])=>(k+' '+(names[k]||'')).toLowerCase().includes(term)).sort((a,b)=>!!names[b[0]]-!!names[a[0]]);
+$('count').textContent=rows.length+' из '+s.goods.length+' позиций';
+$('goods').replaceChildren();for(const [k,n,ask,bid,last,high] of rows){const tr=$('goods').insertRow();for(const v of [names[k]?names[k]+' · '+k:k,n,money(ask),bid?money(bid):'—',money(last),money(high)])tr.insertCell().textContent=v}
+}
+$('shop').onchange=goods;$('query').oninput=goods;goods();
+</script></body></html>
