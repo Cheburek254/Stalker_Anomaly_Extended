@@ -11,7 +11,7 @@ BASKET = ('bandage','medkit','mineral_water','bread','ammo_9x18_fmj','antirad','
 WEIGHTS = (10,15,10,10,35,10,10)
 STARTS = ROOT/'data/debtors.json'
 
-def engine():
+def engine(*extra):
     vm=LuaRuntime(encoding="cp1251",unpack_returned_tuples=True)
     vm.execute('function class(name) return function() _G[name]={} end end')
     load=vm.eval("""function(name,s)
@@ -19,7 +19,7 @@ def engine():
         _G[name]=env
         setfenv(assert(loadstring(s,name)),env)()
     end""")
-    for name in ['lz_wallet','lz_market','lz_supply']:
+    for name in ['lz_wallet','lz_market','lz_supply',*extra]:
         load(name,(SCRIPTS/(name+'.script')).read_bytes())
     return vm
 

@@ -1,0 +1,23 @@
+-- Proposed parameters, not vanilla financial data. RUB and squad supply units.
+-- treasury, protected cash floor, daily pay per squad, field job, sortie,
+-- minimum post value, food, ammunition, medicines, raw materials, preferred output.
+local rules={
+    stalker ={48000, 12000,  900,  900, 1700, 7, 18, 10, 4, 12,"food"},
+    csky    ={64000, 16000, 1100, 1200, 2000, 6, 20, 12, 6, 18,"meds"},
+    dolg    ={88000, 24000, 1400, 1200, 2100, 4, 28, 22, 6, 18,"ammo"},
+    freedom ={76000, 18000, 1200, 1200, 1600, 5, 24, 16, 5, 20,"ammo"},
+    ecolog  ={96000, 30000, 1500, 1800, 2400,12, 18,  6,10, 20,"meds"},
+    killer  ={98000, 26000, 1900, 2200, 2500, 8, 18, 20, 5, 10,"ammo"},
+    army    ={115000,34000, 1600, 1400, 2400, 5, 30, 30, 7, 22,"ammo"},
+    bandit  ={42000,  9000,  850,  950, 1300, 4, 16, 14, 3, 10,"food"},
+    monolith={60000, 10000,  700,  800, 1700, 3, 24, 24, 5, 16,"ammo"},
+    renegade={23500,  7000,  700,  800, 1200, 4, 13,  8, 2,  8,"food"},
+    greh    ={30000,  8000,  600,  750, 1300, 6, 16, 10, 3, 12,"food"},
+    isg     ={125000,40000, 2100, 2400, 2800, 9, 20, 18, 8, 18,"meds"}
+}
+function get(id)
+    local p=rules[id]
+    if not p then return end
+    return {id=id,cash=p[1],reserve=p[2],pay=p[3],job=p[4],sortie=p[5],
+            threshold=p[6],food=p[7],ammo=p[8],meds=p[9],raw=p[10],specialty=p[11]}
+end

@@ -1,0 +1,50 @@
+-- One persistent record per existing squad. Offline intentions only.
+function squad(id,side,power)
+    return {id=id,side=side,power=power,action="idle",wallet=0,wounds=0,
+            fatigue=0,missed=0,trips=0,online=false,load=0,meals=0}
+end
+
+-- Keep the same record across the engine boundary. No simulated movement,
+-- injury, income or capture while the squad belongs to the online layer.
+function handoff(q,online)
+    if type(online)~="boolean" or online==q.online then return false end
+    q.online=online
+    return true
+end
+function strength(q)
+    return math.max(1,q.power-q.wounds*2-math.floor(q.fatigue/2)-q.missed)
+end
+
+-- Decisions are advisory. HQ books resources only after accepting the order.
+function intention(q,f,offer)
+    if q.online then return "online" end
+    if q.action=="return" then return "unload" end
+    if q.wounds>0 then return q.post and "withdraw" or "heal" end
+    if not q.fed or q.fatigue>=6 then return q.post and "withdraw" or "rest" end
+    if q.post and q.missed>0 then return "withdraw" end
+    if q.post then
+        if q.action=="travel" then return "arrive" end
+        if q.action=="guard" then return "guard" end
+        return "occupy"
+    end
+    if q.missed>0 or f.cash<f.reserve then return "work" end
+    if offer and offer.score>0 and f.ammo>=offer.cost and f.cash>=f.reserve+f.sortie then
+        return offer.action
+    end
+    return "work"
+end
+
+function withdraw(q)
+    q.post,q.action,q.progress=nil,"return",0
+end
+function encounter(attacker,defender)
+    -- Only a coarse offline result. A draw favors the entrenched squad.
+    if attacker.online or defender.online then return end
+    local winner,loser=attacker,defender
+    if strength(attacker)<=strength(defender)+1 then winner,loser=defender,attacker end
+    loser.wounds=loser.wounds+1
+    loser.fatigue=loser.fatigue+2
+    winner.fatigue=winner.fatigue+1
+    withdraw(loser)
+    return winner.id
+end
