@@ -1,0 +1,68 @@
+-- One finite dealer. Prices in RUB. NPCs trade against the same shelves and till.
+local values={parts=560,filter=480,fuel=450,binder=620,raw=370,herbs=440,
+              ammo=880,meds=1280,food=630}
+function base(k) return values[k] end
+local function nat(n) return type(n)=="number" and n>=0 and n<2147483647 and n==math.floor(n) end
+function new(cash,stock)
+    assert(nat(cash))
+    local b={cash=cash,stock={},heat=0,until_hour=0,revision=1,bought=0,sold=0}
+    for k,n in pairs(stock) do assert(values[k] and nat(n) and n<=12) end
+    for k in pairs(values) do b.stock[k]=stock[k] or 0 end
+    return b
+end
+local function price(b,k,action)
+    local base=values[k]
+    if not base then return end
+    local n=b.stock[k]
+    -- Same marginal unit for a purchase and immediate resale.
+    if action=="buy" and n>0 then return -math.ceil(base*(150-5*n)/100) end
+    if action=="sell" and n<12 then return math.floor(base*(150-5*(n+1))*70/10000) end
+end
+local function deal(b,actor,k,action,amount)
+    if not amount or b.cash<amount or actor.cash+amount<(actor.reserve or 0) then return false end
+    local n=action=="buy" and 1 or -1
+    if (actor[k] or 0)+n<0 then return false end
+    b.cash,actor.cash=b.cash-amount,actor.cash+amount
+    b.stock[k],actor[k]=b.stock[k]-n,(actor[k] or 0)+n
+    b.revision=b.revision+1
+    if n==1 then b.sold=b.sold+1 else b.bought=b.bought+1 end
+    return true
+end
+function quote(s,k,action)
+    local d=s.industry
+    local b=d.enterprise.market
+    if not b.member or s.hour<b.until_hour then return end
+    local cost=price(b,k,action)
+    if not cost or b.cash<cost then return end
+    return {item=k,action=action,delta=cost,rev=b.revision,hour=s.hour}
+end
+function player(s,side,op,q)
+    local d=s.industry
+    local u,b=d.player,d.enterprise.market
+    if op=="join" then
+        if b.member or not d.plants[side].contact then return false end
+        local last=d.plants[side].last
+        local free=last and last.role=="courier" and last.channel=="shadow" and last.outcome=="delivered"
+        local fee=free and 0 or 1200
+        if u.cash<fee then return false end
+        u.cash,b.cash,b.member=u.cash-fee,b.cash+fee,true
+        return true
+    end
+    if op~="deal" or type(q)~="table" then return false end
+    local live=quote(s,q.item,q.action)
+    if not live or live.rev~=q.rev or live.hour~=q.hour or live.delta~=q.delta
+        or not deal(b,u,q.item,q.action,live.delta) then return false end
+    b.heat=b.heat+1
+    if b.heat>=4 then b.heat,b.until_hour=0,s.hour+24 end
+    return true
+end
+function supply(s,f,k,action)
+    local d=s.industry
+    local b=d.enterprise.market
+    if not d.plants[f.id].contact or s.hour<b.until_hour then return false end
+    return deal(b,f,k,action,price(b,k,action))
+end
+function cool(s)
+    local b=s.industry.enterprise.market
+    if s.hour%24==0 then b.heat=math.max(0,b.heat-1) end
+end

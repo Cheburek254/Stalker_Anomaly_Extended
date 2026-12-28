@@ -31,6 +31,7 @@ function plant(s,side,gate,mode)
 end
 function site(s,id,kind,cap,deposit,rate)
     local p=s.posts[id]
+    assert(not s.industry.enterprise or not s.industry.enterprise.sites[id])
     assert(p and not s.industry.sites[id] and nat(cap) and cap>=p.stock and nat(deposit)
         and nat(rate) and (kind=="raw" or kind=="herbs"))
     local a={kind=kind,cap=cap,left=deposit,rate=rate,held=0,extracted=0}
@@ -55,6 +56,7 @@ local function start(s,side,kind,private)
     owner.cash,s.workshop=owner.cash-300,s.workshop+300
     if private then owner.busy="make" else owner.craft=owner.craft+300 end
     c.job={kind=kind,private=private,eta=s.hour+r.hours,n=r.n}
+    if d.enterprise then lz_enterprise.specialize(s,side,c.job) end
     return true
 end
 local function gather(s,side,id)
@@ -93,6 +95,7 @@ function command(s,id,side,op,arg,n)
         end
     elseif op=="shop" then ok=shop_sale(s,s.teams[side],u,arg)
     elseif op=="courier" or op=="invest" then ok=lz_imports.order(s,side,arg,op)
+    elseif d.enterprise then ok=lz_enterprise.command(s,side,op,arg)
     end
     if ok then d.next_id=id+1 end
     return ok
@@ -128,9 +131,11 @@ function tick(s)
             out[job.kind]=out[job.kind]+job.n
             if job.private then out.busy=nil end
             c.output[job.kind]=c.output[job.kind]+job.n
+            if d.enterprise then lz_enterprise.finish(s,side,job) end
             c.job,c.batches=nil,c.batches+1
         end
     end
+    if d.enterprise then lz_enterprise.tick(s) end
 end
 
 -- Return a retail request only for a shortage that cannot wait for the line.
@@ -139,14 +144,18 @@ function plan(s,f)
     if not c.auto then return end
     local demand={food=2*#f.units,ammo=4,meds=2}
     demand[f.specialty]=demand[f.specialty]*2
-    if f.kitchen and f.kitchen.stock>0 then demand.food=0 end
+    if f.kitchen and f.kitchen.stock>0 then
+        local p=s.industry.enterprise and lz_enterprise.profile(f.id)
+        if not p or p.kind~="food" or (f[p.item] or 0)==0 then demand.food=0 end
+    end
     local missing,retail
     for _,k in ipairs({"food","ammo","meds"}) do
         local pending=c.job and not c.job.private and c.job.kind==k
-        if f[k]<demand[k] and not pending then
+        local incoming=s.industry.enterprise and lz_home_shop.incoming(s,f.id,k) or 0
+        if f[k]+incoming<demand[k] and not pending then
             if not c.job and start(s,f.id,k,false) then return end
             missing=true
-            if not retail and f.buy[k] and f[k]==0 then retail=k end
+            if not retail and (f.buy[k] or (s.industry.enterprise and c.contact)) and f[k]==0 then retail=k end
         end
     end
     if missing and not c.job then lz_imports.replenish(s,f.id) end

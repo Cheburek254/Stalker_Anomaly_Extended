@@ -8,7 +8,7 @@
 - [Политики торговцев](data/traders.csv)
 - [Зафиксированные зависимости](data/dependencies.json)
 
-В каталоге mod лежат собственные скрипты 0.12 для Anomaly 1.5.3 MT. Кодировка игровых скриптов Windows-1251, технических документов UTF-8. Скрипты подключаются через MO2. [Проверка 0.7 в игре](docs/test-07.md), [автономные проверки 0.8–0.9](docs/test-09.md), [экономика и режим должника 0.10](docs/economy-10.md), [штабы и контроль дорог 0.11](docs/factions-11.md), [производство и снабжение 0.12](docs/industry-12.md). Для каждой конфигурации начинать новую игру.
+В каталоге mod лежат собственные скрипты 0.13 для Anomaly 1.5.3 MT. Кодировка игровых скриптов Windows-1251, технических документов UTF-8. Скрипты подключаются через MO2. [Проверка 0.7 в игре](docs/test-07.md), [автономные проверки 0.8–0.9](docs/test-09.md), [экономика и режим должника 0.10](docs/economy-10.md), [штабы и контроль дорог 0.11](docs/factions-11.md), [производство и снабжение 0.12](docs/industry-12.md), [предприятия и мастерская игрока 0.13](docs/enterprise-13.md). Для каждой конфигурации начинать новую игру.
 
 Из корня репозитория запустить проверки и при необходимости создать архив для отдельного профиля MO2. Первый аргумент после --game указывает на локально распакованную базу, содержащую scripts и configs.
 
@@ -20,6 +20,7 @@ $env:LZ_GAME = (Resolve-Path ../work/inspect153/data).Path
 python -X utf8 -m unittest discover -s tests -v
 python -X utf8 tools/economy.py $env:LZ_GAME
 python -X utf8 tools/industry_lab.py $env:LZ_GAME
+python -X utf8 tools/enterprise_lab.py $env:LZ_GAME
 python -X utf8 tools/fieldbook.py $env:LZ_GAME
 python -X utf8 tools/faction_lab.py $env:LZ_GAME
 python -X utf8 tools/map.py

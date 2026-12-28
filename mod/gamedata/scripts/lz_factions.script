@@ -42,6 +42,7 @@ function add_squad(s,id,side,power)
     return q
 end
 function add_post(s,id,kind,owner,value,stock,access)
+    if s.industry and s.industry.enterprise and lz_enterprise.protected(id) then return false end
     if kind~="perimeter" or s.posts[id] or s.bases[id] or not s.teams[owner]
        or not nat(value) or not nat(stock) or not access[owner] then return false end
     local allowed={}
@@ -186,9 +187,12 @@ local function provision(s,f)
                 f.cash=f.cash+delta
                 f[k]=f[k]+1
                 log(s,"purchase",f.id,k,-delta)
+                return
             end
         end
     end
+    if s.industry and s.industry.enterprise and s.industry.plants[f.id] and f[k]==0
+        and lz_bazaar.supply(s,f,k,"buy") then log(s,"bazaar",f.id,k,1) end
 end
 local function pay(s,f,q)
     if s.hour%24==0 then
@@ -283,6 +287,7 @@ local function offer(s,f)
         if p.access[f.id] and ((owned and not p.guard) or
             (not owned and not p.attacker and s.hour>=p.lock and conflict(s,f.id,p.owner))) then
             local score=p.value+(p.stock>0 and 3 or 0)-f.threshold
+            if s.industry and s.industry.enterprise then score=score+lz_enterprise.priority(s,f,id) end
             if owned then score=score+4 end
             for _,l in pairs(s.lanes) do
                 if l.side==f.id and l.post==id and not passable(s,f.id,id) then

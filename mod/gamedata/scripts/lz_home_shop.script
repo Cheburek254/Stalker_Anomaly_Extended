@@ -1,0 +1,83 @@
+-- One owned line. A prepaid job continues while the player is away.
+local recipes={ammo={n=2,input="raw",price=900},food={n=2,input="raw",price=650},
+               meds={n=1,input="herbs",price=1300}}
+local function install(s,u,e,id)
+    if e.home or not e.keys[id] or u.cash<12000 or (u.parts or 0)<2 then return false end
+    u.parts,u.cash,s.workshop=u.parts-2,u.cash-12000,s.workshop+12000
+    e.home={id=id,level=1,wear=0,batches=0,paid=0,returned=0,box={ammo=0,food=0,meds=0}}
+    return true
+end
+local function start(s,side,w,u,k,contract)
+    local r=recipes[k]
+    local f=s.teams[side]
+    if not r or w.wear>=6 or u[r.input]<2 or u.cash<100 then return false end
+    local n=r.n+(w.level==2 and 1 or 0)
+    local price,accepted=0,0
+    if contract then
+        local target=({ammo=4,meds=2,food=math.max(2,2*#f.units)})[k]
+        local pending=s.industry.plants[side].job
+        local incoming=pending and not pending.private and pending.kind==k and pending.n or 0
+        accepted=math.min(n,target-f[k]-incoming)
+        if accepted<1 then return false end
+        local gate=s.industry.plants[side].gate
+        if gate and not lz_factions.passable(s,side,gate) then return false end
+        price=accepted*r.price
+        if f.cash-price<f.reserve then return false end
+    end
+    f.cash=f.cash-price
+    u[r.input],u.cash,s.workshop=u[r.input]-2,u.cash-100,s.workshop+100
+    local hours=(w.level==2 or k=="food") and 6 or 12
+    w.job={kind=k,n=n,accepted=accepted,eta=s.hour+hours,buyer=contract and side or nil,escrow=price}
+    w.wear=w.wear+1
+    return true
+end
+function command(s,side,op,k)
+    local d=s.industry
+    local e,u=d.enterprise,d.player
+    local w=e.home
+    if op=="install" then return install(s,u,e,k) end
+    if not w or not e.keys[w.id] then return false end
+    if op=="collect" then
+        if not recipes[k] or w.box[k]<1 then return false end
+        u[k],w.box[k]=u[k]+w.box[k],0
+        return true
+    end
+    if w.job then return false end
+    if op=="upgrade" then
+        if w.level~=1 or u.cash<8500 or (u.parts or 0)<1 or (u.binder or 0)<2 then return false end
+        u.cash,u.parts,u.binder,s.workshop=u.cash-8500,u.parts-1,u.binder-2,s.workshop+8500
+        w.level=2
+    elseif op=="maintain" then
+        if w.wear<6 or u.cash<300 or (u.parts or 0)<1 then return false end
+        u.cash,u.parts,s.workshop,w.wear=u.cash-300,u.parts-1,s.workshop+300,0
+    elseif op=="batch" or op=="contract" then
+        return start(s,side,w,u,k,op=="contract")
+    else return false end
+    return true
+end
+function incoming(s,side,k)
+    local w=s.industry.enterprise.home
+    local job=w and w.job
+    return job and job.buyer==side and job.kind==k and job.accepted or 0
+end
+function tick(s)
+    local d=s.industry
+    local w=d.enterprise.home
+    local j=w and w.job
+    if not j or s.hour<j.eta then return end
+    local f=j.buyer and s.teams[j.buyer]
+    if f then
+        local gate=d.plants[j.buyer].gate
+        if gate and not lz_factions.passable(s,j.buyer,gate) then
+            if s.hour<j.eta+24 then return end
+            f.cash,w.returned=f.cash+j.escrow,w.returned+1
+            w.box[j.kind]=w.box[j.kind]+j.n
+        else
+            f[j.kind],d.player.cash,w.paid=f[j.kind]+j.accepted,d.player.cash+j.escrow,w.paid+j.escrow
+            w.box[j.kind]=w.box[j.kind]+j.n-j.accepted
+        end
+    else
+        w.box[j.kind]=w.box[j.kind]+j.n
+    end
+    w.job,w.batches=nil,w.batches+1
+end

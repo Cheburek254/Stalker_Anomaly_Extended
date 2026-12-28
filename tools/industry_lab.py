@@ -11,7 +11,10 @@ def engine():
 
 def balance(s):
     d=s.industry
+    e=d.enterprise
+    job=e and e.home and e.home.job
     return (sum(f.cash+f.client+f.kitchen.till for f in s.teams.values())
+        +(e.market.cash if e else 0)+(job.escrow if job else 0)
         +s.workshop+sum(q.wallet for q in s.squads.values())
         +sum(shop.cash+sum(x.budget for x in shop.demand.values()) for shop in s.market.shops.values())
         +sum(route.escrow for route in s.market.routes.values())

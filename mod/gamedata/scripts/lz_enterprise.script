@@ -1,0 +1,160 @@
+-- Optional 0.13 layer. No engine handles and no acquisition of bases or homes.
+-- Output, industrial input, additional units, time, secondary output.
+local profiles={
+    stalker  ={"food","filter",2,6},
+    csky     ={"meds","filter",1,6},
+    ecolog   ={"meds","filter",2,12},
+    army     ={"ammo","fuel",2,12},
+    dolg     ={"ammo","parts",1,6},
+    freedom  ={"ammo","fuel",1,6},
+    killer   ={"ammo","parts",1,12,"meds"},
+    bandit   ={"food","fuel",1,6,"ammo"},
+    renegade ={"food","filter",1,6,"meds"},
+    monolith ={"ammo","binder",2,12},
+    greh     ={"food","binder",2,6},
+    isg      ={"meds","parts",1,12,"ammo"}
+}
+local stations={
+    mar_smart_terrain_5_8={item="filter",operator="csky",quest=true},
+    gar_smart_terrain_3_7={item="parts"},
+    val_smart_terrain_9_4={item="fuel"},
+    jup_b200={item="binder",operator="dolg"}
+}
+local homes={esc_smart_terrain_5_2=true,mar_smart_terrain_4_5=true,
+    esc_smart_terrain_6_6=true,ros_smart_monster5=true,
+    jup_b200_tushkan_smart_terrain=true,zat_b33=true}
+local function nat(n) return type(n)=="number" and n>=0 and n<2147483647 and n==math.floor(n) end
+function protected(id)
+    return homes[id] or (stations[id] and stations[id].operator~=nil) or false
+end
+function priority(s,f,id)
+    local a=s.industry.enterprise.sites[id]
+    if not a or a.operator or a.reserved or a.stock<1 or (f[a.item] or 0)>=3 then return 0 end
+    local p=profiles[f.id]
+    if p and p[2]==a.item then return 4 end
+    local c=s.industry.plants[f.id]
+    return c and c.contact and 1 or 0
+end
+function profile(side)
+    local p=profiles[side]
+    if p then return {kind=p[1],item=p[2],bonus=p[3],hours=p[4],extra=p[5]} end
+end
+function enable(s,cash,stock)
+    local d=s.industry
+    assert(d and not d.enterprise)
+    for id in pairs(s.posts) do assert(not protected(id)) end
+    local e={market=lz_bazaar.new(cash,stock),sites={},order={},keys={},special={}}
+    d.enterprise=e
+    return e
+end
+-- Explicit control by the quest/home adapter, never by a player command.
+function key(s,id,owned)
+    if not homes[id] or s.bases[id] or s.posts[id] or type(owned)~="boolean" then return false end
+    s.industry.enterprise.keys[id]=owned
+    return true
+end
+function register(s,id,stock,gate)
+    local e=s.industry.enterprise
+    local def=stations[id]
+    assert(def and not e.sites[id] and nat(stock))
+    if def.operator then
+        assert(s.industry.plants[def.operator] and not s.posts[id])
+        assert(not gate or (s.posts[gate] and s.posts[gate].access[def.operator]))
+    else
+        assert(s.posts[id] and not gate and not s.industry.sites[id] and s.posts[id].stock==0)
+    end
+    local a={item=def.item,operator=def.operator,gate=gate,stock=stock,
+        reserved=def.quest or false,wear=0,made=0,stops=0,repairs=0}
+    e.sites[id]=a
+    e.order[#e.order+1]=id
+    table.sort(e.order)
+    return a
+end
+local function operator(s,id,a)
+    if a.reserved then return end
+    if a.operator then
+        if not a.gate or lz_factions.passable(s,a.operator,a.gate) then return a.operator end
+    elseif lz_factions.staffed(s,id) then
+        local p=s.posts[id]
+        if not p.attacker and not s.squads[p.guard].online then return p.owner end
+    end
+end
+local function cycle(s,id,a)
+    if a.stock==0 then return end
+    local side=operator(s,id,a)
+    local f=side and s.teams[side]
+    if not f or not s.industry.plants[side] then a.stops=a.stops+1;return end
+    local k=a.item
+    if (f[k] or 0)>=3 then lz_bazaar.supply(s,f,k,"sell") end
+    -- A stopped line gives the player a day to earn the maintenance order.
+    if a.wear==5 and s.hour<a.service then a.stops=a.stops+1;return end
+    local service=a.wear==5 and 900 or 0
+    if (f[k] or 0)>=6 or f.cash-f.reserve<150+service then a.stops=a.stops+1;return end
+    if service>0 then a.wear,a.repairs=0,a.repairs+1 end
+    f.cash,s.workshop=f.cash-150-service,s.workshop+150+service
+    a.stock,a.made,a.wear,f[k]=a.stock-1,a.made+1,a.wear+1,(f[k] or 0)+1
+    if a.wear==5 then a.service=s.hour+48 end
+end
+
+-- Called once after normal ingredients have been committed. No free bonus.
+function specialize(s,side,job)
+    local p=profiles[side]
+    if not p or job.kind~=p[1] or job.private then return end
+    local f=s.teams[side]
+    local k=p[2]
+    if (f[k] or 0)==0 then lz_bazaar.supply(s,f,k,"buy") end
+    if (f[k] or 0)==0 then return end
+    f[k]=f[k]-1
+    job.eta,job.n,job.extra,job.special=s.hour+p[4],job.n+p[3],p[5],true
+end
+function finish(s,side,job)
+    local e=s.industry.enterprise
+    local f=s.teams[side]
+    if job.special then e.special[side]=(e.special[side] or 0)+1 end
+    if job.extra then
+        local totals=s.industry.plants[side].output
+        f[job.extra],totals[job.extra]=f[job.extra]+1,totals[job.extra]+1
+    end
+end
+
+local function facility(s,side,op,id)
+    local d=s.industry
+    local a=d.enterprise.sites[id]
+    if not a or operator(s,id,a)~=side then return false end
+    local u,f,k=d.player,s.teams[side],a.item
+    if op=="service" then
+        if a.wear<5 or a.stock<1 or u.raw<1 or f.cash-f.reserve<900 then return false end
+        a.wear,a.repairs=0,a.repairs+1
+        u.raw,u.cash,f.cash=u.raw-1,u.cash+900,f.cash-900
+    elseif op=="direct" then
+        local cost=lz_bazaar.base(k)
+        if (f[k] or 0)<=1 or u.cash<cost then return false end
+        f[k],u[k],u.cash,f.cash=f[k]-1,(u[k] or 0)+1,u.cash-cost,f.cash+cost
+    else return false end
+    return true
+end
+
+function command(s,side,op,arg)
+    if op=="deliver" then
+        local u,f=s.industry.player,s.teams[side]
+        local p=profiles[side]
+        if not p or arg~=p[2] or (f[arg] or 0)>0 or (u[arg] or 0)<1 then return false end
+        local gate=s.industry.plants[side].gate
+        if gate and not lz_factions.passable(s,side,gate) then return false end
+        local price=math.floor(lz_bazaar.base(arg)*135/100)
+        if f.cash-price<f.reserve then return false end
+        u.cash,u[arg],f.cash,f[arg]=u.cash+price,u[arg]-1,f.cash-price,1
+        return true
+    end
+    if op=="join" or op=="deal" then return lz_bazaar.player(s,side,op,arg) end
+    if op=="direct" or op=="service" then return facility(s,side,op,arg) end
+    return lz_home_shop.command(s,side,op,arg)
+end
+function tick(s)
+    local e=s.industry.enterprise
+    lz_bazaar.cool(s)
+    if s.hour%24==0 then
+        for _,id in ipairs(e.order) do cycle(s,id,e.sites[id]) end
+    end
+    lz_home_shop.tick(s)
+end
