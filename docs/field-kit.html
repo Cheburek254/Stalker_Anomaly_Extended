@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона · Снаряжение и вылазки</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111713;color:#e3e5db;font:16px/1.53 system-ui,sans-serif}
+main{width:min(1150px,94%);margin:38px auto 100px}header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,.mono,.title{font:600 12px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:1.5px;color:#c3ceae}
+small{color:#efbd76}h1{font-size:clamp(34px,5vw,57px);line-height:1.1;margin:.25em 0;letter-spacing:-.045em}h2{font-size:29px;letter-spacing:-.025em;margin:40px 0 15px}
+h3{margin:0 0 8px}p{max-width:84ch;color:#c8cec3;margin:10px 0 18px}button{background:#303e33;border:1px solid #57624d;color:#eef3e7;padding:9px 13px;border-radius:4px;font:inherit;cursor:pointer}
+button:hover,a:hover{color:white;border-color:#e4ba78}button:disabled{opacity:.55;cursor:default}
+b,strong{color:#efc384}a{color:#badab0;text-underline-offset:3px}nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.board{background:#19221b;border:1px solid #3c493d;border-radius:8px;padding:18px;margin:20px 0 14px;user-select:none}
+.tools{justify-content:flex-start;font-size:14px}.tools button:last-child{margin-left:auto;background:#202921}
+#readout{color:#f4cb91;font-size:15px;margin-top:12px;min-height:26px}
+.layout{display:grid;grid-template-columns:4fr 6fr 6fr;gap:24px;padding:17px 0 24px}
+.title{display:flex;justify-content:space-between;margin-bottom:10px}.grid{display:grid;position:relative;background:#0e1511;touch-action:none;gap:2px;outline:1px solid #4b5a48}
+.unit{background:#242f26;outline:1px solid #344236;min-width:0;min-height:0;cursor:crosshair}
+.item{position:absolute;background:linear-gradient(145deg,#465543,#2a362a);border:1px solid #79866c;border-radius:3px;display:grid;place-items:center;cursor:grab;overflow:hidden;padding:0;touch-action:none;color:#edf0e3}
+.item.med{background:linear-gradient(145deg,#724b3b,#412f28);border-color:#a47a5f}
+.item.kit{background:linear-gradient(145deg,#4f6368,#2c3837);border-color:#7d9999}
+.item.rare{background:linear-gradient(145deg,#725c31,#3f361e);border-color:#ae9056}
+.item svg{position:absolute;top:6%;width:92%;height:78%;filter:drop-shadow(0 2px 2px #10151080)}
+.item span{position:absolute;bottom:2px;left:4px;font:600 clamp(9px,1vw,12px) Consolas,monospace;white-space:nowrap;letter-spacing:.1px}
+.item.pick{border:2px solid #ffca7a;box-shadow:inset 0 0 15px #f4bc5c42;z-index:2}
+.shade{position:absolute;pointer-events:none;z-index:3;outline:2px solid #aad7a0;background:#a5de8960}
+.shade.no{outline-color:#ed866c;background:#cc48345e}
+.rig{display:grid;grid-template-columns:1fr 1fr 2fr;gap:4px}.tall{margin-top:22px}
+.locked{opacity:.35}#stats{font:600 14px/1.6 Consolas,monospace;border-top:1px solid #405140;padding-top:13px;color:#d6e0d1}
+.note{font-size:14px;color:#adb8a8}.card,details{background:#1b241e;border:1px solid #37463b;padding:18px;border-radius:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:12px}.card p{margin-bottom:0}
+details{margin-top:10px}summary{cursor:pointer;font-size:18px;font-weight:600}li{margin:11px 0;color:#ced6cc}
+footer{border-top:1px solid #3c493d;margin-top:40px;padding-top:20px}
+@media(max-width:850px){.layout{grid-template-columns:1fr 1fr;gap:14px}.gear{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:14px}.tall{margin-top:0}.gear .note{display:none}.board{padding:10px}.title{font-size:11px;letter-spacing:.4px}.item span{display:none}.tools button{padding:6px 8px}#readout{min-height:44px}}
+@media(max-width:520px){.layout{display:flex;flex-direction:column}.gear{display:grid}.board{padding:12px}.item span{display:block}.gear .item span{display:none}.tools button:last-child{margin-left:0}}
+</style></head>
+<body><main>
+<header><small>Living Zone　 /　 Проект к версии 0.13</small><nav><a href="#kit">Раскладка</a><a href="#ideas">Механики</a><a href="#walk">Вылазка</a><a href="#tech">Реализация</a></nav></header>
+<h1>Что взять с собой в Зону</h1>
+<p>Переложи аптечку в карман, убери запасной магазин в разгрузку и попробуй забрать СВД из тайника. Затем сбрось рюкзак и проверь, что осталось под рукой.</p>
+<div class="board" id="kit">
+<div class="tools"><button id="turn">Повернуть · R</button><button id="drop">Сбросить рюкзак</button><button id="cancel">Отмена · Esc</button><button id="reset">Сначала</button></div>
+<div role="status" id="readout"></div>
+<div class="layout"><div class="gear"><div><div class="title">Карманы <span>4 × 1</span></div><div class="grid" id="pockets"></div></div>
+<div class="tall"><div class="title">Разгрузка</div><div class="rig"><div class="grid" id="left"></div><div class="grid" id="right"></div><div class="grid" id="utility"></div></div></div>
+<p class="note">Два узких подсумка для магазинов и один общий. Вещи в карманах и разгрузке доступны сразу.</p></div>
+<div><div class="title">Рюкзак <span id="space"></span></div><div class="grid" id="pack"></div></div>
+<div><div class="title">Тайник <span>6 × 5</span></div><div class="grid" id="stash"></div></div></div>
+<div id="stats"></div></div>
+<p class="note">Перетащи предмет или нажми на него и выбери верхнюю левую клетку назначения. R меняет ориентацию при переносе. Красный контур означает отказ. При сбросе рюкзак лежит рядом. Вес примерный, показаны только перемещаемые предметы. Макет не связан с игрой, при обновлении страницы раскладка сбрасывается.</p>
+<h2 id="ideas">Что стоит перенести в Living Zone</h2>
+<div class="cards">
+<article class="card"><small>01　 /　 В первую очередь</small><h3>Снаряжение под задачу</h3><p>Магазину 1×2 нужен цельный подсумок. Два свободных кармана 1×1 его не заменят. Рюкзак определяет объём, костюм и нагрузка влияют на выносливость. При смене рюкзака заранее показываем, что останется внутри старого.</p></article>
+<article class="card"><small>02　 /　 В первую очередь</small><h3>Разные типы хранения</h3><p>В кошельке лежат купюры разных валют, банк и криптовалюта видны отдельной строкой без веса. Пояс с активными артефактами остаётся отдельным. Запечатанный контейнер занимает место и защищает находку при перевозке. Для документов и ключей — органайзер.</p></article>
+<article class="card"><small>03　 /　 Сразу после сетки</small><h3>Подготовка на базе</h3><p>Два сохранённых набора для охоты и перевозки грузов. Сборка берёт вещи из местного тайника, подсвечивает нехватку и предлагает ближайшего поставщика. Зарезервированные под квест или долг вещи защищены от массовой продажи.</p></article>
+<article class="card"><small>04　 /　 Сразу после сетки</small><h3>Сбросить груз и вернуться</h3><p>Вес сброшенного рюкзака исчезает сразу. Метка на КПК хранит последнюю известную точку. Если другой отряд заберёт сумку, след можно восстановить по свидетелю или через скупщика. Внутри своего дома краж нет.</p></article>
+</div>
+<details open><summary>Из Tarkov — подготовка и цена ошибки</summary>
+<ul><li><b>Сложить приклад.</b> Поддерживаемые модели становятся короче. Перед установкой длинного модуля проверять будущие размеры. Если места нет, предложить переместить оружие. Никаких выбросов на землю без согласия.</li>
+<li><b>Смена магазина.</b> Обычная перезарядка возвращает старый магазин в свободный подсумок. Быстрая оставляет его на земле. Перед рейсом можно пометить магазины по назначению. Включать только после выбора совместимой системы магазинов.</li>
+<li><b>Поиск в добыче.</b> Оружие на ремне видно сразу, содержимое закрытой сумки раскрывается постепенно. Однажды проверенные предметы остаются известны. Многократное изучение одинаковых банок убираем.</li>
+<li><b>Возврат имущества.</b> Страховать можно помеченный ящик или рюкзак. Реальный отряд должен найти вещь. После гибели отряда или продажи найденного предмета возможна компенсация по договору, но нельзя одновременно получить полную стоимость и вещь.</li></ul>
+<p class="note">Ориентиры — <a href="https://www.gamerevolution.com/guides/630292-escape-from-tarkov-how-rotate-items">поворот и приклад</a>, <a href="https://store.steampowered.com/news/app/3932890/view/759583093144161401">быстрый доступ к магазинам</a>, <a href="https://github.com/sp-tarkov/server/blob/master/FEATURES.md">модель страховки и торговли в SPT</a>.</p></details>
+<details open><summary>Из модов SPT — чем занимаются другие сталкеры</summary><ul>
+<li><a href="https://github.com/dwesterwick/SPTQuestingBots">Questing Bots</a> и <a href="https://github.com/Skwizzy/SPT-LootingBots">Looting Bots</a>. На общий заказ с дефицитными деталями отправляется и другая группа. Кто раньше забрал груз, тот и несёт его на базу. Опоздавшему предложат выкуп или сопровождение. Сюжетные предметы переходят только по правилам квеста.</li>
+<li><a href="https://github.com/Solarint/SAIN">SAIN</a>. Характер отряда влияет на поведение. Охранник прикрывает отход, мародёр отступает с дорогим грузом, опытный командир меняет позицию. Пока отряд далеко, достаточно цели, риска и ценности добычи. Детальный поиск укрытий нужен рядом с игроком.</li>
+<li><a href="https://forge.sp-tarkov.com/mod/896/traveler">Traveler</a>. Свой склад у каждого убежища. На КПК видны последние сведения об остатках. Перемещать вещи можно лично или заказав доставку с риском потери. Уже существующая система поставок получает ещё одного клиента.</li>
+<li><a href="https://forge.sp-tarkov.com/mod/1342/ui-fixes">UI Fixes</a>. Для нашего интерфейса приоритетны перенос нескольких вещей в тайнике, закрепление предметов, поиск по названию и подсветка совместимого снаряжения.</li>
+<li><a href="https://forge.sp-tarkov.com/mod/416/spt-realism-mod">SPT Realism</a>. Выбрать отдельные последствия ранений. Травма руки замедляет работу с сумкой, травма ноги делает сброс груза выгоднее. Сначала проверить медицинские модули GAMMA, чтобы исключить повторные штрафы.</li>
+<li><a href="https://forge.sp-tarkov.com/mod/1131/live-flea-prices">Live Flea Prices</a>. Взять идею меняющихся котировок. На КПК показывать последнюю местную сделку, дату и место. Стоимость формируется запасами в нашем мире. При потере связи данные устаревают.</li></ul></details>
+<details open><summary>Из «Народной Солянки» — зачем идти в знакомое место</summary><ul>
+<li><b>Цепочки тайников.</b> Снимок, ориентир и записка вместо точной отметки. За деньги или услугу можно получить вторую подсказку. В конце — редкая схема, доступ к закрытому складу или знакомство с мастером.</li>
+<li><b>Чужие КПК и ложные SOS.</b> У радиомолчания может быть несколько причин. Сверяем подпись, время и показания соседнего поста. Иногда зовёт настоящий раненый, иногда это ловушка. Проверка занимает время.</li>
+<li><b>Новые переходы как награда.</b> Вырученный проводник открывает обход для игрока. Для каравана маршрут становится пригодным после разведки и согласия охраны. Блокаду можно обойти ценой лишнего времени.</li>
+<li><b>Полевые опыты с артефактами.</b> Находка, запись учёного и подходящая аномалия позволяют провести опыт. Решение фиксируется при старте. Можно получить редкое свойство или испортить образец. Результат скупает лаборатория, массовое производство ограничено.</li>
+<li><b>Фотосвидетельства.</b> Подтвердить состояние моста, принадлежность поста или наличие груза. Заказчик заплатит за разведку без обязательного уничтожения гарнизона.</li></ul>
+<p class="note">За основу взята <a href="https://www.amk-team.ru/forum/topic/14481-gid-po-narodnoj-soljanke-2016/">«Народная Солянка 2016», гид AMK Team</a>. Правила, последствия и награды выше предложены для Living Zone.</p></details>
+<h2 id="walk">Пример вылазки · «Мокрый след»</h2>
+<p>С насосной приходит запоздалое SOS. На обгоревшем КПК курьера осталась фотография моста. По пути видно, что другой отряд уже идёт к грузу. В рюкзаке не помещаются одновременно тяжёлый узел насоса, найденная винтовка и контейнер с образцом.</p>
+<div class="cards"><article class="card"><h3>Починить насос</h3>Вернуть узел и запустить выпуск фильтров. Денег сейчас меньше, зато местный медпункт сможет снова делать усиленные партии.</article><article class="card"><h3>Сделать ставку на науку</h3>Донести образец учёным, получить рецепт и оплату после анализа. Если платёж по долгу завтра, придётся искать наличные.</article><article class="card"><h3>Отдать груз попутчикам</h3>Заплатить другому отряду за доставку и забрать оружие. Если груз пропадёт, по его последнему сигналу начнётся поиск.</article></div>
+<h2 id="tech">Как проверить до внедрения</h2>
+<p>Основу сетки можно опробовать на Lua. В локальных конфигах 414 уникальных товарных секций в проверенной выборке из торговых профилей. Для всех найдены размеры иконок, 192 занимают одну клетку. Иконка задаёт начальное приближение, габариты предметов и ограничения надо настроить отдельно.</p>
+<ol><li>Проверить перемещение, поворот, занятые клетки, суммарный вес, стек и сохранение размещения. Предмет хранится один раз. Внутри контейнера нельзя сделать ссылку на самого себя.</li>
+<li>Объединить проверки подбора, обыска, торговли, выдачи задания и смены рюкзака. При отказе деньги и вещи остаются на месте. Невместившаяся награда остаётся у выдавшего NPC или в хранилище выдачи.</li>
+<li>Отдельно проверить обычную и быструю перезарядку, смену уровня, загрузку, перенос вещей между профилями модов и защиту от дублирования. Решение по C++ принимать после проверки этих путей.</li></ol>
+<p>Для первой версии я бы отложил бесконечную вложенность рюкзаков, глобальную биржу с мгновенной доставкой, обязательный таймер вылазки и полную потерю экипировки при гибели. Такие правила требуют отдельного решения по сохранениям и режиму должника.</p>
+<footer class="note">Проектный разбор. Вверху можно проверить геометрию, перенос, вес и доступность. Остальные механики описаны как предложения. Использованы собственные условные обозначения.</footer>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const shape={pockets:[4,1],left:[1,2],right:[1,2],utility:[2,2],pack:[6,5],stash:[6,5]}
+const original=[
+['Бинт','бинт','med','roll',1,1,.1,'pockets',0,0],
+['Ключ','ключ','rare','key',1,1,.05,'pockets',2,0],
+['Магазин · 30','30','kit','mag',1,2,.48,'left',0,0],
+['ПМ','ПМ','','pistol',2,1,.8,'utility',0,0],
+['АК-74','АК-74','','rifle',5,2,3.4,'pack',0,0],
+['Вода','вода','kit','water',1,2,.6,'pack',5,0],
+['Аптечка','АИ','med','aid',1,1,.35,'pack',0,2],
+['Узел насоса','насос','rare','gear',2,2,3.8,'pack',2,2],
+['Хлеб','хлеб','rare','bread',1,1,.3,'pack',4,3],
+['СВД','СВД','','long',6,2,4.4,'stash',0,0],
+['Магазин · 24','24','kit','mag',1,2,.4,'stash',0,2],
+['Защитный контейнер','конт.','rare','case',2,2,2.1,'stash',2,2],
+['Патроны','5.45','kit','box',2,1,.55,'stash',4,2],
+['Детектор','дет.','kit','radio',1,1,.45,'stash',5,4]]
+const paths={
+roll:'M4 13L20 4L34 11V26L19 34L4 26Z M4 13L19 21L34 11M19 21V34M12 9L26 16V30',
+key:'M17 16L32 32L35 29L31 25L34 22L30 19L27 22L21 16A10 10 0 1 0 17 16ZM8 10H13',
+mag:'M9 4H30L31 44L25 72L5 68L11 39ZM16 15L17 42L13 60M23 15L24 42L20 60M8 62L26 66',
+pistol:'M6 4H73V15H40L33 23H24L19 34H5L13 15H6ZM25 15L24 22M14 8H23',
+rifle:'M5 38L37 29H56L65 20H119L127 28H167V32H121L106 39H87L94 57L83 62L73 41H66L60 57H50L54 40H38L5 54ZM66 28H101M151 28V22',
+long:'M6 39L33 31H65L70 23H139L151 31H208V35H139L109 40H97L99 56H83L80 41H66L59 56H48L51 41L6 55ZM65 11H110V18H65ZM85 18V23M20 40L30 38',
+water:'M15 5H25V14L32 24V65L29 69H10L8 65V24L15 14ZM10 34H30V53H10ZM15 10H25',
+aid:'M4 6H36V34H4ZM16 11H24V16H30V24H24V29H16V24H10V16H16Z',
+gear:'M6 16H34V34H6ZM11 16V9H19V5H29V16M28 20V28M9 28H4M14 19A6 6 0 1 0 14.1 19',
+bread:'M6 29Q0 21 9 14L21 6Q33 2 36 14Q37 21 18 32Q11 36 6 29ZM10 15L16 21M16 11L23 17M23 8L29 13',
+case:'M4 10H36V34H4ZM12 10V6H28V10M4 19H36M10 15V24M30 15V24',
+box:'M4 10H74V31H4ZM4 10L13 4H66L74 10M13 18H42M13 24H30',
+radio:'M9 10H31V35H9ZM15 5V10M14 15H26V22H14ZM14 27H19M23 27H26'}
+const boxes={mag:'40 77',water:'40 77',pistol:'80 40',box:'80 40',rifle:'174 70',long:'214 70'}
+let items,selected,rot,ground,drag,hover
+function dims(it,flip=it.rot){return flip?[it.h,it.w]:[it.w,it.h]}
+function fits(it,to,x,y,flip){
+ const [w,h]=dims(it,flip),[W,H]=shape[to]
+ if(ground&&(it.to==='pack'||to==='pack'))return 'Рюкзак на земле'
+ if(to==='pockets'&&w*h>1)return 'Карманы раздельные, максимум 1 × 1'
+ if((to==='left'||to==='right')&&it.icon!=='mag')return 'Этот подсумок только для магазина'
+ if(x<0||y<0||w+x>W||h+y>H)return 'Не помещается в границы'
+ for(const a of items){
+   if(it===a||a.to!==to)continue
+   const [aw,ah]=dims(a)
+   if(x<a.x+aw&&x+w>a.x&&y<a.y+ah&&y+h>a.y)return 'Занято · '+a.name
+ }
+ return ''
+}
+function position(el,to,x,y,w,h){
+ let [W,H]=shape[to]
+ for(const [key,n,m,span] of [['left',x,W,0],['top',y,H,0],['width',w,W,2],['height',h,H,2]]){
+   el.style[key]='calc('+(n*100/m)+'% + '+(n*2/m-span)+'px)'
+ }
+}
+function message(txt){$('readout').textContent=txt}
+function refresh(){
+ for(const el of document.querySelectorAll('.pick'))el.classList.remove('pick')
+ if(selected){
+   $(selected.id).classList.add('pick')
+   message(selected.name+'　·　'+dims(selected,rot).join(' × ')+'　·　'+selected.mass.toLocaleString('ru')+' кг　·　Выбери место')
+ }else message('Выбери предмет для переноса')
+ $('turn').disabled=!selected||selected.w===selected.h
+}
+function draw(){
+ for(const [id,[w,h]] of Object.entries(shape)){
+  const el=$(id)
+  el.innerHTML='<div class="unit"></div>'.repeat(w*h)
+  el.style.gridTemplateColumns='repeat('+w+',1fr)'
+  el.style.gridTemplateRows='repeat('+h+',1fr)'
+  el.style.aspectRatio=w+'/'+h
+  el.classList.toggle('locked',id==='pack'&&ground)
+ }
+ let n=0,kg=0,quick=[]
+ for(const it of items){
+  const btn=document.createElement('button')
+  btn.id=it.id;btn.className='item '+it.color;btn.title=it.name;btn.setAttribute('aria-label',it.name)
+  const [w,h]=dims(it)
+  const [a,b]=(boxes[it.icon]||'40 40').split(' ').map(Number)
+  const transform=it.rot?'translate('+b+' 0) rotate(90)':''
+  btn.innerHTML='<svg viewBox="0 0 '+(it.rot?b+' '+a:a+' '+b)+'" aria-hidden="true"><path d="'+paths[it.icon]+'" transform="'+transform+'" fill="#111a17" fill-rule="evenodd" stroke="#d3d5bd" stroke-width="1.7" stroke-linejoin="round"/></svg><span>'+it.label+'</span>'
+  position(btn,it.to,it.x,it.y,w,h);$(it.to).append(btn)
+  if(it.to==='pack')n+=w*h
+  if(it.to!=='stash'&&!(ground&&it.to==='pack'))kg+=it.mass
+  if(!['stash','pack'].includes(it.to)&&['aid','roll','mag'].includes(it.icon))quick.push(it.label)
+  btn.disabled=ground&&it.to==='pack'
+ }
+ $('space').textContent=ground?'на земле':n+' / 30'
+ $('stats').textContent='На себе '+kg.toFixed(2).replace('.',',')+' кг　 /　 Быстро доступны — '+(quick.join(' · ')||'ничего')
+ $('drop').textContent=ground?'Поднять рюкзак':'Сбросить рюкзак'
+ refresh()
+}
+function clear(){
+ document.querySelector('.shade')?.remove()
+ hover=null
+}
+function preview(p){
+ clear()
+ if(!selected||!p)return
+ hover=p
+ const shade=document.createElement('div')
+ shade.className='shade'+(fits(selected,p.to,p.x,p.y,rot)?' no':'')
+ const [w,h]=dims(selected,rot),[W,H]=shape[p.to]
+ position(shade,p.to,p.x,p.y,Math.min(w,W-p.x),Math.min(h,H-p.y))
+ $(p.to).append(shade)
+}
+function cell(ev){
+ const el=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.grid')
+ if(!el)return null
+ const rect=el.getBoundingClientRect(),[w,h]=shape[el.id]
+ return {to:el.id,x:Math.floor((ev.clientX-rect.left)*w/rect.width),y:Math.floor((ev.clientY-rect.top)*h/rect.height)}
+}
+function place(p){
+ clear()
+ if(!selected||!p)return
+ const err=fits(selected,p.to,p.x,p.y,rot)
+ if(err){message(err+' · Выбери другое место');return}
+ Object.assign(selected,p,{rot})
+ selected=null;draw();message('Перемещено')
+}
+function cancel(){drag=null;selected=null;clear();refresh()}
+function turn(){
+ if(selected&&selected.w!==selected.h){rot=!rot;refresh();preview(hover)}
+}
+document.addEventListener('pointerdown',ev=>{
+ const grid=ev.target.closest('.grid')
+ if(!grid||ev.button!==0)return
+ const button=ev.target.closest('.item')
+ if(button?.disabled)return
+ if(button){
+  selected=items.find(a=>a.id===button.id);rot=selected.rot
+  drag={x:ev.clientX,y:ev.clientY};clear();refresh()
+ }else if(selected)place(cell(ev))
+})
+document.addEventListener('pointermove',ev=>{
+ if(!selected)return
+ if(drag&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)>5)drag.moved=true
+ preview(cell(ev))
+})
+document.addEventListener('pointerup',ev=>{
+ if(drag?.moved)place(cell(ev))
+ drag=null
+})
+document.addEventListener('pointercancel',cancel)
+document.addEventListener('keydown',ev=>{if(ev.code==='KeyR'&&!ev.ctrlKey&&!ev.metaKey)turn();if(ev.key==='Escape')cancel()})
+function reset(){
+ items=original.map(([name,label,color,icon,w,h,mass,to,x,y],idx)=>({id:'i'+idx,name,label,color,icon,w,h,mass,to,x,y,rot:false}))
+ selected=null;ground=false;drag=null;hover=null;draw()
+}
+$('reset').onclick=reset;$('turn').onclick=turn;$('cancel').onclick=cancel
+$('drop').onclick=()=>{cancel();ground=!ground;draw();message(ground?'Сумка и содержимое остались на земле':'Рюкзак снова на плечах')}
+reset()
+</script></body></html>
