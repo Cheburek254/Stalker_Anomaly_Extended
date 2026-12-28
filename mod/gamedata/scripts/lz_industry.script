@@ -1,0 +1,154 @@
+-- Optional offline extension of lz_factions. A depot has one shared workbench.
+local function nat(n) return type(n)=="number" and n>=0 and n<2147483647 and n==math.floor(n) end
+local recipes={ammo={n=2,hours=12},food={n=2,hours=6},meds={n=1,hours=12}}
+local policies={
+    army="official",ecolog="official",dolg="official",
+    stalker="mixed",csky="mixed",freedom="mixed",
+    bandit="shadow",renegade="shadow",killer="shadow",isg="shadow",
+    greh="local",monolith="local"
+}
+function enable(s,seed,cash,foreign)
+    assert(not s.industry and nat(seed) and seed>0 and nat(cash) and nat(foreign))
+    s.industry={seed=seed,foreign=foreign,sellers=0,link=true,next_ship=1,next_id=1,
+        plants={},sites={},player={cash=cash,food=0,ammo=0,meds=0,raw=0,herbs=0}}
+    return s.industry
+end
+function plant(s,side,gate,mode)
+    local d=s.industry
+    mode=mode or policies[side]
+    assert(s.teams[side] and not d.plants[side] and (not gate or
+        (s.posts[gate] and s.posts[gate].access[side])))
+    assert(mode=="official" or mode=="shadow" or mode=="mixed" or mode=="local")
+    local c={mode=mode,gate=gate,permit=mode=="official" or mode=="mixed",
+        contact=mode=="shadow" or mode=="mixed",auto=true,kits=0,retry=0,
+        ordered=0,returned=0,received=0,lost=0,used=0,batches=0,
+        output={ammo=0,meds=0,food=0},processed=0}
+    local f=s.teams[side]
+    c.floor=f.reserve
+    f.reserve=math.max(c.floor,8*f.pay*#f.units)
+    d.plants[side]=c
+    return c
+end
+function site(s,id,kind,cap,deposit,rate)
+    local p=s.posts[id]
+    assert(p and not s.industry.sites[id] and nat(cap) and cap>=p.stock and nat(deposit)
+        and nat(rate) and (kind=="raw" or kind=="herbs"))
+    local a={kind=kind,cap=cap,left=deposit,rate=rate,held=0,extracted=0}
+    s.industry.sites[id]=a
+    return a
+end
+
+-- Two local units or one imported kit. Herbs alone supply the clinic.
+local function start(s,side,kind,private)
+    local d=s.industry
+    local c=d.plants[side]
+    local r=recipes[kind]
+    local owner=private and d.player or s.teams[side]
+    if c.job or not r or owner.cash<300+(owner.reserve or 0) then return false end
+    local material=kind=="meds" and "herbs" or "raw"
+    if (owner[material] or 0)>=2 then
+        owner[material]=owner[material]-2
+        c.processed=c.processed+2
+    elseif not private and c.kits>0 then
+        c.kits,c.used=c.kits-1,c.used+1
+    else return false end
+    owner.cash,s.workshop=owner.cash-300,s.workshop+300
+    if private then owner.busy="make" else owner.craft=owner.craft+300 end
+    c.job={kind=kind,private=private,eta=s.hour+r.hours,n=r.n}
+    return true
+end
+local function gather(s,side,id)
+    local d=s.industry
+    local a=d.sites[id]
+    local p=s.posts[id]
+    if not a or p.stock==0 or not lz_factions.passable(s,side,id) then return false end
+    local n=math.min(2,p.stock)
+    p.stock,a.held=p.stock-n,n
+    d.player.busy="gather"
+    d.trip={site=id,side=side,eta=s.hour+6}
+    return true
+end
+local function shop_sale(s,f,u,k)
+    local link=f.buy[k]
+    if not link or u[k]<1 or s.market.shops[link.shop].goods[link.item].need<1 then return false end
+    local q=lz_supply.quote(s.market,link.shop,link.item,"sell")
+    local paid,n=lz_supply.trade(s.market,q,u.cash,u[k])
+    if not paid then return false end
+    u.cash,u[k]=u.cash+paid,u[k]+n
+    return true
+end
+
+-- One increasing id per committed player action. A rejected action costs nothing.
+function command(s,id,side,op,arg,n)
+    local d=s.industry
+    if not d or id~=d.next_id or not d.plants[side] or d.player.busy then return false end
+    local u=d.player
+    local ok=false
+    if op=="gather" then ok=gather(s,side,arg)
+    elseif op=="make" then ok=start(s,side,arg,true)
+    elseif op=="sell" then
+        local paid,delta=lz_factions.relief(s,s.next_delivery,side,arg,n,u[arg],true)
+        if paid then
+            u.cash,u[arg],ok=u.cash+paid,u[arg]+delta,true
+        end
+    elseif op=="shop" then ok=shop_sale(s,s.teams[side],u,arg)
+    elseif op=="courier" or op=="invest" then ok=lz_imports.order(s,side,arg,op)
+    end
+    if ok then d.next_id=id+1 end
+    return ok
+end
+
+function tick(s)
+    local d=s.industry
+    local t=d.trip
+    if t and s.hour>=t.eta then
+        local a=d.sites[t.site]
+        local p=s.posts[t.site]
+        if lz_factions.passable(s,t.side,t.site) then
+            d.player[a.kind]=d.player[a.kind]+a.held
+        else
+            p.stock=p.stock+a.held
+        end
+        a.held,d.trip,d.player.busy=0,nil,nil
+    end
+    if s.hour%24==0 then
+        for id,a in pairs(d.sites) do
+            local p=s.posts[id]
+            local n=math.min(a.left,a.rate,a.cap-p.stock-a.held)
+            a.left,p.stock,a.extracted=a.left-n,p.stock+n,a.extracted+n
+        end
+    end
+    for side,c in pairs(d.plants) do
+        local f=s.teams[side]
+        f.reserve=math.max(c.floor,8*f.pay*#f.units)
+        lz_imports.resolve(s,side)
+        local job=c.job
+        if job and s.hour>=job.eta then
+            local out=job.private and d.player or s.teams[side]
+            out[job.kind]=out[job.kind]+job.n
+            if job.private then out.busy=nil end
+            c.output[job.kind]=c.output[job.kind]+job.n
+            c.job,c.batches=nil,c.batches+1
+        end
+    end
+end
+
+-- Return a retail request only for a shortage that cannot wait for the line.
+function plan(s,f)
+    local c=s.industry.plants[f.id]
+    if not c.auto then return end
+    local demand={food=2*#f.units,ammo=4,meds=2}
+    demand[f.specialty]=demand[f.specialty]*2
+    if f.kitchen and f.kitchen.stock>0 then demand.food=0 end
+    local missing,retail
+    for _,k in ipairs({"food","ammo","meds"}) do
+        local pending=c.job and not c.job.private and c.job.kind==k
+        if f[k]<demand[k] and not pending then
+            if not c.job and start(s,f.id,k,false) then return end
+            missing=true
+            if not retail and f.buy[k] and f[k]==0 then retail=k end
+        end
+    end
+    if missing and not c.job then lz_imports.replenish(s,f.id) end
+    return retail
+end

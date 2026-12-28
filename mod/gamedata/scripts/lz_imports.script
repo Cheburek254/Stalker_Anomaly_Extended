@@ -1,0 +1,98 @@
+-- Abstract, fictional Zone trade. One inbound consignment per depot.
+-- All money in the offline test ledger is RUB. No game/OS calls.
+local offers={
+    official={size=6,price=2520,hours=24,risk=0,reward=600},
+    shadow={size=4,price=3000,hours=12,risk=25,reward=1100}
+}
+local function roll(d)
+    d.seed=(d.seed*48271)%2147483647
+    return math.floor(d.seed*100/2147483647)
+end
+
+function quote(s,side,channel,role)
+    local d=s.industry
+    local c=d and d.plants[side]
+    local o=offers[channel]
+    if not c or not o or c.ship or c.kits>1 or d.foreign<o.size or s.hour<c.retry then return end
+    if role~="hq" and role~="courier" and role~="invest" then return end
+    if role~="hq" and d.player.busy then return end
+    if channel=="official" and not (d.link and c.permit) then return end
+    if channel=="shadow" and not c.contact then return end
+    if role=="invest" and channel~="shadow" then return end
+    local f=s.teams[side]
+    local stake=role=="invest" and o.price or 0
+    local reward=role=="invest" and 5300 or (role=="courier" and o.reward or 0)
+    local locked=o.price-stake+reward
+    if f.cash-locked<f.reserve or d.player.cash<stake then return end
+    return {channel=channel,role=role,side=side,n=o.size,price=o.price,risk=o.risk,
+            reward=reward,stake=stake,escrow=locked,eta=s.hour+o.hours}
+end
+function order(s,side,channel,role)
+    local q=quote(s,side,channel,role)
+    if not q then return false end
+    local d=s.industry
+    local c=d.plants[side]
+    local f=s.teams[side]
+    q.id=d.next_ship
+    d.next_ship=d.next_ship+1
+    f.cash=f.cash-q.escrow
+    d.player.cash=d.player.cash-q.stake
+    if role~="hq" then d.player.busy="ship:"..q.id end
+    d.foreign=d.foreign-q.n
+    -- Freeze the result on acceptance. Polling, saving and delays never reroll it.
+    q.loss=q.risk>0 and roll(d)<q.risk
+    c.ship=q
+    c.ordered=c.ordered+q.n
+    return true
+end
+function resolve(s,side)
+    local d=s.industry
+    local c=d.plants[side]
+    local q=c.ship
+    if not q or s.hour<q.eta then return end
+    local f=s.teams[side]
+    local blocked=q.channel=="official" and c.gate and not lz_factions.passable(s,side,c.gate)
+    if blocked and s.hour<q.eta+24 then
+        q.waiting=true
+        return
+    end
+    if blocked then
+        -- A rejected official load returns intact. No success bonus.
+        d.foreign=d.foreign+q.n
+        f.cash=f.cash+q.escrow
+        c.returned=c.returned+q.n
+        c.retry=s.hour+12
+        q.outcome="returned"
+    else
+        d.sellers=d.sellers+q.price
+        if q.loss then
+            -- The investor bears the stake. Never pay a failed contract.
+            f.cash=f.cash+q.reward
+            c.lost=c.lost+q.n
+            c.retry=s.hour+12
+            q.outcome="lost"
+        else
+            c.kits=c.kits+q.n
+            c.received=c.received+q.n
+            d.player.cash=d.player.cash+q.reward
+            q.outcome="delivered"
+        end
+    end
+    if q.role~="hq" then d.player.busy=nil end
+    q.escrow,q.stake,q.finished=0,0,s.hour
+    c.last,c.ship=q,nil
+    return q.outcome
+end
+
+function replenish(s,side)
+    local d=s.industry
+    local c=d.plants[side]
+    if c.mode=="local" or c.ship or c.kits>1 then return end
+    if c.mode=="mixed" then
+        if not (c.gate and not lz_factions.passable(s,side,c.gate))
+            and order(s,side,"official","hq") then return end
+        order(s,side,"shadow","hq")
+    else
+        order(s,side,c.mode,"hq")
+    end
+end

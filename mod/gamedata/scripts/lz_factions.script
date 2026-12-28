@@ -138,13 +138,13 @@ local function resupply(s,f)
 end
 -- Authenticated deliveries from the future inventory/quest adapter. Commit
 -- both returned player deltas together with the HQ state. No stock duplication.
-function relief(s,id,side,kind,n,owned)
+function relief(s,id,side,kind,n,owned,protect)
     local f=s.teams[side]
     local unit=({food=650,ammo=900,meds=1300,raw=400})[kind]
     if not f or id~=s.next_delivery or not unit or not nat(n) or n<1
         or not nat(owned) or n>owned then return end
     local target=({food=math.max(2,#f.units*2),ammo=4,meds=2,raw=4})[kind]
-    if f[kind]+n>target or n*unit>f.cash then return end
+    if f[kind]+n>target or n*unit>f.cash-(protect and f.reserve or 0) then return end
     f.cash,f[kind]=f.cash-n*unit,f[kind]+n
     s.next_delivery=id+1
     log(s,"relief",side,kind,n)
@@ -166,10 +166,13 @@ local function needs(f)
 end
 local function provision(s,f)
     local k=needs(f)
+    if s.industry and s.industry.plants[f.id] then
+        k=lz_industry.plan(s,f)
+    end
     if not k then return end
     -- At most one workshop batch per shift. The reserve may pay for food and medicine.
     local floor=k=="ammo" and f.reserve or 0
-    if f.raw>=2 and f.cash>=floor+300 then
+    if not (s.industry and s.industry.plants[f.id]) and f.raw>=2 and f.cash>=floor+300 then
         local n=k=="meds" and 1 or 2
         f.raw,f[k],f.cash,f.craft=f.raw-2,f[k]+n,f.cash-300,f.craft+300
         s.workshop=s.workshop+300
@@ -317,6 +320,10 @@ local function decide(s,f,q)
     local act=lz_world.intention(q,f,next_post)
     if act=="unload" then
         f.raw=f.raw+q.load
+        if q.herbs then
+            f.herbs=(f.herbs or 0)+q.herbs
+            q.herbs=nil
+        end
         q.load,q.action=0,"rest"
         q.fatigue=math.max(0,q.fatigue-2)
     elseif act=="rest" then
@@ -377,7 +384,9 @@ local function settle(s,p)
     elseif guard and guard.action=="guard" then
         guard.fatigue=guard.fatigue+1
         if p.stock>0 then
-            p.stock,guard.load=p.stock-1,guard.load+1
+            local site=s.industry and s.industry.sites[p.id]
+            local item=site and site.kind=="herbs" and "herbs" or "load"
+            p.stock,guard[item]=p.stock-1,(guard[item] or 0)+1
         end
     end
 end
@@ -391,6 +400,7 @@ local function expire(s)
     end
 end
 local function shift(s)
+    if s.industry then lz_industry.tick(s) end
     for _,id in ipairs(sorted(s.teams)) do
         local f=s.teams[id]
         provision(s,f)
