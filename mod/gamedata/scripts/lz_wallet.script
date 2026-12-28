@@ -1,0 +1,217 @@
+-- Living Zone: offline exchange, vanilla Anomaly 1.5.2, Windows-1251.
+-- Quotes mirror rates.js. Rows: RUB per USD/EUR/10 UAH, USD per BTC/ETH.
+local hist = {
+    {101.6143,105.2512,24.2655,98676.10,3492.05},
+    {99.8729,104.2310,23.7844,99299.19,3493.24},
+    {99.6125,103.9416,23.7243,95705.53,3331.23},
+    {99.2295,103.2997,23.7038,94164.86,3328.92},
+    {100.5281,105.9522,24.0241,95163.93,3397.90},
+    {101.6797,106.1028,24.2993,93530.23,3349.51},
+    {101.6797,106.1028,24.2993,92643.21,3356.39},
+    {101.6797,106.1028,24.2993,93429.20,3332.53}
+}
+local anchor, changes = hist[8], {}
+for i=1,7 do
+    changes[i]={}
+    for j=1,5 do
+        changes[i][j]=math.log(hist[i+1][j]/hist[i][j])-math.log(anchor[j]/hist[1][j])/7
+    end
+end
+
+function get_day()
+    if not level.present() then return 0 end
+    local start = level.get_start_time()
+    if not start then return 0 end
+    return math.max(0,math.floor(game.get_game_time():diffSec(start)/86400))
+end
+
+local cached_day, cached_rates
+function get_rates(day)
+    local d = math.max(0, math.floor(tonumber(day) or get_day()))
+    if d == cached_day then return cached_rates end
+    local v, w = {0,0,0,0,0}, 1
+    local modulus = 2147483647
+    for k=0,math.min(128,d)-1 do
+        local state = (((d-k)%modulus + 173)*48271)%modulus
+        local low = state%65536
+        local t = ((((state+low*low)*48271)%modulus)*48271)%modulus
+        local row = changes[1+math.floor(t/modulus*7)]
+        for j=1,5 do v[j] = v[j]+row[j]*w end
+        w = w*0.96
+    end
+    for j=1,5 do
+        local band = j<4 and 0.25 or 0.5
+        v[j] = anchor[j]*math.max(1-band, math.min(1+band, math.exp(v[j])))
+    end
+    cached_day = d
+    cached_rates = {RUB=1, USD=v[1], EUR=v[2], UAH=d==0 and 2.42993 or v[3]/10,
+                    BTC=v[4]*v[1], ETH=v[5]*v[1]}
+    return cached_rates
+end
+
+-- Balances are counts of lots, never fractional floating-point balances.
+local codes = {"USD","EUR","UAH","BTC","ETH"}
+local lots = {USD=1, EUR=1, UAH=50, BTC=0.00001, ETH=0.0003}
+local sizes = {1,5,10,20}
+local balances = {USD=0,EUR=0,UAH=0,BTC=0,ETH=0}
+local limit = 1000000
+local function copy_lots(t)
+    local result = {}
+    for _,code in ipairs(codes) do
+        local n = type(t)=="table" and t[code] or 0
+        result[code] = (type(n)=="number" and n>=0 and n<=limit and n==math.floor(n)) and n or 0
+    end
+    return result
+end
+
+local function save_state(data)
+    data.lz_wallet_v1 = copy_lots(balances)
+end
+local function load_state(data)
+    balances = copy_lots(data and data.lz_wallet_v1)
+    if GUI then GUI.quote = nil end
+end
+local function amount(code,n)
+    local fmt = (code=="BTC" and "%.5f") or (code=="ETH" and "%.4f") or "%.0f"
+    return string.format(fmt,lots[code]*n).." "..code
+end
+local function quote(day,code,n,buy)
+    local price = get_rates(day)[code]*lots[code]*n
+    local rub = buy and math.ceil(price*1.02) or math.floor(price*0.98)
+    return {day=day,code=code,n=n,buy=buy,rub=rub}
+end
+
+local function actor_ready()
+    return level.present() and db.actor and db.actor:alive() and not device():is_paused()
+        and actor_menu.get_last_mode()==0 and pda.dialog_closed==true
+end
+local function execute(q)
+    if not actor_ready() or not Check_UI("UILZWallet") or Overlapped_UI() then
+        return "Обмен недоступен."
+    end
+    if q.day~=get_day() then return "Курс изменился. Повторите выбор." end
+    local rub = quote(q.day,q.code,q.n,q.buy).rub
+    if rub~=q.rub or rub<=0 then return "Повторите выбор." end
+    local count = balances[q.code]+(q.buy and q.n or -q.n)
+    if count<0 then return "Недостаточно "..q.code end
+    if count>limit then return "Достигнут лимит кошелька." end
+    local before = db.actor:money()
+    local delta = q.buy and -rub or rub
+    if before+delta<0 then return "Недостаточно рублей." end
+    if before+delta>2147483647 then return "Достигнут лимит рублей." end
+    db.actor:give_money(delta)
+    local after = db.actor:money()
+    if after~=before+delta then
+        if after~=before then db.actor:give_money(before-after) end
+        return "Проверьте баланс. Обмен отменён."
+    end
+    balances[q.code]=count
+    return (q.buy and "Куплено " or "Продано ")..amount(q.code,q.n).." за "..rub.." RUB"
+end
+
+-- Native modal window. Use the existing utils.xml and utils_16.xml controls.
+class "UILZWallet" (CUIScriptWnd)
+function UILZWallet:__init() super()
+    self:SetWndRect(Frect():set(0,0,1024,768))
+    self:SetAutoDelete(true)
+    local xml = utils_ui.get_utils_xml()
+    self.box = xml:InitStatic("multi_choice:form",self)
+    self.box:SetWndPos(vector2():set(272,171))
+    self.box:SetWndSize(vector2():set(480,426))
+    self.panel = xml:InitFrame("multi_choice:form:list_frame",self.box)
+    self.panel:SetWndSize(vector2():set(480,426))
+    self.lines={}
+    for i=1,14 do
+        local line = xml:InitTextWnd("item_info:weight",self.box)
+        line:SetWndPos(vector2():set(25,22+(i-1)*28))
+        line:SetWndSize(vector2():set(430,25))
+        self.lines[i] = line
+    end
+    self.index, self.size_index = 1,1
+end
+function UILZWallet:__finalize()
+end
+function UILZWallet:Refresh(message)
+    local day = get_day()
+    local prices = get_rates(day)
+    local code, n = codes[self.index],sizes[self.size_index]
+    local function line(i,text,highlight)
+        self.lines[i]:SetTextColor(highlight and GetARGB(255,244,198,100) or GetARGB(255,219,225,222))
+        self.lines[i]:SetText(text)
+    end
+    line(1,"ЖИВАЯ ЗОНА    /    ОБМЕН    /    День "..day,true)
+    line(2,"Наличные: "..db.actor:money().." RUB")
+    line(3,"Остатки в кошельке")
+    for i,c in ipairs(codes) do
+        local focus = self.index==i
+        line(i+3,(focus and ">  " or "    ")..amount(c,balances[c]),focus)
+    end
+    line(9,"Курс: 1 "..code.." = "..string.format("%.5f",prices[code]).." RUB")
+    line(10,"Лот x"..n..": "..amount(code,n).."     Обмен: 2%")
+    line(11,"Купить: "..quote(day,code,n,true).rub.." RUB      Продать: "..quote(day,code,n,false).rub.." RUB")
+    if self.quote then
+        local q=self.quote
+        line(12,(q.buy and "Купить " or "Продать ")..amount(q.code,q.n).." за "..q.rub.." RUB?",true)
+        line(13,"Enter - подтвердить     Esc - отменить",true)
+        line(14,"")
+    else
+        line(12,message or "Выберите валюту и число лотов.",true)
+        line(13,"Вверх / вниз - валюта    Влево / вправо - лоты")
+        line(14,"B - купить     S - продать     Esc - выход")
+    end
+end
+function UILZWallet:OnKeyboard(dik,action)
+    if action~=ui_events.WINDOW_KEY_PRESSED then return true end
+    local k=DIK_keys
+    if dik==k.DIK_ESCAPE then
+        if self.quote then self.quote=nil self:Refresh("Обмен отменён.") else self:Close() end
+        return true
+    end
+    if not actor_ready() or Overlapped_UI() then
+        self:Close()
+        return true
+    end
+    if self.quote then
+        if dik==k.DIK_RETURN or dik==k.DIK_NUMPADENTER then
+            local q=self.quote
+            self.quote=nil
+            self:Refresh(execute(q))
+        end
+        return true
+    end
+    if dik==k.DIK_UP then self.index=(self.index-2)%#codes+1
+    elseif dik==k.DIK_DOWN then self.index=self.index%#codes+1
+    elseif dik==k.DIK_LEFT then self.size_index=(self.size_index-2)%#sizes+1
+    elseif dik==k.DIK_RIGHT then self.size_index=self.size_index%#sizes+1
+    elseif dik==k.DIK_B or dik==k.DIK_S then
+        self.quote=quote(get_day(),codes[self.index],sizes[self.size_index],dik==k.DIK_B)
+    else return true end
+    self:Refresh()
+    return true
+end
+function UILZWallet:Close()
+    self.quote=nil
+    if self:IsShown() then self:HideDialog() end
+    Unregister_UI("UILZWallet")
+end
+
+local function open_wallet(key)
+    if key~=DIK_keys.DIK_F8 or not actor_ready() or not actor_menu.is_hud_free() then return end
+    if not GUI then GUI=UILZWallet() end
+    if GUI:IsShown() then return end
+    GUI.quote=nil
+    GUI:ShowDialog(true)
+    Register_UI("UILZWallet","lz_wallet")
+    GUI:Refresh()
+end
+local function close_wallet()
+    if GUI and Check_UI("UILZWallet") then GUI:Close() end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save_state)
+    RegisterScriptCallback("load_state",load_state)
+    RegisterScriptCallback("on_key_press",open_wallet)
+    RegisterScriptCallback("actor_on_before_death",close_wallet)
+    RegisterScriptCallback("ActorMenu_on_before_init_mode",close_wallet)
+    RegisterScriptCallback("actor_on_net_destroy",close_wallet)
+end

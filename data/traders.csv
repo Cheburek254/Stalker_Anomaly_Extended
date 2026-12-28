@@ -1,0 +1,67 @@
+npc_id;level;name;profile;primary;extra_cash;bank;crypto;exchange;debt;note
+agr_1_6_barman_army_mlr;l03_agroprom;Комбат;trade_generic_barman;UAH;RUB;UAH;;;0;Полевая столовая военных. Перевод доступен по служебной линии.
+agr_1_6_medic_army_mlr;l03_agroprom;Лейтенант Роговец;trade_generic_medic;UAH;RUB;UAH;;;0;Расходники оплачиваются отдельно от экстренной помощи.
+agr_smart_terrain_1_6_army_trader_stalker;l03_agroprom;Сержант Ложкин;trade_military;UAH;;UAH;;;0;Военный склад выставляет счета в гривнах.
+agr_smart_terrain_1_6_army_mechanic_stalker;l03_agroprom;Ст. лейтенант Кириллов;trade_generic_mechanic;UAH;RUB;UAH;;;0;Основной расчёт в гривнах. За рубли добавит наценку.
+bar_visitors_barman_stalker_trader;l05_bar;Бармен;trade_generic_barman;RUB;UAH,USD;RUB;;RUB,UAH,USD,EUR;1;Касса Ростока. Выдаёт наличные и принимает погашение долга.
+bar_dolg_general_petrenko_stalker;l05_bar;Полковник Петренко;trade_duty;RUB;UAH;RUB;;;0;Общий склад «Долга». Внутренние заказы можно оплатить со счёта.
+bar_dolg_medic;l05_bar;Лейтенант «Аспирин» Сострадов;trade_generic_medic;RUB;UAH;RUB;;;0;При отключении сети принимает купюры.
+bar_visitors_stalker_mechanic;l05_bar;Ст. сержант Громов-Потрыко;trade_generic_mechanic;RUB;USD;RUB;;;0;Мастерская у Бара. Берёт рубли, для закупки деталей принимает и доллары.
+dasc_tech_mlr;k01_darkscape;Полимер;trade_generic_mechanic;RUB;UAH;;;;0;Мастер живёт с местных заказов. Терминала нет.
+dasc_trade_mlr;k01_darkscape;Дровосек;trade_stalker_basic;RUB;UAH;;;;0;Платит за добычу из своей кассы.
+bandit_main_base_medic_mlr;l04_darkvalley;Медик бандитов (случайное имя);trade_generic_medic;RUB;UAH;;;;0;Лечение за наличные. Возможна отработка.
+val_smart_terrain_7_3_bandit_mechanic_stalker;l04_darkvalley;Прозрачный;trade_generic_mechanic;RUB;USD;;;;0;Рубли на текущие расходы, доллары на импортные детали.
+val_smart_terrain_7_4_bandit_trader_stalker;l04_darkvalley;Маслина;trade_bandit;USD;RUB,UAH;;;;0;Скупает трофеи. Чужой безнал не принимает.
+cit_killers_merc_barman_mlr;l09_deadcity;Аслан;trade_generic_barman;USD;RUB;USD;;;0;В баре наёмников рубли пригодятся для мелких расходов.
+cit_killers_merc_trader_stalker;l09_deadcity;Душман;trade_mercenary;USD;;USD;BTC;;0;Контракты в долларах. Для крупных счетов примет BTC.
+cit_killers_merc_mechanic_stalker;l09_deadcity;Хог;trade_generic_mechanic;USD;EUR;USD;;;0;Работу оценивает в долларах, примет и евро на закупку деталей.
+cit_killers_merc_medic_stalker;l09_deadcity;Хирург;trade_generic_medic;USD;RUB;USD;;;0;Для перевязочных материалов принимает и рубли.
+esc_2_12_stalker_trader;l01_escape;Сидорович;trade_stalker_sidorovich;RUB;UAH,USD;RUB;;RUB,UAH,USD;1;Касса на Кордоне. Принимает платёж семье, меняет RUB, UAH и USD.
+army_south_mechan_mlr;l01_escape;Серёга;trade_generic_mechanic;UAH;RUB;;;;0;Выездной механик у военных, терминала нет.
+esc_3_16_military_trader;l01_escape;Майор Журов;trade_military_esc;UAH;;UAH;;;0;На южном посту нужна гривна даже при работающей связи.
+esc_smart_terrain_5_7_loner_mechanic_stalker;l01_escape;Фургон;trade_generic_mechanic;RUB;UAH;;;;0;Мастер на ферме. Берёт живые деньги за работу.
+esc_main_base_trader_mlr;l01_escape;Лемур;trade_stalker_loris;RUB;USD;RUB;;;0;Рублёвый терминал фермы. Доллары только купюрами.
+baraholka_trader_night;l02_garbage;Ночной торговец Барахолки (случайное имя);trade_stalker_flea_market_night;USD;;;BTC;;0;Ночные сделки в долларах, при внешней связи можно заплатить BTC.
+hunter_gar_trader;l02_garbage;Мясник;trade_stalker_butcher;RUB;;;;;0;Выдаёт охотникам рубли за добычу. Терминала нет.
+baraholka_trader;l02_garbage;Дневной торговец Барахолки (случайное имя);trade_stalker_flea_market;RUB;UAH;;;;0;Дневная барахолка. За мелкие покупки можно расплатиться гривнами.
+jup_a6_freedom_trader_ashot;jupiter;Ашот;trade_freedom;RUB;USD;RUB;;;0;Узел «Свободы» на Янове. Доллары принимает наличными.
+jup_a6_stalker_barmen;jupiter;Гаваец;trade_generic_barman;RUB;UAH,USD;RUB;;RUB,UAH,USD,EUR;1;Касса Янова. Принимает взносы по расписке, меняет четыре валюты.
+jup_a6_stalker_medik;jupiter;Костоправ;trade_generic_medic;RUB;USD;RUB;;;0;Лечение при исправной сети можно оплатить со счёта.
+jup_b217_stalker_tech;jupiter;Азот;trade_generic_mechanic;RUB;USD;RUB;;;0;В мастерской есть терминал Янова. При обрыве связи нужны купюры.
+jup_b6_scientist_nuclear_physicist;jupiter;Профессор Герман;trade_ecolog_hermann;EUR;USD;EUR;;;0;Валюта лаборатории — евро. Экспедиционные закупки возможны в долларах.
+jup_b6_scientist_tech;jupiter;Гарин;trade_generic_mechanic;EUR;;EUR;;;0;Снабжение лаборатории в евро. Разменять рубли можно у Гавайца.
+jup_cont_trader_bandit;jupiter;Клён;trade_bandit_basic;USD;RUB;;;;0;Торговля на складе контейнеров за наличные.
+jup_cont_mech_bandit;jupiter;Бомбила;trade_generic_mechanic;RUB;USD;;;;0;Частная мастерская. Без подключения к банку.
+jup_depo_isg_tech;jupiter;Лейтенант Маус;trade_isg_mission;USD;;USD;;;0;Снабжение ИИГ только в долларах. Доступ зависит от сюжета.
+zat_a2_stalker_mechanic;jupiter;Кардан;trade_generic_mechanic;RUB;USD;;;;0;Полевой ремонт. Деньги получает на руки.
+mar_base_owl_stalker_trader;k00_marsh;Спора;trade_csky_spore;UAH;RUB,USD;UAH;;RUB,UAH,USD;1;Касса «Чистого неба». Меняет RUB, UAH, USD, принимает взносы.
+mar_base_stalker_barmen;k00_marsh;Библиотекарь;trade_generic_barman;UAH;RUB;;;;0;В лагере принимает мелкие купюры.
+mar_base_stalker_tech;k00_marsh;Новиков;trade_generic_mechanic;UAH;RUB;UAH;;;0;Доступ к расчётам через базу «Чистого неба».
+mar_smart_terrain_base_doctor;k00_marsh;Профессор Каланча;trade_generic_medic;UAH;RUB;UAH;;;0;Медицинские счета можно оплатить на базе.
+mil_freedom_medic;l07_military;Твёрдый;trade_generic_medic;RUB;UAH;RUB;;;0;Без связи достаточно рублей или гривен.
+mil_freedom_barman_mlr;l07_military;Кулинар;trade_generic_barman;RUB;UAH;;;;0;Наличная касса столовой, если персонаж есть в прохождении.
+mil_smart_terrain_7_10_freedom_trader_stalker;l07_military;Скряга;trade_freedom;RUB;USD,UAH;RUB;;RUB,UAH,USD;0;Касса «Свободы». Можно купить доллары перед выходом к наёмникам.
+mil_smart_terrain_7_7_freedom_mechanic_stalker;l07_military;Шуруп;trade_generic_mechanic;RUB;USD;RUB;;;0;Принимает внутренний перевод за ремонт.
+trader_monolith_kbo;pripyat;Скупец;trade_monolith_basic;RUB;;;;;0;Только для допущенных бойцов. Бартер по отдельным заданиям.
+mechanic_monolith_kbo;pripyat;Скрепа;trade_generic_mechanic;RUB;;;;;0;Закрытая мастерская. Внешней банковской линии нет.
+trader_pri_a15_mlr;pripyat;Кассир;trade_stalker_basic;RUB;USD;;;;0;Вопреки прозвищу, это полевая лавка без банковского узла.
+jup_b19_freedom_yar;pripyat;Дядька Яр;trade_generic_mechanic;RUB;UAH;;;;0;Отдалённая мастерская. Оплата на месте.
+merc_pri_a18_mech_mlr;pripyat;Чемодан;trade_generic_mechanic;USD;EUR;;;;0;Запасные части у наёмников в валюте.
+pri_special_trader_mlr;pripyat;Тихий;trade_mercenary_meeker;USD;EUR;;;;0;Отрезанный от сети пост. Для закупок пригодятся доллары или евро.
+pri_monolith_monolith_trader_stalker;l11_pripyat;Кролик;trade_monolith;RUB;;;;;0;Внутренняя торговля «Монолита», без общезоновского банка.
+pri_monolith_monolith_mechanic_stalker;l11_pripyat;Проповедник;trade_generic_mechanic;RUB;;;;;0;Ремонт только для своих, расчёт при встрече.
+red_greh_tech;l10_red_forest;Дажбог;trade_generic_mechanic;RUB;;;;;0;Рубли либо отдельный договор за материалы.
+red_greh_trader;l10_red_forest;Стрибог;trade_greh;RUB;;;;;0;Внешние переводы не принимает.
+red_forester_tech;l10_red_forest;Лесник;trade_generic_mechanic;RUB;;;;;0;В Рыжем лесу лучше оставить рубли на обратную дорогу.
+trucks_cemetery_bandit_mechanic;k02_trucks_cemetery;Механик бандитов (случайное имя);trade_generic_mechanic;RUB;UAH;;;;0;Мелкие детали и услуги за наличные.
+trucks_cemetery_bandit_trader;k02_trucks_cemetery;Торговец бандитов (случайное имя);trade_bandit_basic;USD;RUB,UAH;;;;0;На Кладбище техники рассчитывается купюрами.
+mechanic_army_yan_mlr;l08_yantar;Сапсан;trade_generic_mechanic;UAH;EUR;UAH;;;0;Военные расчёты в гривнах, научные комплектующие за евро.
+yan_povar_army_mlr;l08_yantar;Дух;trade_ecolog_spirit;RUB;UAH;;;;0;Кухня у бункера. Оплата на месте.
+yan_stalker_sakharov;l08_yantar;Профессор Сахаров;trade_ecolog_sakharov;EUR;RUB;EUR;;RUB,EUR;0;Научная касса. Меняет рубли и евро, оплачивает исследования в евро.
+zat_a2_stalker_barmen;zaton;Борода;trade_generic_barman;RUB;USD,UAH;RUB;;RUB,UAH,USD,EUR;1;Касса «Скадовска». Принимает взносы, меняет четыре валюты.
+zat_a2_stalker_nimble;zaton;Шустрый;trade_stalker_nimble;USD;EUR;;ETH;;0;Редкие заказы в долларах или евро, по внешней линии можно заплатить ETH.
+zat_b30_owl_stalker_trader;zaton;Сыч;trade_stalker_owl;USD;RUB;;BTC,ETH;;0;Обычный банк не принимает. Крупные сделки допускает в BTC и ETH.
+zat_b22_stalker_medic;zaton;Айдар;trade_generic_medic;RUB;USD;RUB;;;0;Перевод через узел «Скадовска» или наличные.
+zat_stancia_trader_merc;zaton;Вектор;trade_mercenary_basic;USD;;USD;BTC;;0;Экспедиционное снабжение. BTC доступен только на внешнем сеансе.
+zat_stancia_mech_merc;zaton;Колин;trade_generic_mechanic;USD;EUR;USD;;;0;Иностранная мастерская. Терминал списывает только доллары.
+zat_tech_mlr;zaton;Сплин;trade_generic_mechanic;RUB;USD;;;;0;Ремонт на месте. Безнал пока не подключён.
