@@ -1,0 +1,82 @@
+-- Pure consignment model. Prices, fees and returned deltas use a single
+-- currency per contract. No automatic FX, inventory operations or timers.
+local function natural(n)
+    return type(n)=="number" and n>=0 and n<=2147483647 and n==math.floor(n)
+end
+local function key(s) return type(s)=="string" and s~="" end
+local fiat={RUB=true,USD=true,EUR=true,UAH=true}
+
+function quote(mode,here,there,insured)
+    if not natural(here) or here==0 or type(insured)~="boolean" then return end
+    local advance,total=0,0
+    if mode=="instant" then
+        if insured then return end
+        advance,total=here,here
+    elseif not natural(there) or there==0 then return
+    elseif mode=="advance" then
+        advance=math.floor(here*60/100)
+        total=math.floor(there*75/100)
+        if advance==0 or total<advance then return end
+    elseif mode=="wait" then total=math.floor(there*85/100)
+    else return end
+    if total==0 then return end
+    local cover=insured and (here-advance) or 0
+    local fee=math.ceil(cover/5)
+    return {mode=mode,here=here,there=there,advance=advance,cover=cover,fee=fee,
+            now=advance-fee,later=total-advance,total=total,net=total-fee}
+end
+
+function new()
+    return {next_id=1,contracts={},reserved={}}
+end
+
+-- item is a persistent manifest key, not a transient engine object id.
+function sign(s,id,q,funds)
+    if id~=s.next_id or type(q)~="table" or not natural(funds) or not natural(q.hour)
+        or not key(q.item) or s.reserved[q.item] or not key(q.buyer)
+        or not fiat[q.currency] then return end
+    local deal=quote(q.mode,q.here,q.there,q.insured)
+    if not deal or funds+deal.now<0 then return end
+    if q.mode~="instant" then
+        if not key(q.squad) or not natural(q.eta) or q.eta<=q.hour then return end
+        deal.squad,deal.eta=q.squad,q.eta
+        deal.status,deal.owner="enroute","carrier"
+    else
+        deal.status,deal.owner="sold","buyer"
+    end
+    deal.buyer,deal.currency,deal.item=q.buyer,q.currency,q.item
+    deal.last,deal.revision=q.hour,1
+    s.contracts[id]=deal
+    s.reserved[q.item]=id
+    s.next_id=id+1
+    return deal.now,deal.status=="sold" and deal.total or 0
+end
+
+-- Second return is newly recognized sales revenue, never insurance or an
+-- unearned advance. nil signals a refusal, zero a successful event without cash.
+function resolve(s,id,rev,hour,event,funds)
+    local d=s.contracts[id]
+    if not d or rev~=d.revision or not natural(hour) or hour<d.last then return end
+    local moving=d.status=="enroute" or d.status=="delayed"
+    local amount,sale=0,0
+    if event=="delay" and d.status=="enroute" then
+        d.status="delayed"
+    elseif event=="deliver" and moving then
+        d.status,d.owner="sold","buyer"
+        amount,sale=d.later,d.total
+    elseif event=="lost" and moving then
+        d.status,d.owner="lost","missing"
+    elseif event=="claim" and d.status=="lost" and d.cover>0 and hour>=d.eta+24 then
+        d.status,d.owner="compensated","insurer"
+        amount=d.cover
+    elseif event=="recover" and d.status=="compensated" then
+        d.status="recovered_by_insurer"
+    elseif event=="recover" and (d.status=="lost" or d.status=="delayed") then
+        if not natural(funds) or funds<d.advance then return end
+        amount=-d.advance
+        d.status,d.owner="returned","player"
+        s.reserved[d.item]=nil
+    else return end
+    d.revision,d.last=d.revision+1,hour
+    return amount,sale
+end

@@ -1,0 +1,63 @@
+-- Pure escalation rules. No engine objects, spawning or PDA side effects.
+local deadlines={reminder=24,negotiation=72,final=120}
+local kinds={"family","loan"}
+function sync(s)
+    s.cases=s.cases or {}
+    for _,kind in ipairs(kinds) do
+        local amount,since=lz_credit.arrears(s,kind)
+        local c=s.cases[kind]
+        if amount==0 then
+            s.cases[kind]=nil
+        elseif not c or since~=c.since then
+            s.cases[kind]={id=s.next_id..":"..kind,since=since,received={},amount=amount}
+        else
+            c.amount=amount
+        end
+    end
+end
+
+-- Merely generating a notice is not proof of receipt.
+function notice(s,kind)
+    local c=s.cases and s.cases[kind]
+    if not c or c.received.final then return end
+    local age=s.clock-c.since
+    if not c.received.reminder then
+        if age>=deadlines.reminder then return "reminder",c.id end
+    elseif age>=deadlines.final then return "final",c.id
+    elseif age>=deadlines.negotiation and not c.received.negotiation then
+        return "negotiation",c.id
+    end
+end
+function delivered(s,kind,id,message)
+    local name,active=notice(s,kind)
+    if not name or name~=message or id~=active then return false end
+    s.cases[kind].received[name]=s.clock
+    return true
+end
+
+function strength(amount)
+    if amount<=0 then return 0,0 end
+    if amount<=15000 then return 2,0 end
+    if amount<=60000 then return 3,0 end
+    if amount<=150000 then return 4,0 end
+    return 5,2
+end
+
+-- One dispatch slot for both debts. Prefer the earliest eligible case.
+-- The world layer reconciles a single existing squad against this desired state.
+function order(s,inside_home)
+    local pick
+    for _,kind in ipairs(kinds) do
+        local c=s.cases and s.cases[kind]
+        if c and c.received.reminder and c.received.final then
+            local ready=math.max(c.since+168,c.received.final+48)
+            if s.clock>=ready and (not pick or ready<pick.ready) then
+                local count,scouts=strength(c.amount)
+                pick={id=c.id,kind=kind,ready=ready,amount=c.amount,count=count,
+                      max_scouts=scouts,action=inside_home and "wait_outside" or
+                      (count==2 and "negotiate" or "search")}
+            end
+        end
+    end
+    return pick
+end

@@ -1,0 +1,173 @@
+-- Pure model. Integer hours from the start of the game; money in whole RUB.
+-- The caller owns the ledger. Commit the returned balance delta and book together.
+local WEEK=168
+local tiers={
+    {20,2,15000,25000,35000,50000},
+    {40,4,45000,75000,100000,150000},
+    {65,6,100000,150000,225000,330000},
+    {85,12,150000,250000,450000,750000}
+}
+local function integer(x)
+    return type(x)=="number" and x>=0 and x<=2147483647 and x==math.floor(x)
+end
+
+function new(family)
+    assert(not family or family==360000 or family==480000 or family==600000 or family==840000)
+    return {now=0,clock=0,open=true,next_id=1,jobs=0,weeks={},
+            family=family and {original=family,total=family,paid=0,dues={}} or nil}
+end
+
+-- Cumulative targets, with the last installment absorbing any rounding.
+local function overdue(d,at)
+    local amount,since=0,nil
+    if d then
+        for _,due in ipairs(d.dues) do
+            local gap=math.min(due.target,d.total)-d.paid
+            if at>=due.at and gap>0 then
+                amount=gap
+                since=since or due.at
+            end
+        end
+    end
+    return amount,since
+end
+function arrears(s,kind)
+    return overdue(s[kind],s.clock)
+end
+
+local function reserve(s)
+    local f=s.family
+    if not f then return 0 end
+    if #f.dues==0 then return f.original/6 end
+    local weekly=0
+    for _,due in ipairs(f.dues) do
+        local remaining=math.min(due.target,f.total)-f.paid
+        local hours=due.at-s.clock
+        if remaining>0 and hours>0 then
+            weekly=math.max(weekly,math.ceil(remaining*WEEK/hours))
+        end
+    end
+    return weekly
+end
+
+function income(s)
+    local n=math.min(4,math.floor(s.now/WEEK))
+    if n==0 then return 0 end
+    local twice=0
+    for i=1,n do
+        twice=twice+(s.weeks[math.floor(s.now/WEEK)-i] or 0)
+    end
+    return math.max(0,math.floor(twice/(2*n)))
+end
+
+function quote(s,trust,fame,liquid)
+    if not integer(trust) or trust>100 or not integer(fame) or fame>100 or
+        not integer(liquid) or trust<20 or s.jobs<2 or s.loan or arrears(s,"family")>0 then
+        return 0,0
+    end
+    local row
+    for _,r in ipairs(tiers) do if trust>=r[1] then row=r end end
+    local cap=row[3+math.min(3,math.floor(fame/25))]
+    local budget=math.max(0,math.floor(income(s)*3/4)-reserve(s))
+    local possible=s.now<WEEK and 5000 or math.floor(budget*row[2]*100/108)
+    return math.floor(math.min(cap,liquid,possible)/500)*500,row[2]
+end
+
+local function advance(s,hour,open)
+    if not integer(hour) or hour<s.now or type(open)~="boolean" then return nil end
+    -- 'open' describes the next interval. Change availability at each edge.
+    local at=s.clock+(s.open and hour-s.now or 0)
+    local d=s.loan
+    if d then
+        -- All installments fall on the same hour of day. Count daily ticks
+        -- per interval, so a long sleep and stepping one hour are equivalent.
+        for i,due in ipairs(d.dues) do
+            local last=d.dues[i+1]
+            local stop=last and math.min(at,last.at) or at
+            local start=math.max(s.clock,due.at)
+            if stop>start and due.target>d.paid then
+                local days=math.floor((stop-due.at)/24)-math.floor((start-due.at)/24)
+                d.fine100=math.min(d.principal*20,d.fine100+(due.target-d.paid)*days)
+            end
+        end
+    end
+    s.now,s.clock,s.open=hour,at,open
+    for week in pairs(s.weeks) do
+        if week<math.floor(hour/WEEK)-4 then s.weeks[week]=nil end
+    end
+    return 0
+end
+
+local function record(s,kind,amount,cost)
+    if not integer(amount) or amount==0 then return nil end
+    local k=math.floor(s.now/WEEK)
+    local v=s.weeks[k] or 0
+    if kind=="job" then
+        v=v+amount*2
+        s.jobs=s.jobs+1
+    elseif kind=="loot" then v=v+amount
+    elseif kind=="resale" and integer(cost) then v=v+math.max(0,amount-cost)
+    elseif kind=="expense" then v=v-amount*2
+    else return nil end
+    s.weeks[k]=v
+    return 0
+end
+
+local function demand(s)
+    local f=s.family
+    if not f or s.jobs<2 or #f.dues>0 then return nil end
+    for i,week in ipairs({1,3,6}) do
+        f.dues[i]={at=s.clock+week*WEEK,target=f.original*week/6}
+    end
+    return 0
+end
+
+local function issue(s,amount,trust,fame,liquid)
+    local limit,n=quote(s,trust,fame,liquid)
+    if not s.open or not integer(amount) or amount==0 or amount%500~=0 or amount>limit then return nil end
+    local d={principal=amount,total=amount*108/100,paid=0,fine100=0,fine_paid=0,dues={}}
+    for i=1,n do
+        d.dues[i]={target=math.floor(d.total*i/n),at=s.clock+WEEK*i}
+    end
+    s.loan=d
+    return amount
+end
+
+local function payment(s,kind,amount,funds)
+    if not s.open or (kind~="family" and kind~="loan") or not integer(amount)
+        or amount==0 or not integer(funds) or funds<amount then return nil end
+    local d=s[kind]
+    if not d or #d.dues==0 then return nil end
+    local base=d.total-d.paid
+    local fine=kind=="loan" and math.floor(d.fine100/100)-d.fine_paid or 0
+    if amount>base+fine then return nil end
+    d.paid=d.paid+math.min(base,amount)
+    if kind=="loan" then
+        d.fine_paid=d.fine_paid+math.max(0,amount-base)
+        if amount==base+fine then s.loan=nil end
+    end
+    return -amount
+end
+
+local function evidence(s,source)
+    local f=s.family
+    if not f or f.proof or #f.dues==0 or (source~="driver" and source~="archive") then return nil end
+    f.proof=source
+    f.total=f.original*3/4
+    local refund=math.max(0,f.paid-f.total)
+    f.paid=f.paid-refund
+    return refund
+end
+
+local operations={time=advance,record=record,demand=demand,issue=issue,pay=payment,proof=evidence}
+-- Only the next sequence is accepted. A failed operation does not consume it.
+function apply(s,id,op,...)
+    local fn=operations[op]
+    if not fn or id~=s.next_id then return nil end
+    local delta=fn(s,...)
+    if delta~=nil then
+        s.next_id=s.next_id+1
+        lz_collectors.sync(s)
+    end
+    return delta
+end
