@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона · Боеприпасы</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111713;color:#e3e7de;font:16px/1.53 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:32px auto 80px}header,.row,.tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:#bbd9b1}small{color:#b6cba8;font:600 13px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.04em;margin:18px 0 0}h2{font-size:24px;margin:15px 0}
+p,li{color:#c6cfc2;max-width:84ch}button,select,input{background:#29392e;color:inherit;padding:9px 10px;border:1px solid #546552;border-radius:4px;font:inherit;max-width:100%}
+button,select,summary{cursor:pointer}button:hover,select:hover{border-color:#e5b46d}select,input{display:block;width:100%;margin-top:5px}
+label{color:#d7e3d1;font-size:15px;flex:1;min-width:132px}.wide{flex:2;min-width:min(100%,276px)}
+.tabs{justify-content:flex-start;margin:22px 0 12px}.tabs button{font-size:14px}
+section,details{border:1px solid #3b4b3b;border-radius:8px;background:#1a231c;padding:18px;margin:14px 0}
+#count,.hint,td small{font-size:14px;color:#b5c3b4}b,#lead{color:#efc384}#lead{font-weight:600;font-size:18px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:10px;border-bottom:1px solid #35443f;white-space:nowrap}th{color:#adcfbf}th:first-child,td:first-child{text-align:left}
+tbody tr:first-child{background:#344834}tr:hover{background:#293c33}.metric{display:inline-block;width:90px;margin-right:10px;background:#0e1511;height:7px;vertical-align:middle}
+.metric i{display:block;background:#dfb478;height:100%}#keys{word-break:break-word}summary{font-weight:600}
+@media(max-width:600px){section{padding:10px}.metric{display:none}td,th{padding:8px}main{margin-top:18px}}
+</style></head>
+<body><main><header><small>Living Zone · расчётная модель</small><a href="../docs/gunsmith.html">Оружейная →</a></header>
+<h1>Патроны решают</h1>
+<p>Выбери оружие и класс игровой брони. Сравни, когда стоит тратить редкий патрон, а когда выгоднее оставить его на потом. Обычная перезарядка Anomaly сохраняется.</p>
+<div id="count"></div>
+<div class="tabs"><button data-gun="wpn_ak74">АК-74</button><button data-gun="wpn_m4">М4</button><button data-gun="wpn_vintorez">Винторез</button><button data-gun="wpn_svd">СВД</button><button data-gun="wpn_pm">ПМ</button><button data-gun="wpn_saiga12s">Сайга</button></div>
+<section>
+<div class="row"><label>Режим<select id="mode"><option value="guns">Оружие</option><option value="upgrades">Смена калибра</option></select></label>
+<label>Поиск<input id="search" placeholder="ak74, 5,45, svd…"></label>
+<label class="wide">Секция Anomaly<select id="gun"></select></label>
+<label>Броня<select id="armor"><option value="0">Нет</option><option>I</option><option>II</option><option>III</option><option>IV</option><option>V</option><option selected>VI</option></select></label></div>
+<p id="lead" role="status"></p><div class="scroll"><table><thead><tr><th>Тип</th><th>Индекс против цели</th><th>Без брони</th><th>Пробитие</th><th>Доступность</th><th>Источник</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="note" class="hint"></p></section>
+<details><summary>Как читать таблицу</summary>
+<p>Все три индекса условны. Они нужны для настройки игрового баланса. Это не единицы здоровья и не проценты вероятности. Броня от I до VI — проектные классы. На незащищённой цели важнее исходный урон. На высоких классах более редкий боеприпас выигрывает за счёт пробития. Оружие одного калибра с одинаковым патроном получает одинаковую базу.</p>
+<p>Индекс считается для одного выстрела при полном попадании. Разброс дроби, дистанция, состояние оружия, износ брони и попадания по частям тела пока не учитываются. Варианты качества патрона объединены в одну строку. Редкость обозначает предполагаемую доступность в экономике Зоны.</p>
+<p>«База» означает наличие соответствующей секции Anomaly. «Проект» означает предложенное расширение. Все показатели баланса рассчитаны для Living Zone. На торговлю и урон в установленной игре они пока не влияют.</p></details>
+<details><summary>Что нашлось в файлах игры</summary><p id="keys"></p><p id="issues"></p>
+<p>В режиме смены калибра отображается содержимое отдельного улучшения. Это замена списка доступных боеприпасов. Доступ к улучшению на конкретном экземпляре определяет игра. Запись вторичного боеприпаса в конфиге сама по себе не подтверждает наличие установленного устройства.</p></details>
+<h2>Как распределить по Зоне</h2>
+<p>Обычные варианты остаются на полках и в трофеях. Дефицитные появляются у профильных снабженцев и по спецзаказам. Редкие партии зависят от связи и караванов. Если поставку сорвали, тип патрона временно исчезает у конкретного торговца. Отдельно стоит проверять, не съедает ли боезапас весь доход за день.</p>
+<p class="hint">Обозначения сверялись по <a href="https://www.tarkovquesting.com/wiki/ammo">TarkovGuide</a> и <a href="https://tarkov.dev/items/ammo">Tarkov.dev</a>. Основа совместимости — локальные конфигурации Anomaly 1.5.3. Секции включают варианты оружия с прицелами и разными модификациями.</p>
+</main><script>
+const data=/*DATA*/
+const $=id=>document.getElementById(id)
+const c=data.counts
+$('count').textContent=c.weapons+' секций оружия · '+c.upgrades+' вариантов смены калибра · '+c.proposed+' предложенных типов'
+const tiers=['','Обычный','Доступный','Дефицит','Редкий','Особый заказ']
+const join=k=>data.profiles[k]
+function update(){
+ const key=$('gun').value, w=data[$('mode').value][key], lv=$('armor').selectedIndex
+ $('results').replaceChildren()
+ $('keys').textContent='';$('issues').textContent='';$('note').textContent=''
+ if(!w){$('lead').textContent='Совпадений нет. Измени запрос.';return}
+ const rows=w.base.concat(w.extra).map(join).filter(r=>r.scores[lv]!=null)
+ rows.sort((a,b)=>b.scores[lv]-a.scores[lv]||a.tier-b.tier||a.name.localeCompare(b.name))
+ const r=rows[0]
+ $('lead').textContent=r?r.label+' · наибольший индекс — '+rows.filter(t=>t.scores[lv]===r.scores[lv]).map(t=>t.name).join(' / '):'Особое оружие · штатные правила'
+ for(const t of rows){
+  const tr=$('results').insertRow()
+  for(const s of [t.name,t.scores[lv],t.power,t.pen,tiers[t.tier],t.native?'База':'Проект'])tr.insertCell().textContent=s
+  const bar=document.createElement('span')
+  bar.className='metric';bar.innerHTML='<i style="width:'+t.scores[lv]+'%"></i>'
+  tr.cells[1].prepend(bar)
+ }
+ $('note').textContent='Исходных секций с вариантами качества — '+w.original.length+'. Добавлено для сравнения — '+w.extra.length+'. Индексы условные, без замера в движке.'
+ $('keys').textContent=w.original.join(', ')
+ if(data.warnings[key])$('issues').textContent='Проверить ссылку во вторичном списке — '+data.warnings[key].join(', ')
+}
+function filter(defaultKey){
+ const norm=s=>s.toLowerCase().replaceAll(',','.').replaceAll('×','x').replaceAll('-','')
+ const dict=data[$('mode').value], q=norm($('search').value.trim())
+ $('gun').replaceChildren()
+ for(const [k,v] of Object.entries(dict)){
+  if(!norm(k+' '+v.base.map(x=>join(x).label).join(' ')).includes(q))continue
+  $('gun').add(new Option(k,k))
+ }
+ if(defaultKey&&dict[defaultKey])$('gun').value=defaultKey
+ update()
+}
+for(const btn of document.querySelectorAll('[data-gun]')){
+ btn.hidden=!data.guns[btn.dataset.gun]
+ btn.onclick=()=>{$('search').value='';$('mode').value='guns';filter(btn.dataset.gun)}
+}
+$('search').oninput=()=>filter()
+$('mode').onchange=()=>{$('search').value='';filter()}
+$('gun').onchange=update;$('armor').onchange=update
+filter('wpn_ak74')
+</script></body></html>

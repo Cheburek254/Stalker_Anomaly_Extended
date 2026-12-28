@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона · Оружейная</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111713;color:#e4e9df;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,93%);margin:30px auto 80px}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:#bbd9b1}small,dt,legend{color:#b6cba8;font:600 13px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.04em;margin:20px 0 0}h2{font-size:23px;margin:12px 0}
+p,li{color:#c6cfc2;max-width:84ch}button,select{background:#29392e;color:inherit;padding:10px 12px;border:1px solid #546552;border-radius:4px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#e5b46d}select{display:block;width:100%;margin-top:5px}label{color:#d7e3d1;font-size:15px}
+button:first-child{color:#f0c484}.bar{justify-content:flex-start;margin:22px 0 12px}.bar button:last-child{margin-left:auto}
+section,.preview,aside{border:1px solid #3b4b3b;border-radius:8px;background:#1a231c;padding:18px}
+.preview{background:linear-gradient(90deg,#ffffff06 1px,transparent 1px),linear-gradient(#ffffff06 1px,transparent 1px),#172019;background-size:27px 27px}
+svg{display:block;width:100%;max-height:305px}svg [hidden]{display:none}
+dl{display:flex;justify-content:space-around;flex-wrap:wrap;gap:14px;border-top:1px solid #485642;padding-top:15px;margin:0}
+dd{color:#f2c07d;font-size:clamp(19px,3vw,26px);font-weight:600;margin:0;font-variant-numeric:tabular-nums}
+.split{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin:14px 0}
+#slots{display:grid;grid-template-columns:1fr 1fr;gap:14px}#order{list-style:none;padding:0;margin:6px 0}
+#order li{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:8px 0;border-bottom:1px solid #3c493d}
+#order b{white-space:nowrap}b,#message{color:#efc384}.hint{font-size:14px;color:#b5c3b4}.hint a{white-space:nowrap}
+#message{font-size:15px;margin:8px 0}#compare{margin:12px 0 0;color:#d4decf;font-size:15px}
+@media(max-width:850px){.split{grid-template-columns:1fr}.bar button:last-child{margin:0}}
+@media(max-width:560px){#slots{grid-template-columns:1fr}.preview{padding:10px}dl{justify-content:flex-start;gap:10px 22px}dt{font-size:11px}}
+</style></head>
+<body><main><header><small>Living Zone　/　Макет мастерской</small><a href="field-kit.html">← К инвентарю</a></header>
+<h1>Оружейная · АК-74</h1>
+<p>Примерь детали, запомни вариант и сравни его с другой сборкой. Перезарядка остаётся штатной. В этом примере у игрока уже есть АК-74 и «Кобра».</p>
+<div class="bar"><button id="stock">Заводская</button><button id="close">Вылазка</button><button id="long">Разведка</button><button id="pin">Запомнить для сравнения</button></div>
+<div class="preview">
+<svg viewBox="0 0 980 310" role="img" aria-label="Условная схема выбранной игровой сборки">
+<defs><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#878e83"/><stop offset=".3" stop-color="#484e49"/><stop offset="1" stop-color="#292f2c"/></linearGradient></defs>
+<g stroke="#0f1411" stroke-width="4" stroke-linejoin="round" fill="url(#steel)">
+<path d="M253 134H464L511 146V177H257Z"/>
+<path d="M264 133L283 113H438L461 133Z"/>
+<path d="M443 176Q446 223 486 262L428 279Q390 236 389 175Z" fill="#604430"/>
+<path d="M403 183Q412 237 444 266M417 185Q426 235 459 261M430 185Q437 226 474 256" fill="none" stroke="#382c23"/>
+<path d="M307 177H351L325 249H281Z" id="grip" fill="#735139"/>
+<path d="M340 176V202H383V176M357 176Q352 190 365 195" stroke="#61685f" fill="none" stroke-width="6"/>
+<path d="M470 144H809V160H470ZM585 117H671L704 146H667L651 135H585ZM744 146L764 97H777V146Z"/>
+<path d="M292 147H433M300 156H337" stroke="#a9aca1" stroke-width="3"/>
+<g id="butt0" fill="#8a6544"><path d="M255 138L185 149L43 168V241L184 183L255 172Z"/><path d="M43 168V241" stroke-width="11"/></g>
+<g id="butt1"><path d="M101 146H255V168H101Z"/><path d="M86 132H181V174L87 225Z" fill="#424a43"/><path d="M82 135V226" stroke-width="13"/></g>
+<g id="butt2"><path d="M253 138L55 161V229L253 168Z" fill="none" stroke="#828b7c" stroke-width="12"/></g>
+<g id="front0" fill="#956d46"><path d="M473 114H619V143H473ZM460 145H632L615 182H476Z"/><path d="M490 160H592" stroke="#563f2c" stroke-width="6"/></g>
+<g id="front1"><path d="M462 112H644V180H462Z"/><path d="M476 126H632M476 159H632" stroke="#171e19" stroke-width="10" stroke-dasharray="17 9"/><path d="M472 109H638M472 183H638" stroke="#748072" stroke-width="8" stroke-dasharray="7 4"/></g>
+<g id="optic1"><path d="M338 113V97H406V113Z"/><path d="M357 98V67H390L401 98Z" fill="#779888"/></g>
+<g id="optic2"><path d="M318 112L340 80H390L405 112Z"/><path d="M290 65H405L438 58V93L404 87H290Z"/><path d="M335 62V51H358V62Z"/></g>
+<g id="optic3"><path d="M318 112L340 80H390L405 112Z"/><path d="M274 62H320L339 68H410L442 56H467V97H441L410 86H338L321 92H274Z"/><path d="M354 67V49H379V67Z"/></g>
+<g id="end0"><path d="M790 139H837V165H790Z"/></g>
+<g id="end1"><rect x="791" y="130" width="157" height="44" rx="8"/><path d="M814 132V172M917 132V172"/></g>
+<path id="handle" d="M518 179H565L553 237H525Z" fill="#4a5446"/>
+<g id="lamp"><rect x="555" y="127" width="110" height="28" rx="7"/><path d="M649 125H678V157H649Z" fill="#9ba998"/></g>
+<g id="laser"><rect x="544" y="135" width="95" height="28" rx="3"/><circle cx="627" cy="148" r="6" fill="#e18c65"/></g>
+</g></svg>
+<dl><div><dt>Вес оружия</dt><dd id="mass"></dd></div><div><dt>Деталей к покупке</dt><dd id="count"></dd></div><div><dt>Ориентир по цене</dt><dd id="cost"></dd></div></dl></div>
+<div class="split"><section><small>Комплектующие</small><div id="slots"></div><p id="message" role="status"></p><p class="hint">Звёздочкой помечены проектные позиции. При выборе такого цевья откроются дополнительные крепления. Можно менять детали по одной или выбрать набор выше.</p></section>
+<aside><small>Список покупок</small><ul id="order"></ul><div id="compare"></div></aside></div>
+<section><h2>Как это будет работать в Зоне</h2>
+<p>У механика или на своём верстаке можно будет собрать вариант из доступных деталей. В поле останется быстрое переключение уже установленных устройств. При замене снятая деталь вернётся в инвентарь. Если места мало, игра предложит освободить ячейки или выбрать ящик.</p>
+<p>КПК покажет, что лежит в местном тайнике, что есть у торговца и что можно заказать. Тихий ищет точную деталь, Шустрый предлагает подходящую замену в пределах бюджета. Подтверждение покупки остаётся за игроком.</p>
+<p class="hint">Это автономная примерка. Базовые цены и массы прицелов и ТГП-А взяты из локальных файлов Anomaly 1.5.3. Вес суммируется из компонентов с округлением до грамма. Цены продавцов, работы и доставка не рассчитаны. Для деталей со звёздочкой цены, масса и совместимость условны. Схема стилизована, выбор действует до обновления страницы.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const data={
+ optic:['Прицел',['Штатный',0,0],['Кобра',400,3780,true],['1П29',800,5960],['ПСО-1',625,6160]],
+ end:['Дульное устройство',['Штатное',0,0],['ТГП-А',800,2000]],
+ butt:['Приклад',['Штатный',0,0],['Регулируемый *',130,3200],['Рамочный *',-140,2350]],
+ grip:['Рукоять',['Штатная',0,0],['Полимерная *',-40,860]],
+ front:['Цевьё',['Штатное',0,0],['С креплениями *',180,2900]],
+ handle:['Нижнее крепление',['Пусто',0,0],['Передняя рукоять *',120,1550]],
+ side:['Боковое крепление',['Пусто',0,0],['Фонарь *',170,1300],['Лазерный модуль *',90,2400]]
+}
+const ids=Object.keys(data)
+const fmt=n=>n.toLocaleString('ru-RU')
+let saved=null
+for(const [id,[label,...parts]] of Object.entries(data)){
+ const l=document.createElement('label')
+ l.textContent=label
+ const sel=document.createElement('select')
+ sel.id='s_'+id
+ parts.forEach(([name],i)=>sel.add(new Option(name,i)))
+ sel.onchange=render
+ l.append(sel);$('slots').append(l)
+}
+function show(id,on){$(id).toggleAttribute('hidden',!on)}
+function render(){
+ const v=Object.fromEntries(ids.map(k=>[k,Number($('s_'+k).value)]))
+ const blocked=!v.front&&(v.handle||v.side)
+ for(const k of ['handle','side']){
+  $('s_'+k).disabled=!v.front
+  if(!v.front){v[k]=0;$('s_'+k).value='0'}
+ }
+ $('message').textContent=blocked?'Дополнительные модули сняты с макета вместе с цевьём.':v.front?'Оба крепления доступны.':'Для нижнего и бокового модулей выбери цевьё с креплениями.'
+ for(const k of ['butt','front','optic','end'])for(let j=k==='optic'?1:0;j<data[k].length-1;j++)show(k+j,v[k]===j)
+ $('grip').setAttribute('fill',v.grip?'#37413c':'#735139')
+ show('handle',v.handle);show('lamp',v.side===1);show('laser',v.side===2)
+ let cost=0,mass=3300,count=0
+ const list=[]
+ for(const k of ids)if(v[k]){
+  const [name,g,price,owned]=data[k][v[k]+1]
+  mass+=g
+  if(!owned){cost+=price;count++}
+  list.push('<li>'+name+'<b>'+(owned?'Уже есть':fmt(price)+' ₽')+'</b></li>')
+ }
+ $('order').innerHTML=list.join('')||'<li>Все штатные детали уже есть.</li>'
+ $('count').textContent=count
+ $('mass').textContent=fmt(mass/1000)+' кг'
+ $('cost').textContent=fmt(cost)+' ₽'
+ const diff=x=>(x>0?'+':'')+fmt(x)
+ if(saved){
+  const changes=ids.filter(k=>saved.v[k]!==v[k]).map(k=>data[k][0])
+  $('compare').textContent='Относительно сохранённой сборки '+diff(cost-saved.cost)+' ₽ и '+diff(mass-saved.mass)+' г. '+(changes.length?'Отличия — '+changes.join(', ').toLowerCase()+'.':'Сборки совпадают.')
+ }
+ return {cost,mass,v}
+}
+function set(values){ids.forEach((k,i)=>$('s_'+k).value=String(values[i]||0));render()}
+$('stock').onclick=()=>set([])
+$('close').onclick=()=>set([1,0,2,1,1,1,1])
+$('long').onclick=()=>set([3,1,1,0,1,0,2])
+$('pin').onclick=()=>{saved=render();render()}
+render()
+</script></body></html>

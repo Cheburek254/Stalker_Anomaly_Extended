@@ -3,6 +3,7 @@
 Локальный проект под русскую Anomaly 1.5.3 и многопоточный xray-monolith. Новая игра. Целевая сборка и совместимость дополнений ещё проверяются.
 
 - [Логика и план](docs/plan.md)
+- [Инвентарь](docs/field-kit.html), [оружейная](docs/gunsmith.html) и [расчёт боеприпасов](docs/ammo-plan.md)
 - [Модули в порядке разработки](docs/modules.txt)
 - [Инструменты, движок и ветки](docs/engine.md)
 - [Политики торговцев](data/traders.csv)
@@ -21,6 +22,7 @@ python -X utf8 -m unittest discover -s tests -v
 python -X utf8 tools/economy.py $env:LZ_GAME
 python -X utf8 tools/industry_lab.py $env:LZ_GAME
 python -X utf8 tools/enterprise_lab.py $env:LZ_GAME
+python -X utf8 tools/ammo_lab.py $env:LZ_GAME
 python -X utf8 tools/fieldbook.py $env:LZ_GAME
 python -X utf8 tools/faction_lab.py $env:LZ_GAME
 python -X utf8 tools/map.py

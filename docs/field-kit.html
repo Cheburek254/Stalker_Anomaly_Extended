@@ -34,40 +34,39 @@ footer{border-top:1px solid #3c493d;margin-top:40px;padding-top:20px}
 @media(max-width:520px){.layout{display:flex;flex-direction:column}.gear{display:grid}.board{padding:12px}.item span{display:block}.gear .item span{display:none}.tools button:last-child{margin-left:0}}
 </style></head>
 <body><main>
-<header><small>Living Zone　 /　 Проект к версии 0.13</small><nav><a href="#kit">Раскладка</a><a href="#ideas">Механики</a><a href="#walk">Вылазка</a><a href="#tech">Реализация</a></nav></header>
+<header><small>Living Zone　 /　 Проект к версии 0.13</small><nav><a href="#kit">Раскладка</a><a href="gunsmith.html">Оружейная</a><a href="#ideas">Механики</a><a href="#walk">Вылазка</a><a href="#tech">Реализация</a></nav></header>
 <h1>Что взять с собой в Зону</h1>
-<p>Переложи аптечку в карман, убери запасной магазин в разгрузку и попробуй забрать СВД из тайника. Затем сбрось рюкзак и проверь, что осталось под рукой.</p>
+<p>Переложи аптечку в карман, убери фонарь в разгрузку и попробуй забрать СВД из тайника. Затем сбрось рюкзак и проверь, что осталось под рукой. Для сравнения можно менять объём рюкзака. Все размеры пробные.</p>
 <div class="board" id="kit">
-<div class="tools"><button id="turn">Повернуть · R</button><button id="drop">Сбросить рюкзак</button><button id="cancel">Отмена · Esc</button><button id="reset">Сначала</button></div>
+<div class="tools"><button id="turn">Повернуть · R</button><button id="drop">Сбросить рюкзак</button><button id="cancel">Отмена · Esc</button><label>Сетка <select id="size" style="background:#26382d;color:inherit;padding:8px"><option value="6,4">6 × 4</option><option value="6,5" selected>6 × 5</option><option value="7,6">7 × 6</option></select></label><button id="reset">Сначала</button></div>
 <div role="status" id="readout"></div>
 <div class="layout"><div class="gear"><div><div class="title">Карманы <span>4 × 1</span></div><div class="grid" id="pockets"></div></div>
 <div class="tall"><div class="title">Разгрузка</div><div class="rig"><div class="grid" id="left"></div><div class="grid" id="right"></div><div class="grid" id="utility"></div></div></div>
-<p class="note">Два узких подсумка для магазинов и один общий. Вещи в карманах и разгрузке доступны сразу.</p></div>
+<p class="note">Два узких подсумка и один общий. Вещи в карманах и разгрузке доступны сразу. Перезарядка остаётся штатной.</p></div>
 <div><div class="title">Рюкзак <span id="space"></span></div><div class="grid" id="pack"></div></div>
 <div><div class="title">Тайник <span>6 × 5</span></div><div class="grid" id="stash"></div></div></div>
 <div id="stats"></div></div>
 <p class="note">Перетащи предмет или нажми на него и выбери верхнюю левую клетку назначения. R меняет ориентацию при переносе. Красный контур означает отказ. При сбросе рюкзак лежит рядом. Вес примерный, показаны только перемещаемые предметы. Макет не связан с игрой, при обновлении страницы раскладка сбрасывается.</p>
 <h2 id="ideas">Что стоит перенести в Living Zone</h2>
 <div class="cards">
-<article class="card"><small>01　 /　 В первую очередь</small><h3>Снаряжение под задачу</h3><p>Магазину 1×2 нужен цельный подсумок. Два свободных кармана 1×1 его не заменят. Рюкзак определяет объём, костюм и нагрузка влияют на выносливость. При смене рюкзака заранее показываем, что останется внутри старого.</p></article>
+<article class="card"><small>01　 /　 В первую очередь</small><h3>Снаряжение под задачу</h3><p>Фонарю 1×2 нужен цельный подсумок. Два свободных кармана 1×1 его не заменят. Рюкзак определяет объём, костюм и нагрузка влияют на выносливость. При смене рюкзака заранее показываем, что останется внутри старого.</p></article>
 <article class="card"><small>02　 /　 В первую очередь</small><h3>Разные типы хранения</h3><p>В кошельке лежат купюры разных валют, банк и криптовалюта видны отдельной строкой без веса. Пояс с активными артефактами остаётся отдельным. Запечатанный контейнер занимает место и защищает находку при перевозке. Для документов и ключей — органайзер.</p></article>
 <article class="card"><small>03　 /　 Сразу после сетки</small><h3>Подготовка на базе</h3><p>Два сохранённых набора для охоты и перевозки грузов. Сборка берёт вещи из местного тайника, подсвечивает нехватку и предлагает ближайшего поставщика. Зарезервированные под квест или долг вещи защищены от массовой продажи.</p></article>
 <article class="card"><small>04　 /　 Сразу после сетки</small><h3>Сбросить груз и вернуться</h3><p>Вес сброшенного рюкзака исчезает сразу. Метка на КПК хранит последнюю известную точку. Если другой отряд заберёт сумку, след можно восстановить по свидетелю или через скупщика. Внутри своего дома краж нет.</p></article>
 </div>
 <details open><summary>Из Tarkov — подготовка и цена ошибки</summary>
 <ul><li><b>Сложить приклад.</b> Поддерживаемые модели становятся короче. Перед установкой длинного модуля проверять будущие размеры. Если места нет, предложить переместить оружие. Никаких выбросов на землю без согласия.</li>
-<li><b>Смена магазина.</b> Обычная перезарядка возвращает старый магазин в свободный подсумок. Быстрая оставляет его на земле. Перед рейсом можно пометить магазины по назначению. Включать только после выбора совместимой системы магазинов.</li>
+<li><b><a href="gunsmith.html">Оружейная мастерская</a>.</b> Примерить детали на оружии, сравнить сборки и заказать только то, чего не хватает. В бою патроны по-прежнему берутся из общего запаса Anomaly.</li>
 <li><b>Поиск в добыче.</b> Оружие на ремне видно сразу, содержимое закрытой сумки раскрывается постепенно. Однажды проверенные предметы остаются известны. Многократное изучение одинаковых банок убираем.</li>
 <li><b>Возврат имущества.</b> Страховать можно помеченный ящик или рюкзак. Реальный отряд должен найти вещь. После гибели отряда или продажи найденного предмета возможна компенсация по договору, но нельзя одновременно получить полную стоимость и вещь.</li></ul>
-<p class="note">Ориентиры — <a href="https://www.gamerevolution.com/guides/630292-escape-from-tarkov-how-rotate-items">поворот и приклад</a>, <a href="https://store.steampowered.com/news/app/3932890/view/759583093144161401">быстрый доступ к магазинам</a>, <a href="https://github.com/sp-tarkov/server/blob/master/FEATURES.md">модель страховки и торговли в SPT</a>.</p></details>
-<details open><summary>Из модов SPT — чем занимаются другие сталкеры</summary><ul>
+<p class="note">Ориентиры — <a href="https://www.gamerevolution.com/guides/630292-escape-from-tarkov-how-rotate-items">поворот и приклад</a>, <a href="https://github.com/sp-tarkov/server/blob/master/FEATURES.md">модель страховки и торговли в SPT</a>.</p></details>
+<details open><summary>Согласовано · поведение сталкеров и удобства из SPT</summary><ul>
 <li><a href="https://github.com/dwesterwick/SPTQuestingBots">Questing Bots</a> и <a href="https://github.com/Skwizzy/SPT-LootingBots">Looting Bots</a>. На общий заказ с дефицитными деталями отправляется и другая группа. Кто раньше забрал груз, тот и несёт его на базу. Опоздавшему предложат выкуп или сопровождение. Сюжетные предметы переходят только по правилам квеста.</li>
 <li><a href="https://github.com/Solarint/SAIN">SAIN</a>. Характер отряда влияет на поведение. Охранник прикрывает отход, мародёр отступает с дорогим грузом, опытный командир меняет позицию. Пока отряд далеко, достаточно цели, риска и ценности добычи. Детальный поиск укрытий нужен рядом с игроком.</li>
 <li><a href="https://forge.sp-tarkov.com/mod/896/traveler">Traveler</a>. Свой склад у каждого убежища. На КПК видны последние сведения об остатках. Перемещать вещи можно лично или заказав доставку с риском потери. Уже существующая система поставок получает ещё одного клиента.</li>
 <li><a href="https://forge.sp-tarkov.com/mod/1342/ui-fixes">UI Fixes</a>. Для нашего интерфейса приоритетны перенос нескольких вещей в тайнике, закрепление предметов, поиск по названию и подсветка совместимого снаряжения.</li>
-<li><a href="https://forge.sp-tarkov.com/mod/416/spt-realism-mod">SPT Realism</a>. Выбрать отдельные последствия ранений. Травма руки замедляет работу с сумкой, травма ноги делает сброс груза выгоднее. Сначала проверить медицинские модули GAMMA, чтобы исключить повторные штрафы.</li>
 <li><a href="https://forge.sp-tarkov.com/mod/1131/live-flea-prices">Live Flea Prices</a>. Взять идею меняющихся котировок. На КПК показывать последнюю местную сделку, дату и место. Стоимость формируется запасами в нашем мире. При потере связи данные устаревают.</li></ul></details>
-<details open><summary>Из «Народной Солянки» — зачем идти в знакомое место</summary><ul>
+<details open><summary>Согласовано · идеи из «Народной Солянки»</summary><ul>
 <li><b>Цепочки тайников.</b> Снимок, ориентир и записка вместо точной отметки. За деньги или услугу можно получить вторую подсказку. В конце — редкая схема, доступ к закрытому складу или знакомство с мастером.</li>
 <li><b>Чужие КПК и ложные SOS.</b> У радиомолчания может быть несколько причин. Сверяем подпись, время и показания соседнего поста. Иногда зовёт настоящий раненый, иногда это ловушка. Проверка занимает время.</li>
 <li><b>Новые переходы как награда.</b> Вырученный проводник открывает обход для игрока. Для каравана маршрут становится пригодным после разведки и согласия охраны. Блокаду можно обойти ценой лишнего времени.</li>
@@ -81,7 +80,7 @@ footer{border-top:1px solid #3c493d;margin-top:40px;padding-top:20px}
 <p>Основу сетки можно опробовать на Lua. В локальных конфигах 414 уникальных товарных секций в проверенной выборке из торговых профилей. Для всех найдены размеры иконок, 192 занимают одну клетку. Иконка задаёт начальное приближение, габариты предметов и ограничения надо настроить отдельно.</p>
 <ol><li>Проверить перемещение, поворот, занятые клетки, суммарный вес, стек и сохранение размещения. Предмет хранится один раз. Внутри контейнера нельзя сделать ссылку на самого себя.</li>
 <li>Объединить проверки подбора, обыска, торговли, выдачи задания и смены рюкзака. При отказе деньги и вещи остаются на месте. Невместившаяся награда остаётся у выдавшего NPC или в хранилище выдачи.</li>
-<li>Отдельно проверить обычную и быструю перезарядку, смену уровня, загрузку, перенос вещей между профилями модов и защиту от дублирования. Решение по C++ принимать после проверки этих путей.</li></ol>
+<li>Отдельно проверить штатную перезарядку после смены деталей, смену уровня, загрузку, перенос вещей между профилями модов и защиту от дублирования. Решение по C++ принимать после проверки этих путей.</li></ol>
 <p>Для первой версии я бы отложил бесконечную вложенность рюкзаков, глобальную биржу с мгновенной доставкой, обязательный таймер вылазки и полную потерю экипировки при гибели. Такие правила требуют отдельного решения по сохранениям и режиму должника.</p>
 <footer class="note">Проектный разбор. Вверху можно проверить геометрию, перенос, вес и доступность. Остальные механики описаны как предложения. Использованы собственные условные обозначения.</footer>
 </main>
@@ -92,7 +91,7 @@ const shape={pockets:[4,1],left:[1,2],right:[1,2],utility:[2,2],pack:[6,5],stash
 const original=[
 ['Бинт','бинт','med','roll',1,1,.1,'pockets',0,0],
 ['Ключ','ключ','rare','key',1,1,.05,'pockets',2,0],
-['Магазин · 30','30','kit','mag',1,2,.48,'left',0,0],
+['Антирад','антирад','med','dose',1,2,.1,'left',0,0],
 ['ПМ','ПМ','','pistol',2,1,.8,'utility',0,0],
 ['АК-74','АК-74','','rifle',5,2,3.4,'pack',0,0],
 ['Вода','вода','kit','water',1,2,.6,'pack',5,0],
@@ -100,14 +99,15 @@ const original=[
 ['Узел насоса','насос','rare','gear',2,2,3.8,'pack',2,2],
 ['Хлеб','хлеб','rare','bread',1,1,.3,'pack',4,3],
 ['СВД','СВД','','long',6,2,4.4,'stash',0,0],
-['Магазин · 24','24','kit','mag',1,2,.4,'stash',0,2],
+['Фонарь','свет','kit','torch',1,2,.24,'stash',0,2],
 ['Защитный контейнер','конт.','rare','case',2,2,2.1,'stash',2,2],
 ['Патроны','5.45','kit','box',2,1,.55,'stash',4,2],
 ['Детектор','дет.','kit','radio',1,1,.45,'stash',5,4]]
 const paths={
 roll:'M4 13L20 4L34 11V26L19 34L4 26Z M4 13L19 21L34 11M19 21V34M12 9L26 16V30',
 key:'M17 16L32 32L35 29L31 25L34 22L30 19L27 22L21 16A10 10 0 1 0 17 16ZM8 10H13',
-mag:'M9 4H30L31 44L25 72L5 68L11 39ZM16 15L17 42L13 60M23 15L24 42L20 60M8 62L26 66',
+dose:'M12 5H28V17L31 23V65L26 70H14L9 65V23L12 17ZM11 31H29V53H11ZM15 42H25M20 37V47M12 13H28',
+torch:'M5 6H35V17L29 27V68H11V27L5 17ZM6 13H34M12 28H28M12 58H28M16 33V53M23 33V53',
 pistol:'M6 4H73V15H40L33 23H24L19 34H5L13 15H6ZM25 15L24 22M14 8H23',
 rifle:'M5 38L37 29H56L65 20H119L127 28H167V32H121L106 39H87L94 57L83 62L73 41H66L60 57H50L54 40H38L5 54ZM66 28H101M151 28V22',
 long:'M6 39L33 31H65L70 23H139L151 31H208V35H139L109 40H97L99 56H83L80 41H66L59 56H48L51 41L6 55ZM65 11H110V18H65ZM85 18V23M20 40L30 38',
@@ -118,14 +118,13 @@ bread:'M6 29Q0 21 9 14L21 6Q33 2 36 14Q37 21 18 32Q11 36 6 29ZM10 15L16 21M16 11
 case:'M4 10H36V34H4ZM12 10V6H28V10M4 19H36M10 15V24M30 15V24',
 box:'M4 10H74V31H4ZM4 10L13 4H66L74 10M13 18H42M13 24H30',
 radio:'M9 10H31V35H9ZM15 5V10M14 15H26V22H14ZM14 27H19M23 27H26'}
-const boxes={mag:'40 77',water:'40 77',pistol:'80 40',box:'80 40',rifle:'174 70',long:'214 70'}
+const boxes={dose:'40 77',torch:'40 77',water:'40 77',pistol:'80 40',box:'80 40',rifle:'174 70',long:'214 70'}
 let items,selected,rot,ground,drag,hover
 function dims(it,flip=it.rot){return flip?[it.h,it.w]:[it.w,it.h]}
 function fits(it,to,x,y,flip){
  const [w,h]=dims(it,flip),[W,H]=shape[to]
  if(ground&&(it.to==='pack'||to==='pack'))return 'Рюкзак на земле'
  if(to==='pockets'&&w*h>1)return 'Карманы раздельные, максимум 1 × 1'
- if((to==='left'||to==='right')&&it.icon!=='mag')return 'Этот подсумок только для магазина'
  if(x<0||y<0||w+x>W||h+y>H)return 'Не помещается в границы'
  for(const a of items){
    if(it===a||a.to!==to)continue
@@ -169,10 +168,10 @@ function draw(){
   position(btn,it.to,it.x,it.y,w,h);$(it.to).append(btn)
   if(it.to==='pack')n+=w*h
   if(it.to!=='stash'&&!(ground&&it.to==='pack'))kg+=it.mass
-  if(!['stash','pack'].includes(it.to)&&['aid','roll','mag'].includes(it.icon))quick.push(it.label)
+  if(!['stash','pack'].includes(it.to)&&['aid','roll','dose','torch','water','bread','radio'].includes(it.icon))quick.push(it.label)
   btn.disabled=ground&&it.to==='pack'
  }
- $('space').textContent=ground?'на земле':n+' / 30'
+ $('space').textContent=ground?'на земле':n+' / '+(shape.pack[0]*shape.pack[1])
  $('stats').textContent='На себе '+kg.toFixed(2).replace('.',',')+' кг　 /　 Быстро доступны — '+(quick.join(' · ')||'ничего')
  $('drop').textContent=ground?'Поднять рюкзак':'Сбросить рюкзак'
  refresh()
@@ -231,8 +230,22 @@ document.addEventListener('pointerup',ev=>{
 document.addEventListener('pointercancel',cancel)
 document.addEventListener('keydown',ev=>{if(ev.code==='KeyR'&&!ev.ctrlKey&&!ev.metaKey)turn();if(ev.key==='Escape')cancel()})
 function reset(){
+ shape.pack=[6,5];$('size').value='6,5'
  items=original.map(([name,label,color,icon,w,h,mass,to,x,y],idx)=>({id:'i'+idx,name,label,color,icon,w,h,mass,to,x,y,rot:false}))
  selected=null;ground=false;drag=null;hover=null;draw()
+}
+$('size').onchange=()=>{
+ const next=$('size').value.split(',').map(Number)
+ const blocked=items.some(a=>{
+  const [w,h]=dims(a)
+  return a.to==='pack'&&(a.x+w>next[0]||a.y+h>next[1])
+ })
+ if(blocked||ground){
+  $('size').value=shape.pack.join(',')
+  message(ground?'Сначала подними рюкзак':'Сначала освободи край рюкзака. Все вещи на месте.')
+  return
+ }
+ cancel();shape.pack=next;draw();message('Пробная сетка '+next.join(' × '))
 }
 $('reset').onclick=reset;$('turn').onclick=turn;$('cancel').onclick=cancel
 $('drop').onclick=()=>{cancel();ground=!ground;draw();message(ground?'Сумка и содержимое остались на земле':'Рюкзак снова на плечах')}
