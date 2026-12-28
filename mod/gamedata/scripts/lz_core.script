@@ -1,8 +1,9 @@
--- Living Zone 0.7. State belongs to a game save. Tickets are synchronous.
+-- Living Zone 0.8. State belongs to a game save. Tickets are synchronous.
 local epoch = 0
 local function fresh()
-    return {schema=1, next_id=1, day=0, spent=0, earned=0, receipts={},
-            lots={USD=0, EUR=0, UAH=0, BTC=0, ETH=0}}
+    return {schema=2, next_id=1, day=0, spent=0, earned=0, receipts={},
+            paper={USD=0, EUR=0, UAH=0},
+            lots={RUB=0, USD=0, EUR=0, UAH=0, BTC=0, ETH=0}}
 end
 local state = fresh()
 local function copy(t)
@@ -12,6 +13,11 @@ local function copy(t)
 end
 
 function balance(code) return state.lots[code] end
+-- RUB cash always comes from the game. Crypto has no physical equivalent.
+function cash(code)
+    if code=="RUB" then return db.actor:money() end
+    return state.paper[code]
+end
 function journal() return copy(state) end
 function ticket()
     return {epoch=epoch, id=state.next_id}
@@ -42,23 +48,45 @@ function settled(t,day,cart,actor_delta,npc_delta)
     return commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
 end
 
-function exchange(t,day,actor,code,units,delta)
+function exchange(t,day,code,units,delta)
     if not current(t) then return false,"stale" end
     local old = state.lots[code]
-    if not old or units~=math.floor(units) or delta~=math.floor(delta)
+    if code=="RUB" or not old or units~=math.floor(units) or delta~=math.floor(delta)
         or units*delta>=0 then return false,"invalid" end
     local total = old+units
     if total<0 or total>1000000 then return false,"lots" end
-    local before = actor:money()
+    local before = state.lots.RUB
     if before+delta<0 or before+delta>2147483647 then return false,"funds" end
-    actor:give_money(delta)
-    local after = actor:money()
-    if after~=before+delta then
-        if after~=before then actor:give_money(before-after) end
-        return false,"rejected"
-    end
+    state.lots.RUB = before+delta
     state.lots[code] = total
     return commit(day,"fx",code,math.abs(units),delta)
+end
+
+-- Positive n withdraws, negative n deposits. Fees are always in RUB.
+function transfer(t,day,npc,code,n,fee)
+    if not current(t) or n==0 or n~=math.floor(n) or fee<0 or fee~=math.floor(fee)
+        or not lz_traders.accepts(npc,"desk",code) then return false end
+    local rub = code=="RUB"
+    local electronic = state.lots[code]-n
+    local paper = cash(code)+n
+    local delta = (rub and n or 0)-fee
+    local before = db.actor:money()
+    local limit = rub and 2147483647 or 1000000
+    if electronic<0 or electronic>limit or paper<0 or paper>limit or
+        before+delta<0 or before+delta>2147483647 then return false end
+    if delta~=0 then
+        db.actor:give_money(delta)
+        local after = db.actor:money()
+        if after~=before+delta then
+            if after~=before then db.actor:give_money(before-after) end
+            return false
+        end
+    end
+    if not rub then state.paper[code]=paper end
+    state.lots[code]=electronic
+    commit(day,n>0 and "withdraw" or "deposit",code,math.abs(n),delta,npc)
+    state.receipts[#state.receipts].fee=fee
+    return true
 end
 
 local function save(data)
@@ -68,10 +96,15 @@ local function load_game(data)
     epoch = epoch+1
     local saved = data and data.living_zone
     state = fresh()
-    if saved and saved.schema==1 then state=copy(saved) end
+    if saved and saved.schema==2 then state=copy(saved)
+    elseif saved and saved.schema==1 then
+        local empty = state
+        state=copy(saved)
+        state.schema,state.paper,state.lots.RUB=2,empty.paper,0
+    end
 end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.7 core ready")
+    printf("[Living Zone] 0.8 core ready")
 end

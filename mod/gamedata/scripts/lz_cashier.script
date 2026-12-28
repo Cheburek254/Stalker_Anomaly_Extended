@@ -1,0 +1,40 @@
+-- Contacts are looked up only on request, never in the per-frame update.
+local percent={
+    esc_2_12_stalker_trader=5, bar_visitors_barman_stalker_trader=2,
+    jup_a6_stalker_barmen=4, mar_base_owl_stalker_trader=4,
+    mil_smart_terrain_7_10_freedom_trader_stalker=3, yan_stalker_sakharov=2,
+    zat_a2_stalker_barmen=3
+}
+function rate(id) return percent[id] end
+function nearby()
+    local actor=db.actor
+    if not (actor and actor:alive()) then return end
+    for i=1,lz_traders.count() do
+        local r=lz_traders.at(i)
+        if percent[r.id] and r.location==level.name() then
+            local npc=get_story_object(r.id)
+            if npc and npc:alive() and npc:relation(actor)~=game_object.enemy
+                and npc:position():distance_to(actor:position())<=4 then return r end
+        end
+    end
+end
+local allowed={RUB={100,500,1000,5000,10000},USD={1,5,10,20,50},
+               EUR={1,5,10,20,50},UAH={1,2,5,10,20}}
+function units(code,index) return allowed[code] and allowed[code][index] end
+function offer(code,index,withdraw)
+    local r=nearby()
+    local n=units(code,index)
+    if not (r and n and lz_traders.accepts(r.id,"desk",code)) then return end
+    local day=lz_wallet.get_day()
+    local value=n*(code=="UAH" and 50 or 1)*lz_wallet.get_rates(day)[code]
+    local fee=withdraw and math.ceil(value*percent[r.id]/100) or 0
+    return {ticket=lz_core.ticket(),day=day,desk=r.id,code=code,index=index,
+            n=n,withdraw=withdraw,fee=fee}
+end
+function confirm(q)
+    if not q or not lz_core.current(q.ticket) then return false end
+    local check=offer(q.code,q.index,q.withdraw)
+    if not check or check.desk~=q.desk or check.day~=q.day or check.n~=q.n
+        or check.fee~=q.fee then return false end
+    return lz_core.transfer(q.ticket,q.day,q.desk,q.code,q.withdraw and q.n or -q.n,q.fee)
+end

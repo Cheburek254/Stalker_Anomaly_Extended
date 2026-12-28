@@ -51,12 +51,12 @@ end
 
 -- Balances are counts of lots, never fractional floating-point balances.
 local codes = {"USD","EUR","UAH","BTC","ETH"}
-local lots = {USD=1, EUR=1, UAH=50, BTC=0.00001, ETH=0.0003}
+local lots = {RUB=1, USD=1, EUR=1, UAH=50, BTC=0.00001, ETH=0.0003}
 local sizes = {1,5,10,20}
 local function load_state()
     if GUI then GUI.quote=nil GUI.history=false end
 end
-local function amount(code,n)
+function amount(code,n)
     local fmt = (code=="BTC" and "%.5f") or (code=="ETH" and "%.4f") or "%.0f"
     return string.format(fmt,lots[code]*n).." "..code
 end
@@ -70,17 +70,53 @@ local function actor_ready()
     return level.present() and db.actor and db.actor:alive() and not device():is_paused()
         and actor_menu.get_last_mode()==0 and pda.dialog_closed==true
 end
-local function execute(q)
-    if not actor_ready() or not Check_UI("UILZWallet") or Overlapped_UI() then
+-- Shared by the PDA tab and the F8 diagnostic window.
+function offer(i,n,buy)
+    return quote(get_day(),codes[i],sizes[n],buy)
+end
+function formatted(q)
+    return amount(q.code,q.n)
+end
+function holding(i)
+    local code=codes[i]
+    return amount(code,lz_core.balance(code))
+end
+function inventory_summary()
+    local value=lz_core.balance("RUB")
+    local first,types=nil,value>0 and 1 or 0
+    local day=get_day()
+    for i,code in ipairs(codes) do
+        local n=lz_core.balance(code)
+        if n>0 then
+            types=types+1
+            first=first or holding(i)
+            value=value+quote(day,code,n,false).rub
+        end
+    end
+    if types==0 then return "КПК   валюты нет" end
+    if types==1 then return "КПК   "..(first or value.." RUB") end
+    return "КПК   ~ "..string.format("%.0f",value).." RUB"
+end
+function receipt_text(r)
+    local label=r.label=="*" and "набор" or r.label=="bandage" and "бинт" or string.sub(r.label,1,16)
+    if lots[r.label] and r.kind~="buy" and r.kind~="sell" then return amount(label,r.count) end
+    return label.." x"..r.count
+end
+function settle(q,section)
+    if not actor_ready() then return "Обмен недоступен." end
+    if section then
+        local pm=ActorMenu.get_pda_menu()
+        if not pm or (pm.GetActiveSection and pm:GetActiveSection()~=section) then return "Вкладка закрыта." end
+    elseif not Check_UI("UILZWallet") or Overlapped_UI() then
         return "Обмен недоступен."
     end
     if q.day~=get_day() then return "Курс изменился. Повторите выбор." end
     local rub = quote(q.day,q.code,q.n,q.buy).rub
     if rub~=q.rub or rub<=0 then return "Повторите выбор." end
-    local ok,reason = lz_core.exchange(q.ticket,q.day,db.actor,q.code,
+    local ok,reason = lz_core.exchange(q.ticket,q.day,q.code,
         q.buy and q.n or -q.n,q.buy and -rub or rub)
     if not ok then
-        if reason=="funds" then return q.buy and "Недостаточно рублей." or "Превышен лимит рублей." end
+        if reason=="funds" then return q.buy and "Пополните счёт в кассе." or "Превышен лимит рублей." end
         if reason=="lots" then return q.buy and "Превышен лимит кошелька." or "Недостаточно "..q.code end
         if reason=="stale" then return "Заявка устарела. Повторите обмен." end
         return "Обмен отклонён."
@@ -120,26 +156,24 @@ function UILZWallet:Refresh(message)
     end
     if self.history then
         local j=lz_core.journal()
-        local names={buy="Покупка",sell="Продажа",fx="Обмен"}
+        local names={buy="Покупка",sell="Продажа",fx="Обмен",withdraw="Снятие",deposit="Взнос"}
         line(1,"Живая Зона    /    Последние операции",true)
         line(2,"Товары     Расход "..j.spent.."     Доход "..j.earned.." RUB")
         for i=1,10 do
             local r=j.receipts[#j.receipts-i+1]
             local text=""
             if r then
-                local label=r.label=="*" and "набор" or r.label=="bandage" and "бинт" or string.sub(r.label,1,16)
-                if r.kind=="fx" then label=amount(label,r.count)
-                else label=label.." x"..r.count end
+                local label=receipt_text(r)
                 text=string.format("Д%d   %s   %s   %+d RUB",r.day,names[r.kind],label,r.delta)
             elseif i==1 then text="Операций пока нет." end
             line(i+2,text)
         end
-        line(13,"Обмен валют в итоги торговли не входит.")
+        line(13,"Касса и обмен в итоги торговли не входят.")
         line(14,"Tab - кошелёк     Esc - выход",true)
         return
     end
     line(1,"ЖИВАЯ ЗОНА    /    ОБМЕН    /    День "..day,true)
-    line(2,"Наличные: "..db.actor:money().." RUB")
+    line(2,"Счёт "..lz_core.balance("RUB").." RUB      Наличные "..db.actor:money().." RUB")
     line(3,"Остатки в кошельке")
     for i,c in ipairs(codes) do
         local focus = self.index==i
@@ -174,7 +208,7 @@ function UILZWallet:OnKeyboard(dik,action)
         if dik==k.DIK_RETURN or dik==k.DIK_NUMPADENTER then
             local q=self.quote
             self.quote=nil
-            self:Refresh(execute(q))
+            self:Refresh(settle(q))
         end
         return true
     end
