@@ -21,7 +21,7 @@ guide=read(R/'docs/homes-19.md').replace('../build/wardrobe.html','wardrobe.html
 header=h.split('<body>')[0].replace('Карта разработки','Убежища и личные склады')
 body=convert('homes',guide)
 (target/'homes.html').write_text(header+'<body><main>'+body+'</main></body></html>','utf8')
-plan=plan.replace('](homes-19.md)','](homes.html)')
+plan=plan.replace('](homes-19.md)','](homes.html)').replace('](campaign-20.md)','](campaign20.html)')
 audit=read(args.audit) if args.audit else '## Локальная проверка\n\nВыполнить проверку установленной игры и вызвать tools/check.py с параметром --game. Локальные сведения о компьютере в общий репозиторий не входят.'
 parts=dict(plan=plan,downloads=d.split('## Каталоги')[0],engine='## Каталоги'+d.split('## Каталоги')[1],audit=audit)
 for k,s in parts.items():h=h.replace('@@'+k+'@@',convert(k,s))

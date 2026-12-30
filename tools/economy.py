@@ -40,7 +40,7 @@ def lookup(sections, name, key, seen=()):
             return value
     return None
 
-def rewards(game):
+def reward_pools(game):
     samples = defaultdict(list)
     for area in sorted(AREAS):
         for name, row in parse(game / f'configs/misc/task/tm_{area}.ltx').items():
@@ -57,7 +57,10 @@ def rewards(game):
             if m[1]:
                 reward = (math.ceil(reward/50)+math.ceil(int(m[3])*1.25/50))*25
             samples[area].append(reward)
-    return {k:dict(n=len(v),mean=round(statistics.mean(v),2)) for k,v in samples.items()}
+    return dict(samples)
+
+def rewards(game):
+    return {k:dict(n=len(v),mean=round(statistics.mean(v),2)) for k,v in reward_pools(game).items()}
 
 def catalog(game):
     data = game/"configs/items"

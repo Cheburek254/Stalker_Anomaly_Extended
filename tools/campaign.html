@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона 0.20 • Шесть недель в Зоне</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101817;color:#ecf0e5;font:16px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1110px,94%);margin:38px auto 80px}h1{font-size:clamp(34px,6vw,65px);line-height:1.04;margin:16px 0}
+h2{font-size:26px;margin:36px 0 8px}p{max-width:85ch;color:#c1d0c7;margin:10px 0 18px}
+small,.small,th{font-size:13px;color:#a8beb3}a,.green{color:#97e6ba}.gold,strong{color:#ffcb86}
+header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #334740;padding-bottom:14px;letter-spacing:1.6px}
+nav,.controls{display:flex;gap:15px;align-items:end;flex-wrap:wrap}select{display:block;color:inherit;background:#182925;border:1px solid #546d61;border-radius:6px;padding:9px 16px;font:inherit;width:100%;margin-top:5px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+article,.plot{border:1px solid #354a42;background:#182522;border-radius:10px;padding:16px}
+b{display:block;font-size:clamp(19px,2.7vw,29px);font-weight:600;white-space:nowrap}svg{width:100%;display:block}
+.scroll{overflow:auto}table{width:100%;white-space:nowrap;border-collapse:collapse}
+th,td{text-align:right;border-bottom:1px solid #334740;padding:10px 13px}th:first-child,td:first-child{text-align:left}
+tr.active{background:#30483d;color:#c7f7d8}th{font-weight:500}summary{cursor:pointer;color:#ffcb86}
+details{margin-top:22px;border-top:1px solid #354a42;padding:16px 0}li{margin:7px 0}#note{margin-bottom:0}
+@media(max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}article,.plot{padding:10px}td,th{padding:8px}label{flex:1;min-width:145px}svg{min-width:550px}}
+</style></head>
+<body><main>
+<header><small>ЖИВАЯ ЗОНА　 /　 0.20</small><small id="count"></small></header>
+<h1>Шесть недель в Зоне</h1>
+<p>Сколько останется после выплат, если менять темп игры? Выберите вступление и число заказов. В расчёте игрок продаёт добычу сразу, ремонтирует дом на Кордоне и покупает куртку и крышку для АК. Стартовый запас 10 000 ₽.</p>
+<div class="controls"><label>Вступление<select id="origin"></select></label><label>Заказов в день<select id="pace"></select></label></div>
+<div class="cards" id="cards" aria-live="polite"></div>
+<div class="plot">
+<nav><span class="green">━ Остаток денег</span><span class="gold">━ Осталось выплатить</span><span class="small">Пунктир отмечает сроки платежей</span></nav>
+<div class="scroll"><svg id="plot" role="img" aria-label="Остаток денег и непогашенный долг по дням" viewBox="0 0 980 272"></svg></div>
+<p id="note"></p>
+</div>
+<h2>Цена темпа</h2>
+<div class="scroll" id="compare"></div>
+<p>Чистый доход равен наградам и полученным деньгам за добычу за вычетом повседневных расходов. Итоговый остаток учитывает и стартовые средства, и покупки, и фактические платежи. Непогашенный долг показан отдельно. Все суммы в рублях.</p>
+<h2>Когда окупится мастерская</h2>
+<p>Отдельные прогоны за одиночку при 3–4 заказах. Везде одинаковая одежда, без заказа детали АК. Сравнение идёт с уже обустроенной комнатой. Столбец «На руки» показывает только выручку от контрактов. Основную выгоду даёт замена покупных боеприпасов собственными.</p>
+<div id="factory" class="scroll"></div>
+<p id="verdict"></p>
+<p><strong>Предложение для базы.</strong> Сохранить безопасную комнату, верстак и склад без ежедневной платы. До установки линии показывать источник сырья и спрос ближайшего штаба. Дать возможность покупать сырьё у сборщиков. При шести заказах и отсутствии времени на сбор линия простаивает.</p>
+<h2>Если изменить привычки</h2>
+<p>Одиночка, 3–4 заказа. В каждой строке меняется одно условие основного сценария. Грузы в пути к концу 42-го дня ещё могут пропасть, поэтому будущие поступления вынесены отдельно.</p>
+<div class="scroll" id="choices"></div>
+<details open><summary>Как читать результаты</summary>
+<ul>
+<li>Автономная симуляция на LuaJIT. Три повторяемые последовательности на вариант. Показаны средние, а доля долга рассчитана от среднего чистого дохода. Три прогона дают ориентир и не определяют вероятность успеха.</li>
+<li>Использованы награды повторяемых заданий из конфигов Anomaly 1.5.3. Модель допускает повторный выбор шаблонов. Наличие заданий, время в пути, смерть и доступ в чужие лагеря требуют проверки в игре.</li>
+<li>Полевые расходы зависят от числа заданий, региона и запасов. Цены боеприпасов взяты за условную единицу по профилю Сидоровича. Продажа добычи опирается на оценку 3 обысков, 4 разделок в день и 2–3 артефактов в неделю при обычном темпе.</li>
+<li>Все вступления сведены к рублёвому эквиваленту и одинаковой доступности одного дома для сравнения. Касса работает все 42 дня. Накопительные платежи приходятся на 7, 21 и 42-й дни. Доказательство уменьшает долг на четверть только в отдельном варианте.</li>
+<li>Бесплатное по времени производство предполагает, что выходы за сырьём совмещаются с рейдами. Варианты с пропуском задания учитывают и потерянную добычу, и экономию расходников. Срок окупаемости отсчитывается от старта игры до устойчивого преимущества по остатку денег.</li>
+<li>Доставка занимает 48 часов, в модели груз теряется в 15% случаев, покупатель на месте назначения предлагает в 1,6 раза больше. Это параметры эксперимента.</li>
+</ul></details>
+<nav><a href="campaign20.csv">Все прогоны CSV</a><a href="campaign20_days.csv">Журнал по дням CSV</a><a href="homes.html">Убежища</a></nav>
+</main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id), num=v=>Math.round(v).toLocaleString('ru-RU'), rub=v=>num(v)+' ₽';
+const paceLabel=p=>p===3.5?'3–4':String(p);
+function get(name,p=3.5,o='stalker'){return data.rows.filter(r=>r.case===name&&r.origin===o&&r.pace===p)}
+function avg(list,key){return list.reduce((s,r)=>s+(typeof key==='function'?key(r):r[key]),0)/list.length}
+function table(id,head,rows,active=-1){
+ el(id).innerHTML='<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(active===i?'active':'')+'">'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function draw(rows){
+ const points=Array.from({length:42},(_,i)=>[0,1].map(k=>avg(rows,r=>data.chart[r.key][i][k])));
+ const max=Math.ceil(Math.max(...points.flat())/100000)*100000;
+ const X=d=>94+(d-1)*21,Y=v=>229-v*209/max;
+ let svg='';
+ for(let i=0;i<5;i++){
+  const v=i*max/4,y=Y(v);
+  svg+='<path d="M94 '+y+'H955" stroke="#354d43"/><text x="84" text-anchor="end" y="'+(y+5)+'">'+num(v)+'</text>';
+ }
+ for(const d of [1,7,14,21,28,35,42]){
+  if([7,21,42].includes(d))svg+='<path d="M'+X(d)+' 20V230" stroke="#92a49b" stroke-dasharray="4 5"/>';
+  svg+='<text x="'+X(d)+'" text-anchor="middle" y="254">'+d+'</text>';
+ }
+ for(const k of [0,1]){
+  const color=k?'#ffcb86':'#97e6ba';
+  svg+='<polyline stroke="'+color+'" stroke-width="3" points="'+points.map((a,i)=>X(i+1)+','+Y(a[k])).join(' ')+'" fill="none"/>';
+ }
+ el('plot').innerHTML='<g fill="#b3c5b9" font-size="15">'+svg+'</g>';
+}
+function refresh(){
+ const o=el('origin').value,p=Number(el('pace').value), a=get('main',p,o),v=k=>avg(a,k);
+ const cards=[['Чистый доход',rub(v('net'))],['Доля долга',(100*v('total')/v('net')).toFixed(1).replace('.',',')+' %'],['На руках и в банке',rub(v('funds'))],['Осталось выплатить',rub(v('owed'))]];
+ el('cards').innerHTML=cards.map(([k,x],i)=>'<article><small>'+k+'</small><b class="'+(i===2?'green':i===3?'gold':'')+'">'+x+'</b></article>').join('');
+ draw(a);
+ el('note').textContent='Первоначальный долг '+rub(v('total'))+'. Шаблонов наград в выборке — '+data.origins[o].samples+'. С просрочкой хотя бы на одном сроке — '+a.filter(r=>r.peak>0).length+' из '+a.length+'. Охота началась в '+a.filter(r=>r.hunts>0).length+' из '+a.length+' прогонов.';
+ table('compare',['Темп','Заказы','Награды','Добыча','Расходы','Чистыми','Выплачено','Остаток','Долг'],data.paces.map(n=>[paceLabel(n),...['jobs','awards','loot','expenses','net','paid','funds','owed'].map(k=>num(avg(get('main',n,o),k)))]),data.paces.indexOf(p));
+}
+function init(){
+ el('count').textContent=num(data.rows.length)+' ПРОГОНОВ　 /　 '+num(data.rows.length*42)+' ИГРОВЫХ ДНЕЙ';
+ el('origin').innerHTML=Object.entries(data.origins).map(([id,r])=>'<option value="'+id+'">'+r.name+'</option>').join('');
+ el('pace').innerHTML=data.paces.map(p=>'<option value="'+p+'">'+paceLabel(p)+'</option>').join('');
+ el('origin').value='stalker';el('pace').value='3.5';
+ el('origin').onchange=el('pace').onchange=refresh;
+ refresh();
+ const variants={line:'Линия I',upgrade:'Линия II',detour:'II · пропущен 1 заказ',slow:'II · пропущено 4 заказа'};
+ table('factory',['Вариант','Вложения и работа','На руки','Пачек использовано','Эффект к дню 42','Окупилась к дню'],Object.entries(variants).map(([k,label])=>{
+  const a=get(k),days=a.map(r=>r.payback);
+  const range=[...new Set([Math.min(...days),Math.max(...days)])].join('–');
+  return [label,...['line','work','used','gain'].map(key=>num(avg(a,key))),days.every(Boolean)?range:days.some(Boolean)?'не во всех прогонах':'не окупилась'];
+ }));
+ el('verdict').textContent='Комната со складом, кроватью, стеллажом и рюкзаком стоит '+rub(avg(get('room'),'base'))+'. Дополнительная выгода от улучшения I → II к сроку долга всего '+rub(avg(get('upgrade'),'gain')-avg(get('line'),'gain'))+'. При потере четырёх заказов результат линии II относительно комнаты составляет '+rub(avg(get('slow'),'gain'))+'.';
+ const choices={main:'Продажа на месте',advance:'Аванс со страховкой',wait:'Доставка без страховки',insured:'Доставка со страховкой',rest:'Выходной каждую неделю',prices:'Быт и лечение дороже на 20%',proof:'Найдено доказательство',loan:'Кредит до 20 000 ₽'};
+ table('choices',['Вариант','Заказы','Добыча с учётом страховки','Ещё в пути','Остаток','Разница'],Object.entries(choices).map(([k,label])=>{
+  const a=get(k);
+  return [label,...['jobs','loot','receivable','funds'].map(key=>num(avg(a,key))),num(avg(a,'funds')-avg(get('main'),'funds'))];
+ }),0);
+}
+init();
+</script></body></html>

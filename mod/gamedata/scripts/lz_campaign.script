@@ -1,0 +1,115 @@
+-- Shared state for the offline campaign. No callbacks or second in-game clock.
+-- Industry owns cash, core owns accounts, cargo owns consignments.
+function new(world,origin)
+    local credit=lz_credit.new_for(origin)
+    assert(credit and world.hour==0 and world.industry.enterprise)
+    return {version=1,world=world,credit=credit,cargo=lz_cargo.new(),
+            seq=1,external=0,awards=0,expenses=0,sales=0,settled=0,fees=0}
+end
+
+local function positive(n)
+    return type(n)=="number" and n>=1 and n<=2147483647 and n==math.floor(n)
+end
+local function bank(c,op,...)
+    local b=c.credit
+    return lz_credit.apply(b,b.next_id,op,...)
+end
+local function external(c,amount)
+    local u=c.world.industry.player
+    u.cash=u.cash+amount
+    c.external=c.external+amount
+end
+local function record(c,k,n)
+    if n>0 then assert(bank(c,"record",k,n)==0) end
+end
+local actions={}
+function actions.advance(c,hour,open)
+    local s=c.world
+    if not positive(hour) or hour<=s.hour or s.hour~=c.credit.now or type(open)~="boolean" then return end
+    if not lz_factions.advance(s,hour) then return end
+    return bank(c,"time",hour,open)
+end
+-- Keep the active task in the save. IDs are monotonic within a campaign.
+function actions.accept(c,id,reward)
+    if c.task or id~=c.credit.jobs+1 or not positive(reward) then return end
+    c.task={id=id,reward=reward}
+    return 0
+end
+function actions.finish(c,id)
+    if not c.task or c.task.id~=id then return end
+    local n=c.task.reward
+    record(c,"job",n)
+    c.task=nil
+    c.awards=c.awards+n
+    external(c,n)
+    if c.credit.jobs==2 then assert(bank(c,"demand")==0) end
+    return n
+end
+function actions.expense(c,n)
+    if not positive(n) or c.world.industry.player.cash<n then return end
+    external(c,-n)
+    record(c,"expense",n)
+    c.expenses=c.expenses+n
+    return -n
+end
+function actions.stock(c,shop,item)
+    local s=c.world.market
+    local u=c.world.industry.player
+    local q=lz_supply.quote(s,shop,item,"buy")
+    local delta,n=lz_supply.trade(s,q,u.cash,u[item] or 0)
+    if not delta then return end
+    u.cash,u[item]=u.cash+delta,(u[item] or 0)+n
+    record(c,"expense",-delta)
+    c.expenses=c.expenses-delta
+    return delta
+end
+local function receipt(c,delta,recognized)
+    if not delta then return end
+    external(c,delta)
+    record(c,"loot",recognized)
+    c.sales=c.sales+recognized
+    c.settled=c.settled+delta
+    return delta
+end
+function actions.consign(c,q)
+    if type(q)~="table" or q.currency~="RUB" or q.hour~=c.world.hour then return end
+    local a=c.cargo
+    local delta,sale=lz_cargo.sign(a,a.next_id,q,c.world.industry.player.cash)
+    if not delta then return end
+    local fee=a.contracts[a.next_id-1].fee
+    record(c,"expense",fee)
+    c.fees=c.fees+fee
+    return receipt(c,delta,sale)
+end
+function actions.resolve(c,id,revision,event)
+    return receipt(c,lz_cargo.resolve(c.cargo,id,revision,c.world.hour,event,c.world.industry.player.cash))
+end
+function actions.pay(c,kind,n)
+    local delta=bank(c,"pay",kind,n,c.world.industry.player.cash)
+    if delta then external(c,delta) end
+    return delta
+end
+function actions.issue(c,n,trust,fame,liquid)
+    local delta=bank(c,"issue",n,trust,fame,liquid)
+    if delta then external(c,delta) end
+    return delta
+end
+function actions.proof(c,k)
+    local delta=bank(c,"proof",k)
+    if delta then external(c,delta) end
+    return delta
+end
+function actions.key(c,i)
+    local r=lz_home.get(i)
+    if r and r.owned then
+        local id=lz_home.sites[i].id
+        if not c.world.industry.enterprise.keys[id] and lz_enterprise.key(c.world,id,true) then return 0 end
+    end
+end
+function apply(c,id,op,...)
+    local f=actions[op]
+    if not f or c.version~=1 or id~=c.seq then return end
+    local delta=f(c,...)
+    if delta~=nil then c.seq=id+1 end
+    return delta
+end

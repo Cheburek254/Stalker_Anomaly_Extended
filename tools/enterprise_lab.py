@@ -34,12 +34,12 @@ def data(game):
     assert HOME in terrain
     return lab.catalog(game),lab.read_world(game),names,access
 
-def run(vm,inputs,mode):
+def setup(vm,inputs,cash=40000,seed=40000):
     facts,world,names,access=inputs
     s=lab.setup(vm,facts,world,True,True,True)
     g=vm.globals()
     h,i,x,b=g.lz_factions,g.lz_industry,g.lz_enterprise,g.lz_bazaar
-    d=i.enable(s,40000,40000,96)
+    d=i.enable(s,seed,cash,96)
     for side in lab.BASES:
         i.plant(s,side,lab.POST if side==lab.SIDE else None)
     i.site(s,lab.POST,'raw',18,84,2)
@@ -48,6 +48,15 @@ def run(vm,inputs,mode):
     e=x.enable(s,25000,vm.table_from(dict(parts=6,binder=3,fuel=3,filter=3)))
     for key in SITES:
         x.register(s,key,32,lab.POST if key==PUMP else None)
+    return s
+
+def run(vm,inputs,mode):
+    s=setup(vm,inputs)
+    names=inputs[2]
+    g=vm.globals()
+    h,i,x,b=g.lz_factions,g.lz_industry,g.lz_enterprise,g.lz_bazaar
+    d=s.industry
+    e=d.enterprise
     assert x.key(s,HOME,True)
     initial=sim.balance(s)
     u=d.player
