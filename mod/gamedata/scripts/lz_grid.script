@@ -1,0 +1,181 @@
+-- Logical container. No engine handles, ownership changes or money here.
+local packs={itm_backpack={6,4},equ_small_pack={6,5},equ_small_military_pack={6,6},
+    equ_military_pack={7,6},equ_tourist_pack={7,7},kit_hunt={6,4}}
+local order={"pack","utility","left","right","upper","lower","pockets"}
+local function valid(n) return type(n)=="number" and n>=1 and n<=65535 and n==math.floor(n) end
+function shape(pack,rig)
+    local p=packs[pack] or (pack and {6,4} or {0,0})
+    return {pockets={4,1},upper={0,0},lower={0,0},left={1,rig and 2 or 0},right={1,rig and 2 or 0},
+        utility={2,rig and 2 or 0},pack={p[1],p[2]}}
+end
+function size(it,rot)
+    if rot then return it.h,it.w end
+    return it.w,it.h
+end
+local function key(z,x,y) return z.."/"..x.."/"..y end
+function at(g,z,x,y) return g.cells[key(z,x,y)] end
+local function check(g,it,z,x,y,rot,ignore,join)
+    local area=g.shape[z]
+    local w,h=size(it,rot)
+    if not area or not valid(x) or not valid(y) or x+w-1>area[1] or y+h-1>area[2] then
+        return false,"bounds"
+    end
+    if z=="pockets" and w*h~=1 then return false,"pockets" end
+    for v=y,y+h-1 do
+        for u=x,x+w-1 do
+            local old=at(g,z,u,v)
+            if old and old~=ignore then
+                if join and it.stack and old.stack==it.stack and old.sec==it.sec
+                    and old.x==x and old.y==y and old.w==w and old.h==h
+                    and #old.ids<4 and (join=="restore" or not old.pin) then return true,old end
+                return false,"busy"
+            end
+        end
+    end
+    return true
+end
+local function record(g,id,block)
+    block.ids[#block.ids+1]=id
+    g.blocks[id]=block
+    g.pos[id]={sec=block.sec,z=block.z,x=block.x,y=block.y,rot=block.rot,pin=block.pin}
+end
+local function stamp(g,b,remove)
+    for y=b.y,b.y+b.h-1 do
+        for x=b.x,b.x+b.w-1 do
+            local k=key(b.z,x,y)
+            if remove then g.cells[k]=nil else g.cells[k]=b end
+        end
+    end
+end
+local function put(g,it,z,x,y,rot,pin,join)
+    local ok,other=check(g,it,z,x,y,rot,nil,join)
+    if not ok then return false,other end
+    if other then record(g,it.id,other);return true end
+    local w,h=size(it,rot)
+    local b={sec=it.sec,stack=it.stack,ids={},z=z,x=x,y=y,w=w,h=h,rot=rot,pin=pin}
+    stamp(g,b)
+    record(g,it.id,b)
+    return true
+end
+local function fit(g,it,solo)
+    if it.stack and not solo then
+        for _,id in ipairs(g.ids) do
+            local v=g.blocks[id]
+            if v and v.z~="overflow" and v.stack==it.stack and not v.pin and #v.ids<4
+                and put(g,it,v.z,v.x,v.y,v.rot,false,true) then return true end
+        end
+    end
+    for _,z in ipairs(order) do
+        local a=g.shape[z]
+        for turn=0,(it.w==it.h and 0 or 1) do
+            local w,h=size(it,turn==1)
+            for y=1,a[2]-h+1 do
+                for x=1,a[1]-w+1 do
+                    if put(g,it,z,x,y,turn==1,false) then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+local function bigger(a,b)
+    local delta=a.w*a.h-b.w*b.h
+    if delta~=0 then return delta>0 end
+    return a.id<b.id
+end
+local function append(g,it)
+    g.items[it.id]=it
+    g.ids[#g.ids+1]=it.id
+end
+-- Rebuild from the complete live ruck, never the filtered visible items.
+function build(areas,items,saved,compact)
+    local g={shape=areas,cells={},blocks={},pos={},items={},ids={},overflow=0}
+    local pending={}
+    for _,it in ipairs(items) do
+        assert(valid(it.w) and valid(it.h) and not g.items[it.id])
+        append(g,it)
+    end
+    table.sort(g.ids)
+    for _,id in ipairs(g.ids) do
+        local it=g.items[id]
+        local p=saved and saved[id]
+        if it.worn then
+            g.blocks[id]={ids={id},z="wear",x=it.worn,y=1,w=it.w,h=it.h,sec=it.sec,pin=true}
+        elseif not (type(p)=="table" and p.sec==it.sec and type(p.z)=="string"
+            and (not compact or p.pin==true) and
+            put(g,it,p.z,p.x,p.y,p.rot==true,p.pin==true,"restore")) then
+            pending[#pending+1]=it
+        end
+    end
+    table.sort(pending,bigger)
+    for _,it in ipairs(pending) do
+        if not fit(g,it) then
+            g.overflow=g.overflow+1
+            g.blocks[it.id]={ids={it.id},z="overflow",x=1,y=g.overflow,w=it.w,h=it.h,sec=it.sec}
+        end
+    end
+    return g
+end
+function preview(g,id,z,x,y,rot)
+    local a=g.blocks[id]
+    if not a then return false,"stale" end
+    if a.z=="wear" then return false,"remove" end
+    if a.pin then return false,"pinned" end
+    return check(g,g.items[id],z,x,y,rot,a)
+end
+function move(g,id,z,x,y,rot)
+    local ok,why=preview(g,id,z,x,y,rot)
+    if not ok then return false,why end
+    local old=g.blocks[id]
+    if old.z=="overflow" then g.overflow=g.overflow-1 else stamp(g,old,true) end
+    for _,n in ipairs(old.ids) do
+        assert(put(g,g.items[n],z,x,y,rot==true,false,"restore"))
+    end
+    return true,"moved"
+end
+function pin(g,id)
+    local a=g.blocks[id]
+    if not a or a.z=="overflow" then return false,"stale" end
+    if a.z=="wear" then return false,"remove" end
+    a.pin=not a.pin
+    for _,n in ipairs(a.ids) do g.pos[n].pin=a.pin end
+    return true,a.pin and "locked" or "unlocked"
+end
+function split(g,id)
+    local block=g.blocks[id]
+    if not block or #block.ids<2 then return false,"single" end
+    if block.pin then return false,"pinned" end
+    local last=block.ids[#block.ids]
+    if not fit(g,g.items[last],true) then return false,"full" end
+    table.remove(block.ids)
+    return true,"split"
+end
+-- Add only to a disposable candidate when checking a trade or bulk pickup.
+function admit(g,it,available,target)
+    if g.items[it.id] then return false,"stale" end
+    if it.mass>available+.0001 then return false,"heavy" end
+    if g.overflow>0 then return false,"excess" end
+    if target then
+        local ok,why=put(g,it,target.z,target.x,target.y,target.rot==true,false)
+        if not ok then return false,why end
+    elseif not fit(g,it) then return false,"full" end
+    append(g,it)
+    return true
+end
+function batch(g,items,available,partial)
+    local list,candidate={},{}
+    for _,id in ipairs(g.ids) do candidate[#candidate+1]=g.items[id] end
+    local trial=build(g.shape,candidate,g.pos)
+    for _,it in ipairs(items) do list[#list+1]=it end
+    table.sort(list,bigger)
+    local accepted,reason={}
+    for _,it in ipairs(list) do
+        local ok,why=admit(trial,it,available)
+        if ok then
+            accepted[#accepted+1]=it.id
+            available=available-it.mass
+        elseif not partial then return nil,why
+        else reason=why end
+    end
+    return trial,accepted,reason
+end

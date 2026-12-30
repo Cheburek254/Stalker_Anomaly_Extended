@@ -37,7 +37,8 @@ def main():
                 if not key or key in labels or not entry.findtext('text'):
                     raise ValueError((p,key))
                 labels.add(key)
-    if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base','st_lz_prot_body'} <= labels:
+    if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base','st_lz_prot_body','st_lz_grid_pack',
+            'st_lz_grid_wear','st_lz_cloth_cargo'} <= labels:
         raise ValueError('Missing labels')
     hooks=set()
     for p in scripts:
@@ -54,8 +55,12 @@ def main():
         if hooks-found:raise ValueError(sorted(hooks-found))
         if 'SendScriptCallback("on_get_item_cost"' not in read('scripts/utils_item.script'):raise ValueError('price callback missing')
         inventory=read('scripts/ui_inventory.script')
-        for method in ('TMode_Buy','TMode_Sell','UpdateCharacter'):
-            if 'function UIInventory:'+method+'()' not in inventory:raise ValueError(method)
+        for method in ('TMode_Buy','TMode_Sell','UpdateCharacter','UpdateInventories','Reset','OnKeyboard',
+                       'Update','Action_Move','Action_Move_All','LMode_TakeAll','ParseInventory','Picker_Toggle'):
+            if 'function UIInventory:'+method+'(' not in inventory:raise ValueError(method)
+        cells=read('scripts/utils_ui.script')
+        for method in ('Reinit','FindFreeCell','FindSimilar','GetCell_ID','TakeRoom','Grow','Scroll_Reinit','Scroll_SetPos'):
+            if 'function UICellContainer:'+method+'(' not in cells:raise ValueError(method)
         if arg.mt and 'function register(' not in read('scripts/pda_dynamic_tabs.script'):
             raise ValueError('Missing PDA tabs')
         print('Static check OK. No game launched.')

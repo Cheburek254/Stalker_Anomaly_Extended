@@ -4,6 +4,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 import ammo_lab
 import fittings
+import clothes
 from economy import parse, lookup, ROOT
 
 OUT=ROOT/'mod/gamedata/configs'
@@ -210,6 +211,7 @@ def generate(game, scripts=None):
         rows=[]
         for n,entries in stock.items():
             assert 'supplies_'+str(n) in t
+            entries.extend(clothes.stock(dealer,n))
             for k,v in t['supplies_'+str(n)].items():
                 if k.startswith('ammo_') and pristine(k)!=k:
                     entries.append('!'+k)

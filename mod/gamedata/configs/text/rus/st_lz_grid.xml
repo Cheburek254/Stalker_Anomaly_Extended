@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+  <string id="st_lz_grid_pockets_title"><text>Карманы</text></string>
+  <string id="st_lz_grid_rig"><text>Разгрузка</text></string>
+  <string id="st_lz_grid_no_rig"><text>Разгрузка · нужен костюм</text></string>
+  <string id="st_lz_grid_pack"><text>Рюкзак</text></string>
+  <string id="st_lz_grid_no_pack"><text>Рюкзак не надет</text></string>
+  <string id="st_lz_grid_overflow"><text>Не помещается</text></string>
+  <string id="st_lz_grid_heavy"><text>Превышен допустимый вес.</text></string>
+  <string id="st_lz_grid_busy"><text>Место занято.</text></string>
+  <string id="st_lz_grid_bounds"><text>Предмет выходит за границы отсека.</text></string>
+  <string id="st_lz_grid_pockets"><text>В карман помещается только предмет 1 x 1.</text></string>
+  <string id="st_lz_grid_excess"><text>Сначала разберите вещи, которые не поместились.</text></string>
+  <string id="st_lz_grid_full"><text>Нет места для всей укладки.</text></string>
+  <string id="st_lz_grid_stale"><text>Предмет недоступен. Обновите инвентарь.</text></string>
+  <string id="st_lz_grid_locked"><text>Место закреплено.</text></string>
+  <string id="st_lz_grid_unlocked"><text>Место освобождено для сортировки.</text></string>
+  <string id="st_lz_grid_pinned"><text>Место закреплено. Нажмите L, чтобы открепить.</text></string>
+  <string id="st_lz_grid_single"><text>Здесь только один предмет.</text></string>
+  <string id="st_lz_grid_split"><text>Один предмет отделён от стопки.</text></string>
+  <string id="st_lz_grid_partial"><text>Часть вещей осталась у источника. Проверьте вес и свободные клетки.</text></string>
+  <string id="st_lz_grid_sorted"><text>Укладка завершена. Закреплённые вещи остались на месте.</text></string>
+  <string id="st_lz_grid_moved"><text>Размещение изменено.</text></string>
+  <string id="st_lz_grid_tip"><text>R — повернуть, L — закрепить, X — разделить, J — уложить.</text></string>
+  <string id='st_lz_grid_recover'><text>Сначала верните рюкзак в слот. Затем заберите содержимое.</text></string>
+  <string id='st_lz_grid_drop'><text>Сброшенный рюкзак</text></string>
+  <string id='st_lz_grid_cancel'><text>Сброс прерван. Проверьте снаряжение и тайник.</text></string>
+  <string id='st_lz_grid_free'><text>Свободно</text></string>
+</string_table>

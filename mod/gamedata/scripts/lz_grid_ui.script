@@ -1,0 +1,337 @@
+-- Extend only the actor's ruck. Keep native inventory cells, mouse actions,
+-- trade, repair, info panels, NPC list, belt and equipment slots.
+local function active(ui) return ui.mode=="inventory" or ui.mode=="loot" end
+local hinted=false
+local function vec(x,y) return vector2():set(x,y) end
+local function xy(z,x,y)
+    if z=="wear" then return x,y+1 end
+    if z=="pockets" then return x,y+3 end
+    if z=="upper" then return x+4,y+3 end
+    if z=="lower" then return x,y+4 end
+    if z=="pack" then return x,y+9 end
+    return x+(z=="left" and 0 or z=="right" and 2 or 4),y+6
+end
+local function clear(cc)
+    for _,v in ipairs(cc.lz_tiles) do v.el:Show(false) end
+    for _,v in ipairs(cc.lz_titles) do v:Show(false) end
+    for _,v in ipairs(cc.lz_slots) do v.el:Show(false);v.text:Show(false) end
+    cc.lz_layout=nil
+    cc.lz_drag=nil
+end
+local function init(cc)
+    -- Allocate before the first native icons so background cells stay underneath.
+    cc.lz_tiles,cc.lz_titles,cc.lz_slots={},{},{}
+    local ratio=utils_xml.screen_ratio()
+    local s,l=cc.grid_size,cc.grid_line
+    local function area(z,w,h)
+        for y=1,h do for x=1,w do
+            local u,v=xy(z,x,y)
+            local e=cc.xml:InitStatic(cc.path..":st",cc.st)
+            e:InitTexture("ui_inGame2_white_rect")
+            e:SetStretchTexture(true)
+            e:SetWndPos(vec((u-1)*(s*ratio+l)+l,(v-1)*(s+l)+l))
+            e:SetWndSize(vec(s*ratio,s))
+            cc.lz_tiles[#cc.lz_tiles+1]={el=e,z=z,x=x,y=y}
+        end end
+    end
+    area("pockets",4,1);area("left",1,2);area("right",1,2);area("utility",2,2);area("pack",7,7)
+    area("upper",2,2);area("lower",3,1)
+    for _,v in ipairs({{"upper",1,2,"jacket"},{"lower",3,2,"trousers"},{"feet",5,1,"shoes"},{"hands",6,1,"gloves"}}) do
+        local e=cc.xml:InitStatic(cc.path..":st",cc.st)
+        local txt=utils_ui.get_utils_xml():InitTextWnd("item_info:weight",cc.st)
+        local x=(v[2]-1)*(s*ratio+l)+l
+        local w=v[3]*(s*ratio+l)-l
+        e:InitTexture("ui_inGame2_white_rect")
+        e:SetStretchTexture(true)
+        e:SetTextureColor(GetARGB(65,195,169,112))
+        e:SetWndPos(vec(x,s+2*l))
+        e:SetWndSize(vec(w,s))
+        txt:SetWndPos(vec(x+1,s+2*l+8))
+        txt:SetWndSize(vec(w-1,24))
+        txt:SetTextColor(GetARGB(200,218,206,170))
+        txt:SetText(lz_ruck.tr(v[4]))
+        cc.lz_slots[#cc.lz_slots+1]={key=v[1],el=e,text=txt}
+    end
+    for i=1,5 do
+        cc.lz_titles[i]=utils_ui.get_utils_xml():InitTextWnd("item_info:weight",cc.st)
+    end
+    clear(cc)
+end
+local function paint(cc,g)
+    cc.lz_layout=g
+    local s,l=cc.grid_size,cc.grid_line
+    local function label(i,row,str,color)
+        local e=cc.lz_titles[i]
+        e:SetWndPos(vec(3,(row-1)*(s+l)+7))
+        e:SetWndSize(vec(cc.scroll:GetWidth()-5,26))
+        e:SetTextColor(color or GetARGB(255,215,223,199))
+        e:SetText(str)
+        e:Show(true)
+    end
+    local tr=lz_ruck.tr
+    local layers=g.layers
+    for _,v in ipairs(cc.lz_slots) do
+        local open=layers.mode~="full" and not (layers.mode=="coat" and v.key=="upper")
+        v.el:Show(open)
+        v.text:Show(open and not layers.active[v.key])
+    end
+    local title=layers.mode=="full" and tr("whole") or layers.mode=="coat" and tr("coat") or tr("wear")
+    label(1,1,title..(layers.bonus>0 and ("   +"..layers.bonus.." kg") or ""))
+    label(2,3,tr("pockets_title").."    R / L / X / J")
+    label(3,6,tr(g.shape.left[2]>0 and "rig" or "no_rig"))
+    local pack=g.shape.pack
+    local free=pack[1]*pack[2]
+    for _,v in ipairs(cc.lz_tiles) do
+        if v.z=="pack" and lz_grid.at(g,v.z,v.x,v.y) then free=free-1 end
+    end
+    label(4,9,pack[1]>0 and tr("pack").."   "..pack[1].." x "..pack[2].."    "..tr("free").." "..free or tr("no_pack"))
+    if g.overflow>0 then label(5,10+pack[2],tr("overflow").."   "..g.overflow,GetARGB(255,253,169,94)) end
+    for _,v in ipairs(cc.lz_tiles) do
+        local a=g.shape[v.z]
+        v.enabled=v.x<=a[1] and v.y<=a[2]
+        local block=lz_grid.at(g,v.z,v.x,v.y)
+        v.base=block and block.pin and GetARGB(132,227,170,77) or
+            (v.z=="pack" and GetARGB(47,158,174,144) or GetARGB(67,136,181,160))
+        v.el:SetTextureColor(v.base)
+        v.el:Show(v.enabled)
+    end
+end
+local function heading(ci,turn)
+    for _,e in ipairs({ci.ico,ci.shadow}) do
+        e:EnableHeading(turn)
+        e:SetHeading(turn and math.pi*.5 or 0)
+    end
+end
+local function orient(cc)
+    for _,ci in ipairs(cc.cell) do
+        if ci.ID and ci:IsShown() then
+            local b=cc.lz_layout.blocks[ci.ID]
+            if b and b.rot and b.w~=b.h then
+                local s=cc.grid_size
+                ci.W,ci.H=b.w*s,b.h*s
+                local w=ci.W*utils_xml.screen_ratio()
+                ci.cell:SetWndSize(vec(w,ci.H))
+                ci.hl:SetWndSize(vec(w,ci.H))
+                heading(ci,true)
+                ci.ico:SetWndSize(vec(ci.H,ci.W))
+                ci.shadow:SetWndSize(vec(ci.H,ci.W))
+                utils_xml.align_to_center(ci.ico,ci.cell)
+                utils_xml.align_to_center(ci.shadow,ci.cell,1,2)
+                ci:Update()
+            end
+        end
+    end
+end
+local function fit_native(cc,obj)
+    local b=cc.lz_layout.blocks[obj:id()]
+    if not b or b.z=="overflow" then
+        local w=math.max(1,SYS_GetParam(2,obj:section(),"inv_grid_width",1))
+        local h=math.max(1,SYS_GetParam(2,obj:section(),"inv_grid_height",1))
+        if w>cc.cols then return nil end
+        for y=11+cc.lz_layout.shape.pack[2],65535 do
+            while #cc.grid<y+h-1 do cc:Grow() end
+            for x=1,cc.cols-w+1 do
+                if cc:IsFreeRoom(y,x,w,h) then return cc:TakeRoom(y,x,w,h) end
+            end
+        end
+        return nil
+    end
+    local x,y=xy(b.z,b.x,b.y)
+    while #cc.grid<y+b.h-1 do cc:Grow() end
+    return cc:TakeRoom(y,x,b.w,b.h)
+end
+local function same(cc,obj)
+    local b=cc.lz_layout.blocks[obj:id()]
+    if b and #b.ids>1 then
+        for _,id in ipairs(b.ids) do
+            local ci=cc:GetCell_ID(id)
+            if ci then return ci end
+        end
+    end
+    return false
+end
+local function draw(cc,t,tf,model)
+    clear(cc)
+    for _,ci in ipairs(cc.cell) do heading(ci,false) end
+    if not t or not active(cc.owner) then return cc:lz_original(t,tf) end
+    local g=model or lz_ruck.current()
+    lz_ruck.commit(g)
+    paint(cc,g)
+    local free,similar=cc.FindFreeCell,cc.FindSimilar
+    cc.FindFreeCell,cc.FindSimilar=fit_native,same
+    local ok,err=pcall(cc.lz_original,cc,t,tf)
+    cc.FindFreeCell,cc.FindSimilar=free,similar
+    if not ok then
+        printf("[Living Zone] Grid fallback: %s",tostring(err))
+        clear(cc)
+        return cc:lz_original(t,tf)
+    end
+    cc.row_end=math.max(cc.row_end,9+g.shape.pack[2])
+    cc:Scroll_Reinit()
+    orient(cc)
+end
+local function redraw(ui,g)
+    local cc=ui.CC.actor_bag
+    local pos=cc.scroll_pos
+    ui:Picker_Toggle()
+    draw(cc,ui:ParseInventory(db.actor),nil,g)
+    cc:Scroll_SetPos(pos,true)
+end
+local function changed(a,b)
+    if not a or #a.ids~=#b.ids then return true end
+    if a.layers.mode~=b.layers.mode or a.layers.bonus~=b.layers.bonus then return true end
+    for _,z in ipairs({"pack","left","upper","lower"}) do
+        if a.shape[z][1]~=b.shape[z][1] or a.shape[z][2]~=b.shape[z][2] then return true end
+    end
+    for _,id in ipairs(b.ids) do
+        local old,new=a.items[id],b.items[id]
+        if not old or old.sec~=new.sec or old.stack~=new.stack or old.w~=new.w or old.h~=new.h or old.worn~=new.worn then return true end
+    end
+    return false
+end
+local function reset_highlight(cc)
+    if not cc.lz_drag then return end
+    local source=cc.owner.CC[cc.lz_drag.src]
+    if source and source.hold.ico then
+        source.hold.ico:EnableHeading(false)
+        source.hold.ico:SetHeading(0)
+    end
+    for _,v in ipairs(cc.lz_tiles) do v.el:SetTextureColor(v.base) end
+    cc.lz_drag=nil
+end
+local function preview(ui,cc)
+    local src=ui.item_in_hold
+    local bag=ui.CC[src]
+    if (src~="actor_bag" and src~="npc_bag") or not bag or not bag.hold.idx
+        or not bag.hold.ico or not bag.hold.ico:IsShown() then reset_highlight(cc);return end
+    local obj=bag:GetObj(bag.hold.idx)
+    if not obj then reset_highlight(cc);return end
+    local g=cc.lz_layout
+    local id=obj:id()
+    local d=cc.lz_drag
+    if not d or d.id~=id then
+        local b=g.blocks[id]
+        d={id=id,src=src,rot=b and b.rot or false,it=lz_ruck.item(obj)}
+        cc.lz_drag=d
+    end
+    local to
+    if cc:IsCursorOverWindow() then
+        for _,v in ipairs(cc.lz_tiles) do
+            if v.enabled and v.el:IsCursorOverWindow() then to=v;break end
+        end
+    end
+    if d.to==to and d.shown==d.rot then return end
+    d.to,d.shown=to,d.rot
+    local turn=d.rot and d.it.w~=d.it.h
+    bag.hold.ico:EnableHeading(turn)
+    bag.hold.ico:SetHeading(turn and math.pi*.5 or 0)
+    local ok
+    if to then
+        if src=="actor_bag" then ok=lz_grid.preview(g,id,to.z,to.x,to.y,d.rot)
+        else
+            local temp=lz_ruck.current()
+            ok=lz_grid.admit(temp,d.it,lz_ruck.available(),{z=to.z,x=to.x,y=to.y,rot=d.rot})
+        end
+    end
+    local w,h=lz_grid.size(d.it,d.rot)
+    local tint=ok and GetARGB(170,110,197,122) or GetARGB(170,222,90,64)
+    for _,v in ipairs(cc.lz_tiles) do
+        local hit=to and v.z==to.z and v.x>=to.x and v.y>=to.y and v.x<to.x+w and v.y<to.y+h
+        v.el:SetTextureColor(hit and tint or v.base)
+    end
+end
+local function action(ui,name,id,where)
+    local ok,why=lz_ruck.command(name,id,where)
+    if ok then redraw(ui) end
+    lz_ruck.tell(why)
+    return true
+end
+local function stop_drag(ui)
+    local bag=ui.CC[ui.item_in_hold]
+    if bag then
+        bag.hold.idx=false
+        if bag.hold.ico then bag.hold.ico:Show(false) end
+    end
+    ui.item_in_hold=false
+    for _,c in pairs(ui.CC) do c.scroll_pause=false end
+end
+local function release(ui,cc)
+    preview(ui,cc)
+    local d=cc.lz_drag
+    reset_highlight(cc)
+    if not d or not d.to then return end
+    local v=d.to
+    local other=lz_grid.at(cc.lz_layout,v.z,v.x,v.y)
+    -- Preserve native drag onto another object (attachments, repairs, kits).
+    if other and other~=cc.lz_layout.blocks[d.id] then return end
+    local bag=ui.CC[d.src]
+    local o=bag:GetObj(bag.hold.idx)
+    if not o or o:id()~=d.id then return end
+    local where={z=v.z,x=v.x,y=v.y,rot=d.rot}
+    stop_drag(ui)
+    if d.src=="npc_bag" then lz_ruck.loot_at(ui,o,where);return true end
+    return action(ui,"move",d.id,where)
+end
+function install(ui)
+    local reset,refresh,update,key=ui.Reset,ui.UpdateInventories,ui.Update,ui.OnKeyboard
+    ui.Reset=function(self,...)
+        local cc=self.CC.actor_bag
+        if not cc.lz_original then
+            init(cc)
+            cc.lz_original=cc.Reinit
+            cc.Reinit=draw
+        end
+        clear(cc)
+        if active(self) and not hinted then hinted=true;lz_ruck.tell("tip") end
+        return reset(self,...)
+    end
+    ui.UpdateInventories=function(self,...)
+        local result=refresh(self,...)
+        local cc=self.CC.actor_bag
+        if active(self) and cc.lz_layout then
+            local g=lz_ruck.current()
+            if changed(cc.lz_layout,g) then redraw(self,g) end
+        end
+        return result
+    end
+    ui.Update=function(self,...)
+        local result=update(self,...)
+        local cc=self.CC.actor_bag
+        if active(self) and cc.lz_layout and (self.item_in_hold or cc.lz_drag) then preview(self,cc) end
+        return result
+    end
+    ui.OnKeyboard=function(self,dik,event)
+        local cc=self.CC.actor_bag
+        if self.item_props and self.item_props:IsShown() then return key(self,dik,event) end
+        if active(self) and self.item_in_hold and cc.lz_layout and event==ui_events.WINDOW_KEY_PRESSED
+            and dik==DIK_keys.DIK_ESCAPE then
+            reset_highlight(cc)
+            stop_drag(self)
+            return true
+        end
+        if active(self) and cc.lz_layout and event==ui_events.WINDOW_KEY_RELEASED then
+            local k=DIK_keys
+            if dik==k.MOUSE_1 and self.item_in_hold then
+                if release(self,cc) then return true end
+            elseif self.item_in_hold then
+                if dik==k.DIK_R and cc.lz_drag then
+                    cc.lz_drag.rot=not cc.lz_drag.rot
+                    return true
+                end
+            elseif dik==k.DIK_K and self.holding_shift and self.mode=="inventory" then
+                local ok,why=lz_pack.drop()
+                if ok then self:Close() else lz_ruck.tell(why) end
+                return true
+            elseif dik==k.DIK_J then return action(self,"sort")
+            elseif dik==k.DIK_H or dik==k.DIK_L or dik==k.DIK_R or dik==k.DIK_X then
+                local _,_,obj=cc:GetCell_Focused()
+                if dik==k.DIK_H then
+                    if obj and obj:section():sub(1,9)=="lz_cloth_" then return action(self,"wear",obj:id()) end
+                    return key(self,dik,event)
+                end
+                if obj then return action(self,dik==k.DIK_L and "pin" or dik==k.DIK_R and "turn" or "split",obj:id()) end
+            end
+        end
+        return key(self,dik,event)
+    end
+end

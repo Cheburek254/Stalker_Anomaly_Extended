@@ -171,6 +171,48 @@ class Runtime(unittest.TestCase):
             assert(moves==2 and #c.journal().receipts==2)
         """)
 
+    @unittest.skipUnless(GAME, "needs Anomaly 1.5.3")
+    def test_grid_before_native_payment_and_journal(self):
+        self.run_lua("""
+            local cc={cell={250},indx_id={[8]=1},GetCell_ID=function() return 1 end,
+                      GetCellCost=function(_,price) return price end}
+            local ui=setmetatable({CC={npc_trade=cc},Print=noop,GetPartner=function()return npc end,
+                message_box={InitMessageBox=noop,SetText=noop,ShowDialog=noop}},{__index=UIInventory})
+            local moves=0
+            function ui:On_Item_Exchange(src,dst,obj)
+                assert(obj==item and src==npc and dst==db.actor)
+                moves=moves+1
+            end
+            local w=5
+            function SYS_GetParam(_,k,f,def)
+                if f=="inv_grid_width" then return w end
+                return def
+            end
+            IsAmmo=noop
+            IsItem=noop
+            actor_menu={set_msg=noop}
+            function item:id() return 8 end
+            function item:weight() return 1 end
+            function item:condition() return 1 end
+            local a=db.actor
+            a.item_in_slot=noop
+            a.iterate_ruck=noop
+            a.iterate_belt=noop
+            function a:get_actor_max_weight() return 20 end
+            function a:get_total_weight() return 0 end
+            function a:cast_Actor() return {conditions=function() return {BoosterForEach=noop} end} end
+            lz_ruck.install()
+            ui:TMode_Buy()
+            assert(a.cash==1000 and npc.cash==500 and moves==0 and #c.journal().receipts==0)
+            w=1
+            cc.cell={1500}
+            ui:TMode_Buy()
+            assert(a.cash==1000 and moves==0 and #c.journal().receipts==0)
+            cc.cell={250}
+            ui:TMode_Buy()
+            assert(a.cash==750 and npc.cash==750 and moves==1 and #c.journal().receipts==1)
+        """)
+
     def test_cashier_and_fees(self):
         self.run_lua("""
             local d=lz_cashier

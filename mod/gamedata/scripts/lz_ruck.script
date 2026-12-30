@@ -1,0 +1,213 @@
+-- Physical items always belong to X-Ray. Save only presentation data.
+local saved={}
+local function snapshot(pos)
+    local result={}
+    for id,p in pairs(pos) do
+        if type(id)=="number" and type(p)=="table" and type(p.sec)=="string" and type(p.z)=="string"
+            and type(p.x)=="number" and type(p.y)=="number" then
+            result[id]={sec=p.sec,z=p.z,x=p.x,y=p.y,rot=p.rot==true,pin=p.pin==true}
+        end
+    end
+    return result
+end
+function tr(key) return game.translate_string("st_lz_grid_"..key) end
+function tell(key)
+    if key then actor_menu.set_msg(1,tr(key),4) end
+end
+function item(obj)
+    local k=obj:section()
+    local function num(name) return SYS_GetParam(2,k,name,1) or 1 end
+    local tag
+    if not SYS_GetParam(1,k,"dont_stack") and not SYS_GetParam(1,k,"quest_item") then
+        if IsAmmo(obj) and obj:ammo_get_count()==num("box_size") then
+            tag=k
+        elseif k=="bandage" or k=="medkit" or k=="antirad" or k=="bread" then
+            local full=IsItem("multiuse",k)
+            if (not full or obj:get_remaining_uses()==full) and obj:condition()>=.9999 then tag=k end
+        end
+    end
+    return {id=obj:id(),sec=k,w=math.max(1,num("inv_grid_width")),h=math.max(1,num("inv_grid_height")),
+        mass=obj:weight(),stack=tag}
+end
+function available()
+    local a=db.actor
+    local cap=a:get_actor_max_weight()
+    for _,slot in ipairs({7,13}) do
+        local gear=a:item_in_slot(slot)
+        if gear then cap=cap+gear:get_additional_max_weight() end
+    end
+    a:iterate_belt(function(_,o)
+        local art=o:cast_Artefact()
+        if art then cap=cap+art:AdditionalInventoryWeight() end
+    end)
+    a:cast_Actor():conditions():BoosterForEach(function(k,_,v) if k==4 then cap=cap+v end end)
+    return cap-a:get_total_weight()
+end
+function current(compact,proposal)
+    local pack=db.actor:item_in_slot(13)
+    local shape=lz_grid.shape(pack and pack:section(),db.actor:item_in_slot(7))
+    local entries={}
+    db.actor:iterate_ruck(function(_,obj) entries[#entries+1]=item(obj) end,nil)
+    local layers=lz_clothing.apply(shape,entries,proposal)
+    local g=lz_grid.build(shape,entries,saved,compact)
+    g.layers=layers
+    return g
+end
+function commit(g) saved=snapshot(g.pos) end
+function command(action,id,where)
+    if action=="wear" then return lz_clothing.toggle(id) end
+    local g=current()
+    local ok,why
+    if action=="sort" then
+        local trial=current(true)
+        if trial.overflow>g.overflow then return false,"full" end
+        g,ok,why=trial,true,"sorted"
+    elseif action=="split" then ok,why=lz_grid.split(g,id)
+    elseif action=="pin" then ok,why=lz_grid.pin(g,id)
+    elseif action=="move" then ok,why=lz_grid.move(g,id,where.z,where.x,where.y,where.rot)
+    elseif action=="turn" then
+        local a=g.blocks[id]
+        if not a or a.z=="overflow" then return false,"stale" end
+        ok,why=lz_grid.move(g,id,a.z,a.x,a.y,not a.rot)
+    end
+    if ok then commit(g) end
+    return ok,why
+end
+-- With only four pockets, allow a single first pack or suit to reach its
+-- vacant slot. It must still be equipped before gaining any capacity.
+local function first_gear(obj,g,remaining)
+    if not obj or obj:weight()>remaining+.0001 then return false end
+    if lz_clothing.first(obj:section(),g) then return true end
+    local slot=SYS_GetParam(2,obj:section(),"slot")
+    if slot~=12 and slot~=6 then return false end
+    if db.actor:item_in_slot(slot+1) then return false end
+    for _,id in ipairs(g.ids) do
+        if SYS_GetParam(2,g.items[id].sec,"slot")==slot then return false end
+    end
+    return true
+end
+-- Before pressing use on the ground. Script rewards bypass this gate.
+local function before_pickup(obj,flags)
+    if not obj or flags.ret_value==false or SYS_GetParam(1,obj:section(),"quest_item") then return end
+    local g=current()
+    local remaining=available()
+    local ok,why=lz_grid.admit(g,item(obj),remaining)
+    if not ok and not first_gear(obj,g,remaining) then flags.ret_value=false;tell(why) end
+end
+local function buy(ui,original,...)
+    local cc=ui.CC.npc_trade
+    local list={}
+    for id in pairs(cc.indx_id) do
+        local obj=level.object_by_id(id)
+        if not obj or not cc:GetCell_ID(id) then tell("stale");return end
+        list[#list+1]=item(obj)
+    end
+    if #list==0 then return end
+    local g,remaining=current(),available()
+    local trial,reason=lz_grid.batch(g,list,remaining,false)
+    if not trial and not (#list==1 and first_gear(level.object_by_id(list[1].id),g,remaining)) then
+        tell(reason);return
+    end
+    -- The trade journal and stock handler are responsible for payment and transfer.
+    return original(ui,...)
+end
+local function from_loot(ui,obj,original,where,...)
+    if type(obj)=="number" then obj=level.object_by_id(obj) end
+    if not obj or not ui.CC.npc_bag:GetCell_ID(obj:id()) then tell("stale");return end
+    if not where and lz_pack.recoverable(ui,obj) then return lz_pack.recover(ui,obj) end
+    local it=item(obj)
+    local g=current()
+    local remaining=available()
+    local ok,why=lz_grid.admit(g,it,remaining,where)
+    if not ok and (where or not first_gear(obj,g,remaining)) then tell(why);return end
+    local result=original(ui,obj,"npc_bag",...)
+    -- Positions are only hints. Reconciliation discards untransferred IDs.
+    commit(g)
+    return result
+end
+local function many(ui,ids)
+    local candidates={}
+    for _,id in ipairs(ids) do
+        local o=level.object_by_id(id)
+        if o and ui.CC.npc_bag:GetCell_ID(id) and ui:Cond_Move(o,"npc_bag") then
+            if lz_pack.recoverable(ui,o) then return lz_pack.recover(ui,o) end
+            candidates[#candidates+1]=item(o)
+        end
+    end
+    local trial,accepted,reason=lz_grid.batch(current(),candidates,available(),true)
+    local partner=ui:GetPartner()
+    if not partner then return end
+    local owner=partner:id()
+    for _,id in ipairs(accepted) do
+        local o=level.object_by_id(id)
+        local now=ui:GetPartner()
+        if not now or now:id()~=owner then break end
+        if o and ui.CC.npc_bag:GetCell_ID(id) then
+            ui:lz_stock_move(o,"npc_bag")
+        end
+    end
+    commit(trial)
+    if reason then tell("partial") end
+    ui.update_info=true
+end
+local installed=false
+function install()
+    if installed then return end
+    local ui=ui_inventory.UIInventory
+    local stock_buy,stock_move,stock_group=ui.TMode_Buy,ui.Action_Move,ui.Action_Move_All
+    ui.lz_stock_move=stock_move
+    ui.TMode_Buy=function(self,...) return buy(self,stock_buy,...) end
+    local sell=ui.TMode_Sell
+    ui.TMode_Sell=function(self,...)
+        local g=current()
+        for id in pairs(self.CC.actor_trade.indx_id) do
+            if g.items[id] and g.items[id].worn then tell("remove");return end
+        end
+        return sell(self,...)
+    end
+    ui.Action_Move=function(self,obj,bag,...)
+        if self.mode=="loot" and bag=="npc_bag" then
+            return from_loot(self,obj,stock_move,nil,...)
+        end
+        if self.mode=="loot" and bag=="actor_bag" then
+            local o=type(obj)=="number" and level.object_by_id(obj) or obj
+            if o and o:section():sub(1,9)=="lz_cloth_" then
+                local it=current().items[o:id()]
+                if it and it.worn then tell("remove");return end
+            end
+        end
+        return stock_move(self,obj,bag,...)
+    end
+    ui.LMode_TakeAll=function(self,...)
+        if self.mode~="loot" or not self:GetPartner() then return end
+        local ids={}
+        for id in pairs(self.CC.npc_bag.indx_id) do ids[#ids+1]=id end
+        return many(self,ids)
+    end
+    ui.Action_Move_All=function(self,obj,bag,...)
+        if self.mode=="loot" and bag=="npc_bag" then
+            local cell=self.CC.npc_bag:GetCell_ID(obj:id())
+            if not cell then return end
+            local ids={cell.ID}
+            for id in pairs(cell.childs or {}) do ids[#ids+1]=id end
+            return many(self,ids)
+        end
+        return stock_group(self,obj,bag,...)
+    end
+    lz_grid_ui.install(ui)
+    installed=true
+end
+function loot_at(ui,obj,where)
+    if ui.mode=="loot" and ui:GetPartner() and ui:Cond_Move(obj,"npc_bag") then
+        return from_loot(ui,obj,ui.lz_stock_move,where)
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(data) data.lz_ruck={version=1,pos=snapshot(saved)} end)
+    RegisterScriptCallback("load_state",function(data)
+        local r=data and data.lz_ruck
+        saved=r and r.version==1 and type(r.pos)=="table" and snapshot(r.pos) or {}
+    end)
+    RegisterScriptCallback("actor_on_item_before_pickup",before_pickup)
+    RegisterScriptCallback("actor_on_first_update",install)
+end

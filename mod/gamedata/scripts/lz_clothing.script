@@ -1,0 +1,114 @@
+-- Virtual slots reference real ruck objects. Never duplicate an item or
+-- add its mass a second time. No bullet multipliers on fabric.
+local worn={}
+local xcol={upper=1,lower=3,feet=5,hands=6}
+local function copy(t)
+    local result={}
+    for k,v in pairs(t) do
+        if xcol[k] and type(v)=="table" and type(v.id)=="number" and type(v.sec)=="string" then
+            result[k]={id=v.id,sec=v.sec}
+        end
+    end
+    return result
+end
+local function slot(k)
+    if k:sub(1,9)~="lz_cloth_" then return end
+    return SYS_GetParam(0,k,"lz_slot")
+end
+local function shape(value)
+    local w,h=string.match(value or "","^(%d)x(%d)$")
+    return {tonumber(w) or 0,tonumber(h) or 0}
+end
+local function blocked(mode,k)
+    return mode=="full" or (mode=="coat" and k=="upper")
+end
+function first(k,g)
+    local name=slot(k)
+    if not name or blocked(g.layers.mode,name) then return false end
+    for _,id in ipairs(g.ids) do
+        if slot(g.items[id].sec)==name then return false end
+    end
+    return true
+end
+local last
+local function sync(bonus)
+    if not last and bonus==0 then return end
+    local actor=db.actor
+    local current=actor:get_actor_max_weight()
+    local walk=actor:get_actor_max_walk_weight()
+    local base=game_difficulties.get_game_factor("weight") or 20
+    -- Apply a delta once. Difficulty settings can reset the engine values.
+    local previous=last and last.bonus or 0
+    if math.abs(current-base)<.001 and (not last or last.base~=base or math.abs(current-last.cap)>.001) then
+        previous=0
+    end
+    local delta=bonus-previous
+    if math.abs(delta)>.001 then
+        actor:set_actor_max_weight(current+delta)
+        actor:set_actor_max_walk_weight(walk+delta)
+    end
+    last=bonus>0 and {cap=current+delta,base=base,bonus=bonus} or nil
+end
+function apply(areas,entries,proposal)
+    local body=db.actor:item_in_slot(7)
+    local sec=body and body:section()
+    local mode=sec and SYS_GetParam(0,sec,"lz_layers") or "vest"
+    if sec then
+        areas.upper=shape(SYS_GetParam(0,sec,"lz_upper"))
+        areas.lower=shape(SYS_GetParam(0,sec,"lz_lower"))
+    end
+    local chosen=proposal or worn
+    local live,bonus={},0
+    for _,it in ipairs(entries) do
+        local k=slot(it.sec)
+        local entry=chosen[k]
+        if xcol[k] and not blocked(mode,k) and entry and entry.id==it.id and entry.sec==it.sec then
+            live[k]=entry
+            it.worn=xcol[k]
+            if k=="upper" or k=="lower" then areas[k]=shape(SYS_GetParam(0,it.sec,"lz_pocket")) end
+            bonus=bonus+(SYS_GetParam(2,it.sec,"lz_bonus",0) or 0)
+        end
+    end
+    if not proposal then
+        worn=live
+        sync(bonus)
+    end
+    return {mode=mode,bonus=bonus,active=live}
+end
+function toggle(id)
+    local old=lz_ruck.current()
+    local it=old.items[id]
+    local k=it and slot(it.sec)
+    if not xcol[k] then return false,"clothes_info" end
+    if blocked(old.layers.mode,k) then return false,old.layers.mode=="full" and "locked_suit" or "coat" end
+    local nextGear=copy(worn)
+    if it.worn then nextGear[k]=nil else nextGear[k]={sec=it.sec,id=id} end
+    local trial=lz_ruck.current(false,nextGear)
+    if trial.overflow>old.overflow then return false,"gear_full" end
+    worn=nextGear
+    sync(trial.layers.bonus)
+    lz_ruck.commit(trial)
+    return true,it.worn and "off" or "worn"
+end
+local function refresh()
+    lz_ruck.current()
+    return true
+end
+local function schedule()
+    if next(worn) or last then CreateTimeEvent(0,"lz_clothing_refresh",0,refresh) end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(data)
+        data.lz_layers={version=1,wear=copy(worn),weight=last}
+    end)
+    RegisterScriptCallback("load_state",function(data)
+        local t=data and data.lz_layers
+        worn=t and t.version==1 and type(t.wear)=="table" and copy(t.wear) or {}
+        local info=t and t.version==1 and t.weight
+        last=type(info)=="table" and type(info.base)=="number" and type(info.cap)=="number"
+            and type(info.bonus)=="number" and info.bonus>0 and info.bonus<=11 and info or nil
+    end)
+    for _,event in ipairs({"actor_on_first_update","actor_item_to_slot","actor_item_to_ruck","actor_on_item_drop"}) do
+        RegisterScriptCallback(event,schedule)
+    end
+end

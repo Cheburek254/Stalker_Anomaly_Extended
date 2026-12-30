@@ -34,13 +34,15 @@ footer{border-top:1px solid #3c493d;margin-top:40px;padding-top:20px}
 @media(max-width:520px){.layout{display:flex;flex-direction:column}.gear{display:grid}.board{padding:12px}.item span{display:block}.gear .item span{display:none}.tools button:last-child{margin-left:0}}
 </style></head>
 <body><main>
-<header><small>Living Zone　 /　 Проект к версии 0.13</small><nav><a href="#kit">Раскладка</a><a href="gunsmith.html">Оружейная</a><a href="#ideas">Механики</a><a href="#walk">Вылазка</a><a href="#tech">Реализация</a></nav></header>
+<header><small>Living Zone　 /　 Макет раскладки</small><nav><a href="../build/wardrobe.html">Одежда 0.18</a><a href="#kit">Раскладка</a><a href="gunsmith.html">Оружейная</a><a href="#ideas">Механики</a><a href="#walk">Вылазка</a><a href="#tech">Реализация</a></nav></header>
 <h1>Что взять с собой в Зону</h1>
 <p>Переложи аптечку в карман, убери фонарь в разгрузку и попробуй забрать СВД из тайника. Затем сбрось рюкзак и проверь, что осталось под рукой. Для сравнения можно менять объём рюкзака. Все размеры пробные.</p>
+<!-- wardrobe -->
 <div class="board" id="kit">
 <div class="tools"><button id="turn">Повернуть · R</button><button id="drop">Сбросить рюкзак</button><button id="cancel">Отмена · Esc</button><label>Сетка <select id="size" style="background:#26382d;color:inherit;padding:8px"><option value="6,4">6 × 4</option><option value="6,5" selected>6 × 5</option><option value="7,6">7 × 6</option></select></label><button id="reset">Сначала</button></div>
 <div role="status" id="readout"></div>
 <div class="layout"><div class="gear"><div><div class="title">Карманы <span>4 × 1</span></div><div class="grid" id="pockets"></div></div>
+<!-- pockets -->
 <div class="tall"><div class="title">Разгрузка</div><div class="rig"><div class="grid" id="left"></div><div class="grid" id="right"></div><div class="grid" id="utility"></div></div></div>
 <p class="note">Два узких подсумка и один общий. Вещи в карманах и разгрузке доступны сразу. Перезарядка остаётся штатной.</p></div>
 <div><div class="title">Рюкзак <span id="space"></span></div><div class="grid" id="pack"></div></div>

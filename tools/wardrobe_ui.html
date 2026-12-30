@@ -1,0 +1,72 @@
+<style>
+#layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:16px;margin:12px 0}
+#layers label{color:#b4c6a9;font-size:14px;min-width:0}#layers select{display:block;width:100%;margin:7px 0;background:#152019;border:1px solid #546752;color:#f5f1dc;border-radius:4px;padding:10px;font-size:15px}
+#layers select:disabled{opacity:.42}#layers small{font-size:13px;color:#c7cdbc;text-transform:none;letter-spacing:0}
+#outfitLine{grid-column:1/-1}#cost{color:#f3c688;padding:10px 0;font-weight:600}#info{margin:0 0 15px}
+.fabric{display:flex;flex-direction:column;gap:12px;margin:16px 0}.fabric .grid{margin-top:5px}
+</style>
+<section class="board"><div id="layers">
+<label id="outfitLine">Броня или костюм<select id="suit"></select></label>
+<label>Верх<select id="jacket"></select><small id="jacketDetail"></small></label>
+<label>Брюки<select id="trousers"></select><small id="trousersDetail"></small></label>
+<label>Обувь<select id="feet"></select><small id="feetDetail"></small></label>
+<label>Перчатки<select id="hands"></select><small id="handsDetail"></small></label>
+</div><div id="cost"></div><p class="note" id="info"></p>
+<p class="note">Здесь показаны характеристики дополнительной одежды до наценок. Её масса вычитается из прибавки к грузоподъёмности. В игре клавиша H надевает и снимает вещь. Макет использует условную добычу и отдельный набор иконок.</p></section>
+<!-- pockets -->
+<div class="fabric"><div id="upperLine"><div id="upperTitle"></div><div class="grid" id="upper"></div></div>
+<div id="lowerLine"><div id="lowerTitle"></div><div class="grid" id="lower"></div></div></div>
+<script>
+const db=/*DATA*/,slots={jacket:'upper',trousers:'lower',feet:'feet',hands:'hands'}
+const format=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2})
+for(const [id,a] of Object.entries(db.suits).sort((a,b)=>a[1][0].localeCompare(b[1][0],'ru')))$('suit').add(new Option(a[0]+' · '+id,id))
+$('suit').value='army_outfit'
+for(const [sel,type] of Object.entries(slots)){
+ $(sel).add(new Option('Без предмета',''))
+ for(const row of db.items)if(row[1]===type)$(sel).add(new Option(row[2],row[0]))
+}
+$('jacket').value='courier';$('trousers').value='tech';$('feet').value='shoes';$('hands').value='cotton'
+let previous={}
+function outfit(){
+ const [title,mode,top,leg]=db.suits[$('suit').value],pockets={upper:top,lower:leg},status={}
+ let bonus=0,cost=0,mass=0
+ for(const [sel,type] of Object.entries(slots)){
+  const locked=mode==='full'||(type==='upper'&&mode==='coat')
+  const item=!locked&&db.items.find(row=>row[0]===$(sel).value)
+  status[sel]={locked,detail:locked?'Занято костюмом':'Свободно'}
+  if(item){
+   const [key,slot,name,price,kg,add,bag]=item
+   bonus+=add;mass+=kg;cost+=price
+   if(type in pockets)pockets[type]=bag
+   status[sel].detail=format(price)+' ₽ · '+format(kg)+' кг · +'+format(add)+' кг'
+  }
+ }
+ for(const [part,code] of Object.entries(pockets)){
+  const [w,h]=code.split('x').map(Number)
+  if(items.some(t=>t.to===part&&(t.x+dims(t)[0]>w||t.y+dims(t)[1]>h))){
+   for(const [sel,v] of Object.entries(previous))$(sel).value=v
+   message('Сначала освободи карман, который меняет размер.')
+   $('info').textContent='Смена отменена. Переложи вещи из маленькой сетки под карманами.'
+   return
+  }
+ }
+ cancel()
+ for(const [sel,s] of Object.entries(status)){
+  $(sel).disabled=s.locked;$(sel+'Detail').textContent=s.detail
+ }
+ for(const [part,code] of Object.entries(pockets)){
+  const [w,h]=code.split('x').map(Number)
+  $(part+'Line').hidden=!w
+  if(!w){delete shape[part];continue}
+  shape[part]=[w,h];$(part).style.width=w*25+'%'
+  $(part+'Title').textContent=(part==='upper'?'Верх':'Брюки')+' · '+w+' × '+h
+ }
+ const cells=Object.values(pockets).reduce((n,code)=>n+code.split('x')[0]*code.split('x')[1],4)
+ $('cost').textContent=cells+' яч. карманов　 /　 '+format(cost)+' ₽　 /　 '+format(mass)+' кг　 /　 Чистая прибавка '+format(bonus-mass)+' кг'
+ $('info').textContent=mode==='full'?'Цельный костюм со встроенными карманами. Все отдельные слои отключены.':mode==='coat'?'Куртка или плащ занимают верх. Остальные слои доступны.':'Жилет совместим со всеми четырьмя слоями. Карманы 1 × 1 раздельные.'
+ for(const sel of ['suit',...Object.keys(slots)])previous[sel]=$(sel).value
+ draw()
+}
+for(const sel of ['suit',...Object.keys(slots)])$(sel).onchange=outfit
+outfit()
+</script></body></html>

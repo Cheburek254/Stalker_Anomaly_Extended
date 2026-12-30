@@ -11,7 +11,8 @@ def files():
     cfg = MOD / "gamedata/configs"
     items = scripts + [cfg / "text/rus/st_lz_finance.xml", cfg / "text/rus/st_lz_arsenal.xml",
                        cfg / "mod_system_lz_arsenal.ltx",cfg / "mod_system_lz_protection.ltx",
-                       cfg / "text/rus/st_lz_protection.xml"]
+                       cfg / "text/rus/st_lz_protection.xml",cfg / "text/rus/st_lz_grid.xml",
+                       cfg / "mod_system_lz_clothes.ltx",cfg / "text/rus/st_lz_clothes.xml"]
     for folder in ("trade", "settings"):
         items.extend(sorted((cfg / "items" / folder).glob("mod_*_lz_arsenal.ltx")))
     for path in items:

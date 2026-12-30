@@ -1,0 +1,114 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="st_lz_grid_wear">
+    <text>Одежда · H</text>
+  </string>
+  <string id="st_lz_grid_whole">
+    <text>Цельный костюм</text>
+  </string>
+  <string id="st_lz_grid_coat">
+    <text>Верх занят курткой или плащом</text>
+  </string>
+  <string id="st_lz_grid_jacket">
+    <text>Верх</text>
+  </string>
+  <string id="st_lz_grid_trousers">
+    <text>Брюки</text>
+  </string>
+  <string id="st_lz_grid_shoes">
+    <text>Ноги</text>
+  </string>
+  <string id="st_lz_grid_gloves">
+    <text>Руки</text>
+  </string>
+  <string id="st_lz_grid_locked_suit">
+    <text>Цельный костюм занимает все места одежды.</text>
+  </string>
+  <string id="st_lz_grid_worn">
+    <text>Надето</text>
+  </string>
+  <string id="st_lz_grid_off">
+    <text>Снято</text>
+  </string>
+  <string id="st_lz_grid_remove">
+    <text>Сначала снимите одежду клавишей H.</text>
+  </string>
+  <string id="st_lz_grid_gear_full">
+    <text>Вещи не помещаются после смены одежды.</text>
+  </string>
+  <string id="st_lz_grid_clothes_info">
+    <text>H — надеть или снять одежду. Все вещи останутся при вас.</text>
+  </string>
+  <string id="st_lz_cloth_wind">
+    <text>Ветровка «Ветер»</text>
+  </string>
+  <string id="st_lz_cloth_wind_desc">
+    <text>Верх. Лимит веса +0,5 кг. Дополнительный карман 1 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_field">
+    <text>Полевая куртка «Егерь»</text>
+  </string>
+  <string id="st_lz_cloth_field_desc">
+    <text>Верх. Лимит веса +2 кг. Дополнительный карман 1 &#215; 2. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_courier">
+    <text>Куртка курьера «Маршрут»</text>
+  </string>
+  <string id="st_lz_cloth_courier_desc">
+    <text>Верх. Лимит веса +1 кг. Дополнительный карман 2 &#215; 2. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_load">
+    <text>Куртка с плечевой системой «Тяга»</text>
+  </string>
+  <string id="st_lz_cloth_load_desc">
+    <text>Верх. Лимит веса +3,5 кг. Дополнительный карман 2 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_jeans">
+    <text>Походные джинсы</text>
+  </string>
+  <string id="st_lz_cloth_jeans_desc">
+    <text>Брюки. Лимит веса +0,5 кг. Дополнительный карман 1 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_cargo">
+    <text>Брюки карго «След»</text>
+  </string>
+  <string id="st_lz_cloth_cargo_desc">
+    <text>Брюки. Лимит веса +1 кг. Дополнительный карман 2 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_tech">
+    <text>Брюки техника «Монтаж»</text>
+  </string>
+  <string id="st_lz_cloth_tech_desc">
+    <text>Брюки. Лимит веса +1,5 кг. Дополнительный карман 3 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_hike">
+    <text>Брюки с поясом «Перевал»</text>
+  </string>
+  <string id="st_lz_cloth_hike_desc">
+    <text>Брюки. Лимит веса +2,5 кг. Дополнительный карман 1 &#215; 1. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_shoes">
+    <text>Лёгкие ботинки «Тропа»</text>
+  </string>
+  <string id="st_lz_cloth_shoes_desc">
+    <text>Обувь. Лимит веса +1,5 кг. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_boots">
+    <text>Трекинговые ботинки «Хребет»</text>
+  </string>
+  <string id="st_lz_cloth_boots_desc">
+    <text>Обувь. Лимит веса +3,5 кг. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_cotton">
+    <text>Хлопковые перчатки</text>
+  </string>
+  <string id="st_lz_cloth_cotton_desc">
+    <text>Перчатки. Лимит веса +0,25 кг. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+  <string id="st_lz_cloth_grip">
+    <text>Рабочие перчатки «Хват»</text>
+  </string>
+  <string id="st_lz_cloth_grip_desc">
+    <text>Перчатки. Лимит веса +1 кг. Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.</text>
+  </string>
+</string_table>
