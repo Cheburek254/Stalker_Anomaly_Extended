@@ -89,6 +89,39 @@ function transfer(t,day,npc,code,n,fee)
     return true
 end
 
+-- One prepaid delivery. Rebuild the quote here, never trust UI totals.
+function order_fittings(q,gun,plan)
+    if state.delivery or not q or not current(q.ticket) then return false,"changed" end
+    local now=lz_builds.quote(gun,plan)
+    if not now or #now.missing==0 or now.signature~=q.signature or now.total~=q.total
+        or now.day~=q.day or now.id~=q.id or now.region~=q.region then return false,"changed" end
+    if not lz_builds.online(now.region) then return false,"offline" end
+    if state.lots.RUB<now.total then return false,"funds" end
+    state.delivery={id=state.next_id,due=now.due,queue=now.missing,paid=now.total}
+    state.lots.RUB=state.lots.RUB-now.total
+    commit(now.day,"buy",game.translate_string("st_lz_armory"),#now.missing,-now.total,"lz_armory")
+    state.receipts[#state.receipts].fee=now.fee
+    return true,"ordered"
+end
+
+function delivery() return state.delivery and copy(state.delivery) end
+
+function collect_fittings()
+    local d=state.delivery
+    if not d then return false,"empty" end
+    if lz_wallet.get_day()<d.due then return false,"early" end
+    if not lz_bench.at_base() then return false,"far" end
+    while #d.queue>0 do
+        local k=d.queue[1]
+        if not lz_fittings.parts[k] then return false,"failed" end
+        local ok,created=pcall(alife_create,k,db.actor,true)
+        if not ok or not created then return false,"partial" end
+        table.remove(d.queue,1)
+    end
+    state.delivery=nil
+    return true,"collected"
+end
+
 local function save(data)
     data.living_zone = copy(state)
 end
@@ -106,5 +139,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.15 core ready")
+    printf("[Living Zone] 0.16 core ready")
 end

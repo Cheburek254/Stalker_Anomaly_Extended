@@ -1,0 +1,175 @@
+-- MT tab. A draft holds section names, never references to inventory objects.
+local tab,window
+local function tr(k) return game.translate_string("st_lz_work_"..k) end
+local function title(k) return k and game.translate_string("st_"..k) or tr("stock") end
+local bench_codes={applied=true,returned=true,failed=true,incompatible=true,missing=true,
+    occupied=true,requires=true,far=true,already=true,front=true}
+local function result(ok,code)
+    if code=="on" or code=="off" then return tr("installed") end
+    if bench_codes[code] then return game.translate_string("st_lz_bench_"..code) end
+    return tr(code)
+end
+local function pos(w,x,y,width,height)
+    w:SetWndPos(vector2():set(x,y))
+    w:SetWndSize(vector2():set(width,height))
+    return w
+end
+
+class "UILZArmory" (CUIScriptWnd)
+function UILZArmory:__init() super()
+    self:SetWndRect(Frect():set(0,0,1024,768))
+    local frame=CScriptXmlInit()
+    frame:ParseFile("pda_contacts.xml")
+    pos(frame:InitFrame("frame1",self),32,66,748,80)
+    pos(frame:InitFrame("frame2",self),32,152,748,490)
+    local xml=utils_ui.get_utils_xml()
+    self.rows,self.buttons,self.actions={},{},{}
+    for i=1,15 do
+        self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),49,
+            i==1 and 76 or 162+(i-2)*28,710,24)
+        local y=i<=5 and 108 or i<=10 and 561 or 598
+        local key="lz_work_"..i
+        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),48+((i-1)%5)*144,y,136,28)
+        self.buttons[i]=btn
+        self:Register(btn,key)
+        local idx=i
+        self.actions[i]=function() self:Action(idx) end
+        self:AddCallback(key,ui_events.BUTTON_CLICKED,self.actions[i],self)
+    end
+    self.bank=1
+end
+function UILZArmory:__finalize()
+end
+local function row(self,i,text,gold)
+    local obj=self.rows[i]
+    obj:SetTextColor(gold and GetARGB(255,239,192,109) or GetARGB(255,215,223,221))
+    obj:SetText(text or "")
+end
+local function button(self,i,k,suffix)
+    local b=self.buttons[i]
+    b:Show(k~=nil)
+    if k then b:TextControl():SetText(tr(k)..(suffix or "")) end
+end
+
+local function weapon(self)
+    local obj=self.id and level.object_by_id(self.id)
+    if obj and obj:section()==self.sec and lz_bench.valid(obj,{}) then return obj end
+end
+function UILZArmory:Select(delta)
+    local list=lz_builds.weapons()
+    local current=1
+    for i,id in ipairs(list) do if id==self.id then current=i end end
+    self.id=#list>0 and list[(current-1+delta)%#list+1] or nil
+    local gun=self.id and level.object_by_id(self.id)
+    self.sec=gun and gun:section()
+    self.plan=gun and lz_bench.current(gun) or {}
+    self.index,self.pending=1,nil
+end
+
+function UILZArmory:Refresh(msg)
+    local gun=weapon(self)
+    for i=1,15 do row(self,i);button(self,i,nil) end
+    row(self,1,game.translate_string("st_lz_armory").."   /   "..tr("account").."   "..
+        lz_core.balance("RUB").." RUB      "..tr("day").." "..lz_wallet.get_day(),true)
+    local delivery=lz_core.delivery()
+    if delivery then
+        row(self,14,tr("delivery").."  "..#delivery.queue.."    /    "..tr("due").." "..delivery.due,true)
+        button(self,13,"collect")
+    end
+    button(self,1,"prev");button(self,2,"next")
+    if not gun then
+        row(self,2,tr("none"));row(self,15,msg)
+        return
+    end
+    local group=lz_fittings.groups[self.sec]
+    local q=lz_builds.quote(gun,self.plan)
+    if not q then row(self,2,tr("changed"));button(self,11,"refresh");return end
+    local slots=lz_builds.slots(gun)
+    local selected=slots[self.index]
+    local chosen=self.plan[selected]
+    local current=lz_bench.current(gun)
+    row(self,2,ui_item.get_sec_name(self.sec).."  #"..self.id.."   /   "..game.translate_string("st_lz_family_"..group),true)
+    for i,slot in ipairs(slots) do
+        local k=self.plan[slot]
+        local tail=k and ("   /   "..tr(q.status[k]).."   "..q.prices[k].." RUB") or ""
+        row(self,i+2,(i==self.index and "> " or "   ")..tr(slot).."    "..title(k)..tail,i==self.index)
+    end
+    row(self,9,tr("current").."   "..title(current[selected]))
+    if chosen then row(self,10,tr("draft").."    "..game.translate_string("st_"..chosen.."_effect")) end
+    row(self,11,tr("sum").."   "..q.full.." RUB      /      "..tr("weight").."   "..q.grams.." g")
+    row(self,12,tr("bill").."   "..#q.missing.."     "..q.subtotal.." RUB     /     "..tr("fee").."   "..q.fee.." RUB")
+    if not delivery and #q.missing>0 then row(self,13,tr("due").." "..q.due.."    /    "..q.total.." RUB",true) end
+    if self.pending then
+        for i=1,15 do button(self,i,nil) end
+        row(self,15,self.pending.prompt,true)
+        button(self,14,"cancel");button(self,15,"confirm")
+        return
+    end
+    button(self,3,"bank",self.bank==1 and " A" or " B")
+    button(self,4,"save");button(self,5,"load")
+    button(self,6,"slot");button(self,7,"variant")
+    if chosen and q.status[chosen]=="bag" then button(self,8,"install") end
+    if chosen and (q.status[chosen]=="active" or q.status[chosen]=="owned") then button(self,9,"remove") end
+    button(self,10,"apply");button(self,11,"refresh")
+    if not delivery and #q.missing>0 then button(self,12,"buy") end
+    row(self,15,msg or tr("tip"),msg~=nil)
+end
+
+function UILZArmory:Action(i)
+    if not db.actor or not db.actor:alive() then return end
+    local pm=ActorMenu.get_pda_menu()
+    if not pm or (pm.GetActiveSection and pm:GetActiveSection()~=tab) then return end
+    local p,gun=self.pending,weapon(self)
+    self.pending=nil
+    local msg
+    if p then
+        if gun and i==15 then
+            if p.buy then msg=result(lz_core.order_fittings(p.buy,gun,self.plan))
+            elseif p.remove then msg=result(lz_bench.remove(gun,p.remove));self:Select(0)
+            elseif p.save then msg=result(lz_builds.save(gun,self.bank,self.plan)) end
+        end
+    elseif i==13 then msg=result(lz_core.collect_fittings())
+    elseif i<=2 then self:Select(i==1 and -1 or 1)
+    elseif not gun or i==11 then self:Select(0)
+    else
+        local slots=lz_builds.slots(gun)
+        local slot=slots[self.index]
+        local k=self.plan[slot]
+        if i==3 then self.bank=3-self.bank
+        elseif i==4 then
+            if lz_builds.load(gun,self.bank) then self.pending={save=true,prompt=tr("save_tip")}
+            else msg=result(lz_builds.save(gun,self.bank,self.plan)) end
+        elseif i==5 then
+            local plan=lz_builds.load(gun,self.bank)
+            if plan then self.plan=plan;msg=tr("loaded") else msg=tr("absent") end
+        elseif i==6 then self.index=self.index%#slots+1
+        elseif i==7 then
+            local plan,err=lz_builds.next_option(gun,self.plan,slot)
+            if plan then self.plan=plan else msg=result(false,err) end
+        elseif i==8 then msg=result(lz_builds.install(gun,self.plan,slot))
+        elseif i==9 and k then self.pending={remove=k,prompt=tr("remove_tip").." "..title(k)}
+        elseif i==10 then
+            local q=lz_builds.quote(gun,self.plan)
+            local loose=false
+            for _,status in pairs(q and q.status or {}) do if status=="bag" then loose=true end end
+            if loose then msg=tr("loose") else msg=result(lz_bench.configure(gun,self.plan)) end
+        elseif i==12 and not lz_core.delivery() then
+            local q=lz_builds.quote(gun,self.plan)
+            if q and q.total>0 then self.pending={buy=q,prompt=tr("question").." "..q.total.." RUB?"}
+            else msg=tr("available") end
+        end
+    end
+    self:Refresh(msg)
+end
+
+function get_ui()
+    window=window or UILZArmory()
+    window:Select(0)
+    window:Refresh()
+    return window
+end
+function on_game_start()
+    if not tab and pda_dynamic_tabs and pda_dynamic_tabs.register then
+        tab=pda_dynamic_tabs.register("st_lz_armory",get_ui,"eptTasks")
+    end
+end

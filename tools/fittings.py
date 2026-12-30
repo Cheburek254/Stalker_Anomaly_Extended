@@ -24,7 +24,8 @@ CARRY={
  'throw':('Ручные гранаты','Лёгкий чехол',65,'military freedom'),
 }
 LABELS={k:v[0] for k,v in {**FAMILIES,**CARRY}.items()}
-KEYS={'top':'Home','rear':'End','hold':'Insert','side':'PgDn'}
+KEYS={'top':'Home','rear':'End','hold':'Insert','side':'PgDn','front':'[','device':']'}
+MODULAR=set(FAMILIES)-{'short','launcher','gauss'}
 EFFECTS={
  'ZoomCamDispersion':'отклонение камеры в прицеле',
  'CamDispersion':'отклонение камеры от бедра',
@@ -71,14 +72,24 @@ class Kit:
     requires:str=''
     @property
     def field(self):
-        return self.slot in ('hold','side')
+        return self.slot in ('hold','side','device')
+    @property
+    def grams(self):
+        if self.group in CARRY:return 20
+        return {'top':160,'rear':240,'hold':90,'side':120,'front':190,
+                'device':110 if self.stat=='lamp' else 70}[self.slot]
+    @property
+    def effect(self):
+        if self.stat=='lamp':return 'белая подсветка перед игроком'
+        if self.stat=='dot':return 'красная метка на поверхности в центре экрана'
+        return f'{EFFECTS[self.stat]} {round(100*self.factor)-100:+d}%'
     @property
     def description(self):
         place='В поле и на базе' if self.field else 'Только на базе'
-        effect=f'{EFFECTS[self.stat]} {round(100*self.factor)-100:+d}%'
         note=' Требуется основание «Мост».' if self.requires else ''
+        if self.slot=='device':note=' Требуется крепление «Контур». Фонарь и ЛЦУ занимают одно место.'
         if self.group=='throw':note+=' Чехол расходуется вместе с предметом.'
-        return f'{place}. {KEYS[self.slot]} · {effect}.{note}'
+        return f'{place}. {KEYS[self.slot]} · {self.effect}.{note}'
 
 def catalog():
     parts={}
@@ -97,6 +108,11 @@ def catalog():
         else:
             add('grip','hold',hold+' «Тропа»',1800,'CamRelaxSpeed',1.08,1+extra)
         add('balance','side','Съёмный балансир «Вектор»',2100,'CamStepAngleHorz',0.92,3+extra,prefix+'rail')
+        if group in MODULAR:
+            front='Планка' if group=='pistol' else 'Модульное цевьё'
+            add('front','front',front+' «Контур»',2600,'CamMaxAngleHorz',0.95,2+extra)
+            add('lamp','device','Фонарь «Луч»',1650,'lamp',1,2+extra,prefix+'front')
+            add('dot','device','ЛЦУ «Искра»',2450,'dot',1,3+extra,prefix+'front')
     for group,(label,name,price,shops) in CARRY.items():
         parts['lz_fit_'+group+'_case']=Kit(group,'hold',name+' · '+label,price,'weight',0.88,1,shops)
     return parts
@@ -109,7 +125,7 @@ def generate(roster):
     for key,p in PARTS.items():
         req=f',requires="{p.requires}"' if p.requires else ''
         rows.append(f'    {key}={{group="{p.group}",slot="{p.slot}",stat="{p.stat}",'
-                    f'factor={p.factor},field={str(p.field).lower()}{req}}},')
+                    f'factor={p.factor},field={str(p.field).lower()},cost={p.cost},grams={p.grams},rank={p.rank}{req}}},')
     rows+=['}','slots={']
     for group in LABELS:
         blocks=[]

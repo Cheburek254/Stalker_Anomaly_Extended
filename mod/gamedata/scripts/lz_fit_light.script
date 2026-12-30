@@ -1,0 +1,63 @@
+-- One light per client. Only the active weapon can illuminate a surface.
+local light,disabled
+local function hide()
+    if light and light.enabled then light.enabled=false end
+end
+
+function reset()
+    pcall(hide)
+    light,disabled=nil,false
+end
+
+local function draw(actor)
+    local obj=actor and actor:alive() and actor:active_item()
+    local group=obj and lz_fittings.groups[obj:section()]
+    local slot=group and lz_fittings.slots[group].device
+    if not slot then return hide() end
+    local state=se_load_var(obj:id(),nil,"lz_fittings")
+    if not state then return hide() end
+    local mode
+    for _,k in ipairs(slot) do
+        local p=lz_fittings.parts[k]
+        if state[k] and state[k].active and state[p.requires] and state[p.requires].active then
+            mode=p.stat
+            break
+        end
+    end
+    if not mode then return hide() end
+    local dot=mode=="dot"
+    local hit=level.get_target_dist()
+    if dot and (not hit or hit<0.2 or hit>35) then return hide() end
+    local cam=device()
+    local distance=dot and hit-0.035 or math.min(1.7,math.max(0.1,(hit or 2)-0.2))
+    if not light then
+        light=script_light()
+        light.shadow=false
+        light.volumetric=false
+    end
+    light.color=dot and GetARGB(255,255,12,8) or GetARGB(255,255,245,219)
+    light.range=dot and 0.075 or 6
+    local pos=vector()
+    pos:mad(cam.cam_pos,cam.cam_dir,distance)
+    light:set_position(pos)
+    light:set_direction(cam.cam_dir)
+    light.enabled=true
+    light:update()
+end
+
+function tick()
+    if disabled then return end
+    local ok,err=pcall(draw,db.actor)
+    if not ok then
+        reset()
+        disabled=true
+        printf("[Living Zone] auxiliary light disabled: %s",tostring(err))
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_update",tick)
+    RegisterScriptCallback("actor_on_net_destroy",reset)
+    RegisterScriptCallback("actor_on_before_death",reset)
+    RegisterScriptCallback("load_state",reset)
+end

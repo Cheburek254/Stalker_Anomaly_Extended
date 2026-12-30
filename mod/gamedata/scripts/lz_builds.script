@@ -1,0 +1,107 @@
+-- Drafts contain slot -> part identifiers only, never item ownership.
+local function copy(t)
+    local result={}
+    for k,v in pairs(t) do result[k]=v end
+    return result
+end
+
+function slots(gun)
+    local group=lz_fittings.groups[gun:section()]
+    local result={}
+    for _,slot in ipairs({"top","rear","hold","side","front","device"}) do
+        if lz_fittings.slots[group][slot] then result[#result+1]=slot end
+    end
+    return result
+end
+
+function online(region)
+    return level.present() and db.actor and db.actor:alive() and
+        not region:find("underground",1,true) and not region:match("^l%d+u")
+        and region~="labx8" and region~="jupiter_underground" and region~="l12u_control_monolith"
+end
+
+function weapons()
+    local list={}
+    db.actor:iterate_inventory(function(_,obj)
+        if lz_bench.compatible(obj) then list[#list+1]=obj:id() end
+    end,nil)
+    table.sort(list)
+    return list
+end
+
+function save(gun,number,plan)
+    if not lz_bench.valid(gun,plan) or (number~=1 and number~=2) then return false,"incompatible" end
+    local data=alife_storage_manager.get_state()
+    data.lz_presets=data.lz_presets or {}
+    data.lz_presets[lz_fittings.groups[gun:section()]..number]=copy(plan)
+    return true,"saved"
+end
+
+function load(gun,number)
+    local records=alife_storage_manager.get_state().lz_presets
+    local plan=records and records[lz_fittings.groups[gun:section()]..number]
+    if plan and lz_bench.valid(gun,plan) then return copy(plan) end
+end
+
+function next_option(gun,plan,slot)
+    local keys=lz_fittings.slots[lz_fittings.groups[gun:section()]][slot]
+    if not keys then return nil,"incompatible" end
+    local result=copy(plan)
+    local index=0
+    for i,k in ipairs(keys) do if k==plan[slot] then index=i end end
+    result[slot]=keys[index+1]
+    local ok,reason=lz_bench.valid(gun,result)
+    if not ok then
+        if slot=="top" or slot=="front" then return nil,"occupied" end
+        return nil,reason
+    end
+    return result
+end
+
+function quote(gun,plan)
+    if not lz_bench.valid(gun,plan) then return nil end
+    local day,region=lz_wallet.get_day(),level.name()
+    local installed=se_load_var(gun:id(),nil,"lz_fittings") or {}
+    local loose={}
+    db.actor:iterate_inventory(function(_,obj)
+        local k=obj:section()
+        if lz_fittings.parts[k] and not loose[k] then loose[k]=obj:id() end
+    end,nil)
+    local q={day=day,id=gun:id(),region=region,ticket=lz_core.ticket(),missing={},loose=loose,
+             status={},full=0,subtotal=0,grams=0,prices={},due=day+1}
+    local keys={gun:section()}
+    for _,slot in ipairs(slots(gun)) do
+        local k=plan[slot]
+        if k then
+            local p=lz_fittings.parts[k]
+            local price=math.max(1,math.floor(p.cost*lz_market.regional(region,day,k)+0.5))
+            q.prices[k]=price
+            q.full=q.full+price
+            q.grams=q.grams+p.grams
+            if installed[k] then q.status[k]=installed[k].active and "active" or "owned"
+            elseif loose[k] then q.status[k]="bag"
+            else
+                q.status[k]="missing"
+                q.missing[#q.missing+1]=k
+                q.subtotal=q.subtotal+price
+                q.due=math.max(q.due,day+math.ceil(p.rank/2))
+            end
+            keys[#keys+1]=k.."="..q.status[k]
+        end
+    end
+    q.fee=math.ceil(q.subtotal*15/100)
+    q.total=q.subtotal+q.fee
+    q.signature=table.concat(keys,"|")
+    return q
+end
+
+-- Loose objects are consumed individually. Switching already installed parts
+-- is one atomic operation, including switching both pieces of a dependent pair.
+function install(gun,plan,slot)
+    local q=quote(gun,plan)
+    local k=q and plan[slot]
+    local id=q and k and q.loose[k]
+    local item=id and level.object_by_id(id)
+    if not item or item:section()~=k or q.status[k]~="bag" then return false,"missing" end
+    return lz_bench.change(gun,k,item)
+end

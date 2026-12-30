@@ -1,11 +1,11 @@
 -- Tool-free fittings. Stock attachments and Anomaly technician work stay native.
-local order={"top","rear","hold","side"}
+local order={"top","rear","hold","side","front","device"}
 
 local function message(key,part)
     local text=game.translate_string("st_lz_bench_"..key)
     if part then text=text.." "..game.translate_string("st_"..part) end
     actor_menu.set_msg(1,text,4)
-    return key=="base" or key=="on" or key=="off",key
+    return key=="base" or key=="on" or key=="off" or key=="applied" or key=="returned",key
 end
 
 local function personal(box)
@@ -48,6 +48,7 @@ end
 -- If an upgrade or the engine restored a different value, adopt that baseline.
 local function apply(gun,key,active,previous)
     local spec=lz_fittings.parts[key]
+    if spec.slot=="device" then return {active=active},function() end end
     local carry=spec.stat=="weight"
     local w=carry and gun or gun:cast_Weapon()
     local get,set
@@ -56,7 +57,7 @@ local function apply(gun,key,active,previous)
     local current=get(w)
     assert(current and current>0)
     local base=current
-    if previous and math.abs(current-previous.last)<0.000001 then base=previous.base end
+    if previous and previous.last and math.abs(current-previous.last)<0.000001 then base=previous.base end
     local target=active and base*spec.factor or base
     local function undo() set(w,current) end
     local ok,actual=pcall(function()
@@ -69,51 +70,106 @@ local function apply(gun,key,active,previous)
     return {active=active,base=base,last=actual},undo
 end
 
-function change(gun,key,kit)
-    local part=lz_fittings.parts[key]
-    if not part or not owned(gun) or not compatible(gun,key) then return message("incompatible") end
-    if kit and (not owned(kit) or kit:section()~=key) then return message("failed") end
-    if not part.field and not at_base() then return message("far") end
+function current(gun)
+    local result={}
+    for k,v in pairs(se_load_var(gun:id(),nil,"lz_fittings") or {}) do
+        if v.active and compatible(gun,k) then result[lz_fittings.parts[k].slot]=k end
+    end
+    return result
+end
+
+function valid(gun,plan)
+    if not owned(gun) or not compatible(gun) or type(plan)~="table" then return false,"incompatible" end
+    for slot,k in pairs(plan) do
+        local p=lz_fittings.parts[k]
+        if not p or p.slot~=slot or not compatible(gun,k) then return false,"incompatible" end
+        if p.requires and plan[lz_fittings.parts[p.requires].slot]~=p.requires then
+            return false,slot=="device" and "front" or "requires"
+        end
+    end
+    return true
+end
+
+-- Check the whole transition before any MT setter, including dependent slots.
+-- Only one physical item can cross the inventory boundary per transaction.
+local function transact(gun,plan,kit,detach)
+    local ok,reason=valid(gun,plan)
+    if not ok then return false,reason end
     local id=gun:id()
     local old=se_load_var(id,nil,"lz_fittings")
-    local previous=old and old[key]
-    if kit and previous then return message("already") end
-    if not kit and not previous then return message("missing") end
-    local active=not (previous and previous.active)
-    if active and part.requires and not (old and old[part.requires] and old[part.requires].active) then
-        return message("requires")
-    end
+    local previous=current(gun)
     local new={}
     for k,v in pairs(old or {}) do new[k]=v end
+    if kit then
+        local k=kit:section()
+        local p=lz_fittings.parts[k]
+        if not p or not owned(kit) or plan[p.slot]~=k then return false,"failed" end
+        if new[k] then return false,"already" end
+    end
+    if detach and (not new[detach] or not compatible(gun,detach)) then return false,"missing" end
+    local function blocked(k)
+        return k and not lz_fittings.parts[k].field and not at_base()
+    end
+    if blocked(detach) then return false,"far" end
+    for _,slot in ipairs(order) do
+        local a,b=previous[slot],plan[slot]
+        if a~=b and (blocked(a) or blocked(b)) then return false,"far" end
+        if b and not new[b] and not (kit and kit:section()==b) then return false,"missing" end
+    end
     local undo={}
     local function update(k,on)
         local record,revert=apply(gun,k,on,new[k])
         undo[#undo+1]=revert
         new[k]=record
     end
-    local replacing
-    for _,k in ipairs(lz_fittings.slots[part.group][part.slot]) do
-        if new[k] and new[k].active then replacing=k end
-    end
-    if replacing then
-        for k,r in pairs(new) do
-            local spec=lz_fittings.parts[k]
-            if r.active and spec and spec.requires==replacing then return message("occupied") end
-        end
-    end
     local success=pcall(function()
-        if replacing and replacing~=key then update(replacing,false) end
-        update(key,active)
+        for i=#order,1,-1 do
+            local slot=order[i]
+            local k=previous[slot]
+            if k and k~=plan[slot] then update(k,false) end
+        end
+        for _,slot in ipairs(order) do
+            local k=plan[slot]
+            if k and k~=previous[slot] then update(k,true) end
+        end
+        if detach then new[detach]=nil end
         se_save_var(id,nil,"lz_fittings",new)
         assert(se_load_var(id,nil,"lz_fittings")==new)
         if kit then assert(alife_release(kit)) end
+        if detach then assert(alife_create(detach,db.actor,true)) end
     end)
     if not success then
         for i=#undo,1,-1 do pcall(undo[i]) end
         se_save_var(id,nil,"lz_fittings",old)
-        return message("failed")
+        return false,"failed"
     end
-    lz_fit_visual.sync(gun,new)
+    pcall(lz_fit_visual.sync,gun,new)
+    return true,detach and "returned" or "applied"
+end
+
+function configure(gun,plan)
+    return transact(gun,plan)
+end
+
+function remove(gun,k)
+    if not k or not owned(gun) or not compatible(gun,k) then return false,"incompatible" end
+    local plan=current(gun)
+    local slot=lz_fittings.parts[k].slot
+    if plan[slot]==k then plan[slot]=nil end
+    if not valid(gun,plan) then return false,"occupied" end
+    return transact(gun,plan,nil,k)
+end
+
+function change(gun,key,kit)
+    if not key or not owned(gun) or not compatible(gun,key) then return message("incompatible") end
+    local slot=lz_fittings.parts[key].slot
+    local plan=current(gun)
+    local active=plan[slot]~=key
+    if not active and kit then return message("already") end
+    plan[slot]=active and key or nil
+    if (slot=="top" or slot=="front") and not valid(gun,plan) then return message("occupied") end
+    local ok,reason=transact(gun,plan,kit)
+    if not ok then return message(reason) end
     return message(active and "on" or "off",key)
 end
 
@@ -179,6 +235,8 @@ function install()
                         or dik==DIK_keys.DIK_END and "rear"
                         or dik==DIK_keys.DIK_INSERT and "hold"
                         or dik==DIK_keys.DIK_NEXT and "side"
+                        or dik==DIK_keys.DIK_LBRACKET and "front"
+                        or dik==DIK_keys.DIK_RBRACKET and "device"
                     if slot or dik==DIK_keys.DIK_PRIOR then
                         local _,_,gun=self.CC.actor_bag:GetCell_Focused()
                         if compatible(gun) then
@@ -195,7 +253,26 @@ function install()
     if db.actor.iterate_inventory then db.actor:iterate_inventory(function(_,it) restore(it) end,nil) end
 end
 
+-- A small share of NPC weapons carry a recoverable kit. Never rewrite a
+-- weapon already inspected, stripped or customized. No global RNG changes.
+function trophies(npc)
+    if not npc or npc==db.actor then return end
+    npc:iterate_inventory(function(_,gun)
+        if not compatible(gun) then return end
+        local group=lz_fittings.groups[gun:section()]
+        local slots=lz_fittings.slots[group]
+        if not slots.top or not gun:parent() or gun:parent():id()~=npc:id() then return end
+        local id=gun:id()
+        if not alife_object(id) or se_load_var(id,nil,"lz_fittings") then return end
+        local roll=(id*37+npc:id()*53)%100
+        if roll>=12 then return end
+        local part=roll<7 and slots.hold[1] or roll<10 and slots.rear[1] or slots.top[1]
+        se_save_var(id,nil,"lz_fittings",{[part]={active=true}})
+    end,nil)
+end
+
 function on_game_start()
+    RegisterScriptCallback("npc_on_death_callback",trophies)
     RegisterScriptCallback("actor_on_first_update",install)
     RegisterScriptCallback("actor_on_item_take",restore)
     RegisterScriptCallback("actor_on_weapon_raise",restore)

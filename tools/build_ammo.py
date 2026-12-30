@@ -106,10 +106,11 @@ def generate(game, scripts=None):
         string('st_lz_family_'+group,label)
     for key,part in PARTS.items():
         string('st_'+key,part.name)
-        string('st_'+key+'_desc',part.description+' Перетащите на совместимый предмет в рюкзаке. Комплект закрепится за ним. PgUp показывает группу и установленные детали.')
+        string('st_'+key+'_desc',part.description+' Перетащите на совместимый предмет в рюкзаке. Снять комплект можно в оружейной КПК. PgUp показывает группу и установленные детали.')
+        string('st_'+key+'_effect',part.effect)
         lines+=['',f'[{key}]:prt_i_ammo',f'inv_name = st_{key}',f'inv_name_short = st_{key}',
                 f'description = st_{key}_desc',f'cost = {part.cost}',
-                'inv_weight = '+('0.02' if part.group in fittings.CARRY else '0.2')]
+                f'inv_weight = {part.grams/1000:g}']
     for group in ('guns','upgrades'):
         for sec,w in report[group].items():
             fields=[]
@@ -136,7 +137,10 @@ def generate(game, scripts=None):
         'far':'Для этой детали подойдите к базе. Откройте личный тайник и нажмите Home для привязки.',
         'incompatible':'Несовместимый комплект. Наведите курсор на оружие и нажмите PgUp для проверки группы.',
         'requires':'Сначала установите модульное основание «Мост» на базе.',
-        'occupied':'Сначала снимите балансир клавишей PgDn.',
+        'occupied':'Сначала отключите зависимую деталь.',
+        'front':'Сначала установите крепление «Контур» на базе.',
+        'returned':'Деталь возвращена в рюкзак.',
+        'applied':'Сборка применена.',
         'default':'Штатная комплектация',
         'failed':'Не удалось изменить оружие. Проверьте версию MT.',
         'missing':'Сначала перетащите комплект на оружие в рюкзаке.',
@@ -144,6 +148,29 @@ def generate(game, scripts=None):
         'on':'Установлено',
         'off':'Возвращена штатная деталь вместо'
     }.items():string('st_lz_bench_'+k,msg)
+    string('st_lz_armory','Оружейная')
+    for k,msg in {
+        'prev':'< Оружие','next':'Оружие >','bank':'Пресет','save':'Запомнить','load':'Загрузить',
+        'slot':'Слот >','variant':'Вариант >','install':'Поставить','remove':'В рюкзак',
+        'apply':'Применить','buy':'Заказать','confirm':'Подтвердить','cancel':'Отмена',
+        'collect':'Получить','refresh':'Сбросить','stock':'Штатно','bag':'Рюкзак',
+        'owned':'Закреплено','active':'Установлено','missing':'Купить','current':'Сейчас',
+        'draft':'Проект','weight':'Масса деталей','sum':'Стоимость','bill':'Не хватает',
+        'fee':'Доставка','day':'День','due':'Выдача с дня','account':'Счёт',
+        'top':'Верх','rear':'Упор','hold':'Хват','front':'Крепление','side':'Балансир','device':'Свет',
+        'empty':'Нет заказа.','none':'Нет совместимого оружия в рюкзаке.',
+        'saved':'Пресет сохранён для этой группы оружия.','absent':'Этот пресет пока пуст.',
+        'loaded':'Пресет загружен для примерки.','changed':'Состав или цена изменились. Обновите расчёт.',
+        'funds':'Недостаточно электронных рублей.','offline':'Нет связи с поставщиком.',
+        'ordered':'Заказ оплачен. Получите его у личной базы.','early':'Заказ ещё в пути.',
+        'partial':'Часть заказа осталась на выдаче. Повторите получение.',
+        'collected':'Детали получены в рюкзак.','question':'Списать со счёта',
+        'delivery':'На выдаче или в пути','loose':'Сначала поставьте детали из рюкзака по одной.',
+        'tip':'Вариант меняет проект. «Применить» переключает уже закреплённые детали.',
+        'remove_tip':'Вернуть выбранную деталь в рюкзак?',
+        'save_tip':'Перезаписать выбранный пресет?',
+        'installed':'Комплект установлен.','available':'Все детали уже есть.',
+    }.items():string('st_lz_work_'+k,msg)
     ET.indent(text)
     files['text/rus/st_lz_arsenal.xml']=ET.tostring(text,encoding='windows-1251',xml_declaration=True)+b'\n'
     distributed=set()

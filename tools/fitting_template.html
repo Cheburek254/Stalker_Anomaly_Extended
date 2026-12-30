@@ -16,7 +16,7 @@ output{font-weight:bold;font-size:19px}summary{font-weight:600}code{color:#c4d6c
 @media(max-width:700px){.grid{grid-template-columns:1fr}section,details,article{padding:13px}main{margin-top:15px}}
 </style></head>
 <body><main>
-<header><small>Living Zone · 0.15 / Оружейная</small><a href="ammo.html">Сравнить патроны →</a></header>
+<header><small>Living Zone · 0.16 / Оружейная</small><a href="ammo.html">Сравнить патроны →</a></header>
 <h1>Подбор деталей</h1>
 <p id="count"></p>
 <section><div class="line"><label>Группа<select id="family"><option value="">Все группы</option></select></label>
@@ -24,12 +24,18 @@ output{font-weight:bold;font-size:19px}summary{font-weight:600}code{color:#c4d6c
 <label class="wide">Вариант<select id="gun"></select></label></div>
 <p id="notice"></p>
 <div class="line"><output id="total" aria-live="polite"></output><button id="reset">Вернуть штатные детали</button></div>
+<p id="quote"></p>
+<div class="line"><button id="saveA">Запомнить A</button><button id="loadA">Загрузить A</button><button id="saveB">Запомнить B</button><button id="loadB">Загрузить B</button></div>
+<p id="comparison" aria-live="polite"></p>
+<details><summary>Штатные обвесы Anomaly</summary><p id="native"></p>
+<p>Показаны прицелы из списка scopes и съёмные устройства со статусом 2 в базовом конфиге. Модификации у техника могут изменить совместимость. Эти предметы не входят в расчёт КПК.</p></details>
 </section>
 <div class="grid" id="kits"></div>
 <details open><summary>Как пользоваться в игре</summary>
 <p>Открой личный тайник из рюкзака и нажми Home для привязки базы. Оставь в нём вещь. Перетащи комплект на оружие в рюкзаке. В радиусе четырёх метров от базы можно менять все детали без инструментов.</p>
 <p>Наведи курсор на оружие в рюкзаке. PgUp показывает группу и активные детали. Home перебирает верхние детали и штатный вариант, End меняет заднюю деталь, Insert переключает рукоять или чехол, PgDn — балансир. Для смены основания сначала сними балансир.</p>
-<p>Тут можно примерить детали без покупки. Цена рассчитана по базовым ценам выбранных комплектов. В игре она зависит от торговца и региона. Указана минимальная ступень поставки. Наличие товара случайно.</p></details>
+<p>Клавиши [ и ] переключают «Контур» и установленный на него фонарь или ЛЦУ. В КПК открой «Оружейную», выбери слот и вариант. Заказ оплачивается электронными рублями. У базы нажми «Получить» и установи детали из рюкзака по одной. «Применить» переключает ранее установленные комплекты.</p>
+<p>В этом справочнике отмечай уже имеющиеся детали для расчёта заказа. Цены здесь базовые. В игре учитывается регион. Пресеты справочника хранятся отдельно от сохранений игры, в браузере, если доступно локальное хранилище.</p></details>
 <details><summary>Модели в руках и в мире</summary><div id="models"></div>
 <p>Для пар с костью priklad подсчитаны вершины, прямо привязанные к ней. При нуле простого скрытия этой кости может быть недостаточно. На штатных моделях новые детали меняют характеристики. Для визуальной замены нужны подготовленные модели с отдельными костями Living Zone.</p></details>
 </main><script>
@@ -37,6 +43,25 @@ const data=/*DATA*/
 const $=id=>document.getElementById(id)
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
 const chosen=new Map()
+const inventory=new Set(),cache=new Map()
+const price=n=>n.toLocaleString('ru-RU')+' ₽'
+const sum=(list,field)=>list.reduce((v,k)=>v+k[field],0)
+function memory(group,bank,list){
+ const key='lz16-'+group+'-'+bank
+ if(list){
+  cache.set(key,list)
+  try{localStorage.setItem(key,JSON.stringify(list))}catch(e){}
+ }
+ if(!cache.has(key)){
+  try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a))cache.set(key,a)}catch(e){}
+ }
+ const ids=cache.get(key)
+ if(!ids)return null
+ const parts=data.kits.filter(k=>k.group===group&&ids.includes(k.id))
+ if(parts.length!==ids.length||new Set(parts.map(k=>k.slot)).size!==ids.length||
+     parts.some(k=>k.needs&&!ids.includes(k.needs)))return null
+ return parts
+}
 $('count').textContent=data.rows.length+' переносные секции · '+Object.keys(data.groups).length+' групп · '+data.kits.length+' комплектов'
 for(const [k,v] of Object.entries(data.groups))$('family').add(new Option(v,k))
 function render(){
@@ -44,19 +69,35 @@ function render(){
  const grid=$('kits'),models=$('models')
  grid.replaceChildren();models.replaceChildren()
  $('notice').textContent=row?data.groups[row.group]+' · '+row.sec:'Совпадений нет. Измени запрос или группу.'
- $('total').textContent='Выбрано '+chosen.size+' · '+[...chosen.values()].reduce((s,p)=>s+p.cost,0).toLocaleString('ru-RU')+' ₽'
+ const parts=[...chosen.values()],missing=parts.filter(k=>!inventory.has(k.id))
+ const due=sum(missing,'cost'),fee=Math.ceil(due*15/100)
+ $('total').textContent='Выбрано '+chosen.size+' · '+sum(parts,'grams')+' г · '+price(sum(parts,'cost'))
+ $('quote').textContent=missing.length?'Купить '+missing.length+' шт. за '+price(due)+' + доставка '+price(fee)+' = '+price(due+fee)+' · через '+Math.ceil(Math.max(...missing.map(k=>k.rank))/2)+' игр. дн.':'Недостающих деталей нет'
+ $('native').textContent=row?.native.join(' / ')||'Для этой секции в базовом списке нет съёмных устройств.'
+ const compare=[]
+ for(const bank of ['A','B']){
+  const saved=row&&memory(row.group,bank)
+  $('save'+bank).disabled=!row
+  $('load'+bank).disabled=!saved
+  $('save'+bank).onclick=()=>{memory(row.group,bank,parts.map(k=>k.id));render()}
+  $('load'+bank).onclick=()=>{chosen.clear();for(const k of saved)chosen.set(k.slot,k);render()}
+  compare.push(saved?bank+' · '+sum(saved,'grams')+' г · '+price(sum(saved,'cost')):bank+' · пусто')
+ }
+ $('comparison').textContent=compare.join('     /     ')
  if(!row)return
  for(const kit of data.kits.filter(p=>p.group===row.group)){
   const active=chosen.get(kit.slot)===kit
-  const blocked=kit.needs&&chosen.get('top')?.id!==kit.needs
-  const lock=kit.slot==='top'&&chosen.has('side')
+  const blocked=kit.needs&&!parts.some(k=>k.id===kit.needs)
+  const lock=parts.some(k=>k.needs&&k.needs===chosen.get(kit.slot)?.id)
   const box=node('article',''),info=node('div',''),bar=node('div','')
   bar.className='line';if(active)box.className='selected'
   info.append(node('small',data.keys[kit.slot]+' / Поставка '+kit.rank),node('h2',kit.name),node('p',kit.desc),node('p',kit.shops.join(' · ')))
-  const btn=node('button',lock?'Сними балансир':blocked?'Нужен «Мост»':active?'Снять':'Установить')
+  const btn=node('button',lock?(kit.slot==='top'?'Сними балансир':'Сними прибор'):blocked?(kit.slot==='device'?'Нужен «Контур»':'Нужен «Мост»'):active?'Снять':'Установить')
   btn.disabled=!!(lock||blocked)
   btn.onclick=()=>{if(active)chosen.delete(kit.slot);else chosen.set(kit.slot,kit);render()}
-  bar.append(node('b',kit.cost.toLocaleString('ru-RU')+' ₽'),btn)
+  const own=node('button',inventory.has(kit.id)?'✓ Уже есть':'Отметить в наличии')
+  own.onclick=()=>{if(inventory.has(kit.id))inventory.delete(kit.id);else inventory.add(kit.id);render()}
+  bar.append(node('b',price(kit.cost)+' · '+kit.grams+' г'),own,btn)
   box.append(info,bar);grid.append(box)
  }
  for(const [k,label] of [['hud','В руках'],['world','В мире']]){

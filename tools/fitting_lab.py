@@ -102,7 +102,14 @@ def inspect(game,meshes):
         for slot in ft.KEYS:
             keys={k for k,p in ft.PARTS.items() if p.group==group and p.slot==slot}
             if keys and keys|{'lz_default_'+slot}<=both:ready.append(slot)
-        rows.append(dict(sec=sec,title=titles.get(read(sec,'inv_name'),sec),group=group,
+        native=[]
+        def display(key):return titles.get(read(key,'inv_name'),key)
+        optics=[x.strip() for x in (read(sec,'scopes') or '').split(',') if x.strip()]
+        if optics:native.append('Прицелы — '+', '.join(display(k) for k in optics))
+        for field,label in (('silencer','Глушитель'),('grenade_launcher','Подствольник')):
+            addon=read(sec,field+'_name')
+            if addon and read(sec,field+'_status')=='2':native.append(label+' — '+display(addon))
+        rows.append(dict(sec=sec,title=titles.get(read(sec,'inv_name'),sec),group=group,native=native,
                          hud=hud,world=world,ready=ready))
     shops={'duty':'Долг','freedom':'Свобода','mercenary':'Наёмники','military':'Военные',
            'csky_spore':'Спора','stalker_sidorovich':'Сидорович','stalker_owl':'Сыч'}
@@ -111,7 +118,7 @@ def inspect(game,meshes):
         sellers=[title for shop,title in shops.items() if shop=='stalker_owl' or
                  (shop in p.shops.split() and (shop!='stalker_sidorovich' or p.rank<=2))]
         kits.append(dict(id=key,group=p.group,slot=p.slot,name=p.name,desc=p.description,
-                         cost=p.cost,rank=p.rank,shops=sellers,needs=p.requires))
+                         cost=p.cost,grams=p.grams,rank=p.rank,shops=sellers,needs=p.requires))
     return dict(rows=rows,models=models,weights=weights,kits=kits,groups=ft.LABELS,keys=ft.KEYS)
 
 def render(report):

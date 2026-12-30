@@ -50,7 +50,9 @@ class Runtime(unittest.TestCase):
             db.actor.position=noop
             function UIInventory:UpdateCharacter() end
             pda_dynamic_tabs={register=function(caption,fn,after)
-                assert(caption=="st_lz_finance" and after=="eptTasks")
+                assert(after=="eptTasks")
+                if caption=="st_lz_armory" then return "ept_dynamic_2" end
+                assert(caption=="st_lz_finance")
                 return "ept_dynamic_1"
             end}
         """)
