@@ -148,6 +148,7 @@ function command(s,side,op,arg)
     end
     if op=="join" or op=="deal" then return lz_bazaar.player(s,side,op,arg) end
     if op=="direct" or op=="service" then return facility(s,side,op,arg) end
+    if s.facility and lz_depot.command(s,side,op,arg) then return true end
     return lz_home_shop.command(s,side,op,arg)
 end
 function tick(s)
@@ -157,4 +158,5 @@ function tick(s)
         for _,id in ipairs(e.order) do cycle(s,id,e.sites[id]) end
     end
     lz_home_shop.tick(s)
+    if s.facility then lz_depot.tick(s) end
 end

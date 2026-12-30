@@ -1,0 +1,206 @@
+-- Industrial stores contain counted supplies, never copies of game objects.
+local goods={ammo=880,food=630,meds=1280,raw=370,herbs=440}
+local function whole(n) return type(n)=="number" and n>=1 and n<=12 and n==math.floor(n) end
+function enable(s,post)
+    assert(not s.facility and s.industry.enterprise and s.industry.sites[post])
+    s.facility={post=post,bins={},fuel=12,parts=12,hire=0,freight=0,loss=0,claims=0,
+        arrivals=0,serial=1,escrow=0,starts=0,supplier=0,restocked=0,
+        next_supply=(math.floor(s.hour/168)+1)*168}
+end
+function bin(s,id)
+    local e=s.industry.enterprise
+    if not e.keys[id] then return end
+    local b=s.facility.bins
+    b[id]=b[id] or {raw=0,herbs=0,food=0,ammo=0,meds=0}
+    return b[id]
+end
+function open(s,side,id)
+    local a=s.facility
+    local w=s.industry.enterprise.home
+    if a.locked or (a.cuts and a.cuts[id or (w and w.id)]) then return false end
+    local gate=s.industry.plants[side].gate
+    if not gate then return true end
+    if s.roads then return lz_roads.clear(s,side,gate) end
+    return lz_factions.passable(s,side,gate)
+end
+function quote(s,side,k,tier,retail)
+    if not goods[k] or (tier~=1 and tier~=2) then return end
+    local q=lz_home_shop.offer(s,side,k,tier)
+    if not q then return end
+    local a=s.facility
+    q.retail=retail or goods[k]
+    q.collection=k=="meds" and 880 or 350
+    q.fuel=75
+    q.service=math.ceil((300+lz_bazaar.base("parts"))/6)
+    q.cost=q.collection+q.fuel+q.service+100
+    q.margin=q.price+(q.n-q.accepted)*q.retail-q.cost
+    q.capital=(tier==1 and 12000 or 20500)+2*lz_bazaar.base("parts")+2500
+    if tier==2 then q.capital=q.capital+lz_bazaar.base("parts")+2*lz_bazaar.base("binder") end
+    q.batches=q.margin>0 and math.ceil(q.capital/q.margin) or 0
+    q.access=open(s,side) and (k=="meds" or s.posts[a.post].stock>=2)
+    return q
+end
+local function fee(s,n)
+    local u=s.industry.player
+    if u.cash<n then return false end
+    u.cash,s.workshop=u.cash-n,s.workshop+n
+    return true
+end
+local function hire(s,side,id)
+    local a=s.facility
+    local p=s.posts[a.post]
+    local site=s.industry.sites[a.post]
+    if a.collector or not bin(s,id) or not open(s,side,id) or a.blocked_site or p.stock<2 or site.held>0
+        or not lz_factions.passable(s,side,a.post) or not fee(s,350) then return false end
+    p.stock=p.stock-2
+    site.held=2
+    a.collector={id=id,side=side,eta=s.hour+12,kind=site.kind}
+    a.hire=a.hire+350
+    return true
+end
+function freight(s,from,to,k,n,insured)
+    local a=s.facility
+    if not whole(n) or not goods[k] or type(insured)~="boolean" or not from or not to
+        or from==to or not bin(s,from) or not bin(s,to) then return end
+    local value=goods[k]*n
+    local cover=insured and math.floor(value*.7) or 0
+    return {fee=250+40*n+math.ceil(cover*.2),cover=cover,eta=s.hour+24}
+end
+local function send(s,side,o)
+    local a=s.facility
+    if type(o)~="table" or a.ship then return false end
+    local q=freight(s,o.from,o.to,o.item,o.n,o.insured)
+    if not q or not open(s,side,o.from) or not open(s,side,o.to) then return false end
+    local b=bin(s,o.from)
+    local dealer=s.industry.enterprise.market
+    if b[o.item]<o.n or dealer.cash<q.cover or not fee(s,q.fee) then return false end
+    b[o.item]=b[o.item]-o.n
+    dealer.cash=dealer.cash-q.cover
+    a.freight=a.freight+q.fee
+    a.ship={id=a.serial,from=o.from,to=o.to,item=o.item,n=o.n,side=side,eta=q.eta,cover=q.cover}
+    a.serial=a.serial+1
+    return true
+end
+function command(s,side,op,arg)
+    local a=s.facility
+    local e,u=s.industry.enterprise,s.industry.player
+    local w=e.home
+    if op=="ship" then return send(s,side,arg) end
+    if op=="hire" then return hire(s,side,arg) end
+    if op=="deposit" or op=="take" then
+        if type(arg)~="table" or not whole(arg.n) or not goods[arg.item] then return false end
+        local b=bin(s,arg.id)
+        if not b then return false end
+        local from,to=u,b
+        if op=="take" then from,to=b,u end
+        local k=arg.item
+        if (from[k] or 0)<arg.n then return false end
+        from[k],to[k]=from[k]-arg.n,(to[k] or 0)+arg.n
+        return true
+    end
+    if not w or not e.keys[w.id] then return false end
+    if op=="fuel_order" or op=="service_order" then
+        local fuel=op=="fuel_order"
+        local k=fuel and "fuel" or "parts"
+        if not open(s,side) or a[k]<1 then return false end
+        if fuel then
+            if not w.power or w.power>6 or not fee(s,450) then return false end
+            w.power=w.power+6
+        else
+            if w.job or w.wear<6 or not fee(s,860) then return false end
+            w.wear=0
+        end
+        -- Earmark only the component cost of fulfilled orders for resupply.
+        a.supplier=a.supplier+(fuel and 450 or 560)
+        a.customer=side
+        a[k]=a[k]-1
+        return true
+    end
+    if op=="generator" then
+        if w.power or not fee(s,2500) then return false end
+        w.power=0
+    elseif op=="refuel" then
+        if not w.power or w.power>6 or (u.fuel or 0)<1 then return false end
+        u.fuel,w.power=u.fuel-1,w.power+6
+    elseif op=="queue" then
+        if a.queue or not w.power or type(arg)~="table" or not whole(arg.n) or
+            not lz_home_shop.offer(s,side,arg.item,w.level) or type(arg.contract)~="boolean"
+            or u.cash<100*arg.n then return false end
+        a.queue={side=side,k=arg.item,n=arg.n,contract=arg.contract}
+        a.escrow=100*arg.n
+        u.cash=u.cash-a.escrow
+    elseif op=="stop" and a.queue then
+        u.cash=u.cash+a.escrow
+        a.queue,a.escrow=nil,0
+    else return false end
+    return true
+end
+local function transport(s)
+    local a=s.facility
+    local u=s.industry.player
+    local t=a.collector
+    if t and s.hour>=t.eta then
+        local b=bin(s,t.id)
+        local done=b and not a.blocked_site and open(s,t.side,t.id) and lz_factions.passable(s,t.side,a.post)
+        if done or s.hour>=t.eta+24 then
+            local site=s.industry.sites[a.post]
+            if done then b[t.kind]=b[t.kind]+site.held
+            else
+                local p=s.posts[a.post]
+                p.stock=p.stock+site.held
+            end
+            site.held,a.collector=0,nil
+        end
+    end
+    local j=a.ship
+    if j and s.hour>=j.eta then
+        local b=bin(s,j.to)
+        local dealer=s.industry.enterprise.market
+        if b and open(s,j.side,j.from) and open(s,j.side,j.to) then
+            b[j.item]=b[j.item]+j.n
+            dealer.cash=dealer.cash+j.cover
+            a.arrivals=a.arrivals+1
+        elseif s.hour>=j.eta+24 then
+            u.cash=u.cash+j.cover
+            a.loss,a.claims=a.loss+1,a.claims+j.cover
+        else return end
+        a.ship=nil
+    end
+end
+local function replenish(s,a)
+    if s.hour<a.next_supply then return end
+    a.next_supply=(math.floor(s.hour/168)+1)*168
+    if not a.customer or not s.industry.link or not open(s,a.customer) then return end
+    for _,k in ipairs({"fuel","parts"}) do
+        local price=lz_bazaar.base(k)
+        local n=math.min(3,12-a[k],math.floor(math.min(s.workshop,a.supplier)/price))
+        local payment=n*price
+        s.workshop,a.supplier=s.workshop-payment,a.supplier-payment
+        s.industry.sellers=s.industry.sellers+payment
+        a[k],a.restocked=a[k]+n,a.restocked+n
+    end
+end
+function tick(s)
+    local a=s.facility
+    local w=s.industry.enterprise.home
+    local u=s.industry.player
+    replenish(s,a)
+    transport(s)
+    if not w then return end
+    local b=bin(s,w.id)
+    if not b then return end
+    for _,k in ipairs({"ammo","meds","food"}) do
+        b[k],w.box[k]=b[k]+w.box[k],0
+    end
+    local q=a.queue
+    if not q or w.job then return end
+    -- Only prepaid funds may be spent in the background.
+    local cash=u.cash
+    u.cash=100
+    local ok=lz_home_shop.command(s,q.side,q.contract and "contract" or "batch",q.k)
+    u.cash=cash
+    if ok then
+        q.n,a.escrow,a.starts=q.n-1,a.escrow-100,a.starts+1
+        if q.n==0 then a.queue=nil end
+    end
+end

@@ -23,9 +23,26 @@ function init(world,settings)
     lz_supply.add_shop(market,source,"l01_escape",0)
     lz_supply.add_item(market,shop,rounds,settings.ammo,settings.ammo.target)
     lz_supply.add_item(market,source,rounds,settings.ammo,300)
+    if settings.front then
+        lz_roads.enable(world)
+        local bypass="mar_smart_terrain_10_10"
+        assert(lz_factions.add_post(world,bypass,"perimeter",side,1,0,
+            {stalker=true,csky=true,ecolog=true}))
+        lz_roads.connect(world,side,source,shop,rounds,post,settings.bypass and bypass or nil)
+        for _,id in ipairs({"test_bandit","test_dolg","test_freedom","test_killer"}) do
+            assert(lz_roads.enroll(world,id,3))
+        end
+        assert(lz_roads.enroll(world,"test_stalker",1))
+        for _,id in ipairs({"test_army","test_monolith","test_greh"}) do
+            assert(lz_roads.enroll(world,id,4))
+        end
+        for _,id in ipairs({"test_ecolog","test_isg"}) do assert(lz_roads.enroll(world,id,5)) end
+        if settings.power then lz_depot.enable(world,post) end
+    end
     assert(lz_traders.accepts(desk,"cash","RUB"))
 end
 local function ship()
+    if run.world.roads then return end
     local m=run.world.market
     local q=lz_supply.plan(m,shop,rounds,{{source=source,open=true,freight=30,risk=10}})
     if q then
@@ -40,6 +57,10 @@ local function advance(hour)
     local w=s.industry.enterprise.home
     local paid=w and w.paid or 0
     s.industry.link=not (hour>168 and hour<=336)
+    -- Identical disruption schedule for paired runs: four ambush windows.
+    if c.cfg.front=="raid" and hour>=168 and hour<=672 and hour%168==0 then
+        lz_roads.battle(s,post)
+    end
     s.industry.enterprise.sites.mar_smart_terrain_5_8.reserved=hour<=72
     assert(act("advance",hour,true))
     if w then c.jobsPaid=c.jobsPaid+w.paid-paid end
@@ -152,6 +173,23 @@ local function factory(day,n)
         c.installed=day
     end
     local w=e.home
+    if s.facility then
+        local a=s.facility
+        local b=lz_depot.bin(s,w.id)
+        if b.ammo>0 then assert(command("take",{id=w.id,item="ammo",n=b.ammo})) end
+        if day==42 then return end
+        if not w.power and not command("generator") then return end
+        if w.power==0 and not command("fuel_order") then return end
+        if not w.job and w.wear==6 then command("service_order") end
+        if not w.job and w.level==1 and c.cfg.house==3 and u.cash>=18000 and need("parts",1) and need("binder",2) then
+            assert(command("upgrade"))
+        end
+        if not a.collector and b.raw<4 and day<=40 then command("hire",w.id) end
+        if not a.queue and day<=40 then
+            command("queue",{item="ammo",n=math.min(3,41-day),contract=false})
+        end
+        return
+    end
     if w.box.ammo>0 then assert(command("collect","ammo")) end
     if w.job then return end
     if c.cfg.house==3 and w.level==1 and u.cash>=18000 and need("parts",1) and need("binder",2) then
@@ -268,4 +306,14 @@ function finish_day()
         base=c.base,gear=c.gear,line=c.line,work=c.jobsPaid,paid=f.paid,arrears=lz_credit.arrears(c.credit,"family"),
         funds=balance,owed=f.total-f.paid,home=c.home or 0,loan=c.borrowed-c.returned,used=c.used,
         owner=s.posts[post].owner,alerts=c.alerts,hunts=c.hunts,stock=s.market.shops[shop].goods[rounds].stock}
+    if s.roads then
+        local row=c.history[day]
+        row.price=lz_supply.prices(s.market,shop,rounds)
+        row.closed=s.roads.closed
+        row.fights=s.roads.fights
+        row.batches=s.industry.enterprise.home and s.industry.enterprise.home.batches or 0
+        row.visits=s.roads.visits
+        row.arrivals=s.roads.arrivals
+        row.surcharge=s.market.shops[shop].goods[rounds].disruption or 0
+    end
 end

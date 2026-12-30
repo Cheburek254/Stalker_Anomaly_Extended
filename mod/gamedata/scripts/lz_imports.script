@@ -51,7 +51,7 @@ function resolve(s,side)
     local q=c.ship
     if not q or s.hour<q.eta then return end
     local f=s.teams[side]
-    local blocked=q.channel=="official" and c.gate and not lz_factions.passable(s,side,c.gate)
+    local blocked=q.channel=="official" and c.gate and not lz_factions.transit_open(s,side,c.gate)
     if blocked and s.hour<q.eta+24 then
         q.waiting=true
         return
@@ -89,7 +89,7 @@ function replenish(s,side)
     local c=d.plants[side]
     if c.mode=="local" or c.ship or c.kits>1 then return end
     if c.mode=="mixed" then
-        if not (c.gate and not lz_factions.passable(s,side,c.gate))
+        if not (c.gate and not lz_factions.transit_open(s,side,c.gate))
             and order(s,side,"official","hq") then return end
         order(s,side,"shadow","hq")
     else

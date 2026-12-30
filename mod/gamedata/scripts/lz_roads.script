@@ -1,0 +1,141 @@
+-- Shared waypoints. Routes are design links, not new level changers.
+points={
+    esc_smart_terrain_1_11={map="l01_escape",stalker=true,csky=true,ecolog=true},
+    mar_smart_terrain_8_8={map="k00_marsh",stalker=true,csky=true,renegade=true,bandit=true,freedom=true,ecolog=true},
+    mar_smart_terrain_10_10={map="k00_marsh",stalker=true,csky=true,ecolog=true},
+    gar_smart_terrain_3_7={map="l02_garbage",stalker=true,ecolog=true},
+    val_smart_terrain_8_6={map="l04_darkvalley",stalker=true,dolg=true,freedom=true,bandit=true,killer=true},
+    val_smart_terrain_9_4={map="l04_darkvalley",stalker=true,dolg=true,freedom=true,bandit=true,killer=true},
+    val_smart_terrain_9_6={map="l04_darkvalley",stalker=true,dolg=true,freedom=true,bandit=true,killer=true},
+    zat_sim_27={map="zaton",all=true},zat_sim_28={map="zaton",all=true},zat_sim_29={map="zaton",all=true},
+    jup_sim_6={map="jupiter",all=true},jup_b202={map="jupiter",all=true},jup_b204={map="jupiter",all=true}
+}
+paths={
+    {"esc_smart_terrain_1_11","mar_smart_terrain_8_8","mar_smart_terrain_10_10"},
+    {"esc_smart_terrain_1_11","gar_smart_terrain_3_7","val_smart_terrain_8_6"},
+    {"val_smart_terrain_8_6","val_smart_terrain_9_4","val_smart_terrain_9_6"},
+    {"zat_sim_27","zat_sim_28","zat_sim_29"},
+    {"jup_b202","jup_sim_6","jup_b204"}
+}
+function access(k,side)
+    local v=points[k]
+    return v and side and (v[side]==true or v.all and lz_faction_profiles.get(side)~=nil)
+end
+function enable(s)
+    assert(not s.roads)
+    s.roads={patrols={},links={},danger={},fights=0,visits=0,closed=0,returns=0,
+        arrivals=0,detours=0,dispatches=0}
+end
+function enroll(s,id,path)
+    local q=s.squads[id]
+    if not q or not paths[path] or q.patrol or q.online or q.lane or q.post then return false end
+    for _,k in ipairs(paths[path]) do if not access(k,q.side) then return false end end
+    q.patrol={path=path,index=1,dir=1}
+    table.insert(s.roads.patrols,id)
+    table.sort(s.roads.patrols)
+    return true
+end
+function battle(s,id)
+    local r=s.roads
+    r.fights=r.fights+1
+    r.danger[id]=s.hour+18
+end
+local function release(q)
+    q.patrolling,q.waypoint=nil,nil
+    lz_world.withdraw(q)
+end
+function patrol(s)
+    local r=s.roads
+    local visited={}
+    for _,id in ipairs(r.patrols) do
+        local q=s.squads[id]
+        local p,f=q.patrol,s.teams[q.side]
+        if not q.online and not q.post and not q.lane then
+            local ready=q.fed and q.wounds==0 and q.missed==0 and q.fatigue<5
+            if q.patrolling and not ready then
+                release(q)
+            elseif ready and q.action~="return" then
+                if not q.patrolling and f.cash>=f.reserve+f.sortie and f.ammo>=1 then
+                    f.cash,f.ammo,f.field=f.cash-f.sortie,f.ammo-1,f.field+f.sortie
+                    q.trips,q.wallet=q.trips+1,q.wallet+f.sortie
+                    q.patrolling=true
+                end
+                if q.patrolling then
+                    local path=paths[p.path]
+                    local k=path[p.index]
+                    q.action,q.waypoint,q.fatigue="patrol",k,q.fatigue+1
+                    r.visits=r.visits+1
+                    if p.index==#path then p.dir=-1 elseif p.index==1 then p.dir=1 end
+                    p.index=p.index+p.dir
+                    local post=s.posts[k]
+                    local enemy=post and s.squads[post.guard] or visited[k]
+                    if enemy and not enemy.online and enemy.action~="travel" and enemy.side~=q.side
+                        and not lz_factions.passable(s,q.side,k) and post and post.guard==enemy.id then
+                        battle(s,k)
+                        if lz_world.encounter(q,enemy)==q.id then
+                            post.guard=nil
+                            post.controlled_until=s.hour
+                        else release(q) end
+                    elseif enemy and enemy.patrolling and enemy.side~=q.side then
+                        local a,b=q.side,enemy.side
+                        local pair=a<b and a.."|"..b or b.."|"..a
+                        local pact=s.pacts[pair]
+                        if s.wars[pair] and not (pact and (pact.kind=="truce" or pact.post==k)) then
+                            battle(s,k)
+                            local win=lz_world.encounter(q,enemy)
+                            release(win==q.id and enemy or q)
+                        end
+                    end
+                    if q.patrolling then visited[k]=q end
+                end
+            end
+        end
+    end
+end
+function connect(s,side,source,dest,item,gate,bypass)
+    assert(s.posts[gate].access[side] and (not bypass or s.posts[bypass].access[side]))
+    assert(s.market.shops[source].goods[item] and s.market.shops[dest].goods[item])
+    for _,l in ipairs(s.roads.links) do assert(l.dest~=dest or l.item~=item) end
+    local l={side=side,source=source,dest=dest,item=item,gate=gate,bypass=bypass}
+    table.insert(s.roads.links,l)
+    return l
+end
+function clear(s,side,id)
+    return id and lz_factions.passable(s,side,id) and (s.roads.danger[id] or 0)<=s.hour
+end
+-- Check again at the actual crossing. A locked invoice can be returned only once.
+function transit(s)
+    local r,m=s.roads,s.market
+    for _,l in ipairs(r.links) do
+        local open=clear(s,l.side,l.gate)
+        local detour=not open and clear(s,l.side,l.bypass)
+        local g=m.shops[l.dest].goods[l.item]
+        if not open then r.closed=r.closed+6 end
+        local surcharge=open and 0 or detour and 12 or 30
+        if g.disruption~=surcharge then g.disruption=surcharge;g.rev=g.rev+1 end
+        if l.ship and s.hour>=l.eta then
+            local load=m.routes[l.ship]
+            if clear(s,l.side,l.via) then
+                assert(lz_supply.route(m,l.ship,"arrive"))
+                r.arrivals=r.arrivals+load.n
+                l.ship=nil
+            elseif s.hour>=l.eta+24 then
+                assert(lz_supply.route(m,l.ship,"return"))
+                r.returns=r.returns+1
+                l.ship=nil
+            elseif load.status=="moving" then assert(lz_supply.route(m,l.ship,"delay")) end
+        end
+        if not l.ship and (open or detour) then
+            local q=lz_supply.plan(m,l.dest,l.item,{{source=l.source,open=true,
+                risk=detour and 20 or 10,freight=detour and 70 or 30}})
+            if q then
+                l.ship=assert(lz_supply.reserve(m,l.source,l.dest,l.item,q.n,q.invoice))
+                assert(lz_supply.route(m,l.ship,"dispatch"))
+                l.via=open and l.gate or l.bypass
+                l.eta=s.hour+(detour and 12 or 6)
+                r.dispatches=r.dispatches+1
+                if detour then r.detours=r.detours+1 end
+            end
+        end
+    end
+end

@@ -63,7 +63,7 @@ local function gather(s,side,id)
     local d=s.industry
     local a=d.sites[id]
     local p=s.posts[id]
-    if not a or p.stock==0 or not lz_factions.passable(s,side,id) then return false end
+    if not a or a.held>0 or p.stock==0 or not lz_factions.passable(s,side,id) then return false end
     local n=math.min(2,p.stock)
     p.stock,a.held=p.stock-n,n
     d.player.busy="gather"

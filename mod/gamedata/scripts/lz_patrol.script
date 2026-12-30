@@ -1,0 +1,149 @@
+-- MT owns native movement, combat and deaths. Only offer a waypoint when
+-- generic_update requests a new target. Never run the offline battle solver here.
+local posts,installed={},nil
+local function clock()
+    return math.floor(lz_shelter.hour())
+end
+local function eligible(q)
+    if not q or not q.player_id or not q.common then return false end
+    local role=q:section_name():match("_sim_squad_(%a+)")
+    return (role=="novice" or role=="advanced" or role=="veteran")
+        and not q.disabled and not q.action_condlist and not q.random_targets
+        and not q.invul_condlist and not q.death_condlist and not q.rush
+        and not (axr_companions and axr_companions.companion_squads and axr_companions.companion_squads[q.id])
+        and not get_object_story_id(q.id)
+end
+local function reached(q)
+    if not q or q.current_action~=1 or not q.current_target_id or not SIMBOARD then return end
+    local entry=SIMBOARD.smarts[q.current_target_id]
+    local o=entry and entry.smrt
+    if o and lz_roads.points[o:name()] and q.position:distance_to(o.position)<=65 then return o:name() end
+end
+local function next_smart(board,q)
+    if IsWarfare and IsWarfare() then return end
+    if not q or q.online or q.id%3~=0 or not eligible(q) or not db.actor or not level.present() then return end
+    if (q.lz_patrol_rest or 0)>clock() then return end
+    local from=reached(q)
+    if not from then return end
+    local side=q.player_id
+    local best,score
+    for _,path in ipairs(lz_roads.paths) do
+        for i,k in ipairs(path) do
+            if from==k then
+                for _,step in ipairs({1,-1}) do
+                    local name=path[i+step]
+                    local o=name and board.smarts_by_names[name]
+                    if o and lz_roads.access(name,side) and not o.locked
+                        and simulation_objects.available_by_id[o.id] and o:evaluate_prior(q)>0
+                        and o:target_precondition(q) then
+                        local v=posts[name]
+                        local priority=(q.lz_previous==name and -2 or 0)+(v and v.hot>clock() and 2 or 0)
+                            +(v and v.until_hour>clock() and v.owner==side and 0 or 1)
+                        if not score or priority>score then best,score=o,priority end
+                    end
+                end
+            end
+        end
+    end
+    if best then
+        q.lz_previous=from
+        q.lz_hops=(q.lz_hops or 0)+1
+        if q.lz_hops>=3 then q.lz_hops,q.lz_patrol_rest=0,clock()+18 end
+    end
+    return best
+end
+local function install()
+    local board=SIMBOARD
+    if not board or installed==board or not board.get_squad_target then return end
+    local original=board.get_squad_target
+    board.get_squad_target=function(self,q,...)
+        local ok,target=pcall(next_smart,self,q)
+        if ok and target then return target end
+        return original(self,q,...)
+    end
+    installed=board
+end
+local function present(q)
+    if not db.actor or not level.present() then return end
+    local k=reached(q)
+    if not k or not eligible(q) or not lz_roads.access(k,q.player_id) then return end
+    local now=clock()
+    local p=posts[k] or {until_hour=0,hot=0}
+    posts[k]=p
+    if p.owner==q.player_id and p.until_hour>now-1 then
+        p.until_hour=now+3
+    elseif p.until_hour<=now then
+        if p.claim~=q.id or p.last<now-2 then p.claim,p.since=q.id,now end
+        p.last=now
+        if now>=p.since+1 then
+            p.owner,p.until_hour,p.claim=q.player_id,now+3,nil
+        end
+    end
+end
+local function loss(q,victim,killer)
+    if not killer or not victim or killer.id==victim.id or not q or not db.actor or not level.present() then return end
+    local entry=SIMBOARD and SIMBOARD.smarts[q.current_target_id or q.assigned_target_id]
+    local o=entry and entry.smrt
+    if not o or not lz_roads.points[o:name()] or victim.position:distance_to(o.position)>65 then return end
+    local k=o:name()
+    local p=posts[k] or {until_hour=0}
+    posts[k]=p
+    p.hot=clock()+18
+    if p.claim==q.id then p.claim=nil end
+end
+local carriers={k00_marsh="csky",l01_escape="stalker",l02_garbage="stalker",l04_darkvalley="bandit",
+    zaton="stalker",jupiter="ecolog"}
+function status(loc)
+    local side=carriers[loc]
+    if not side or not next(posts) then return 0 end
+    local now=clock()
+    local n=0
+    for k,p in pairs(posts) do
+        if lz_roads.points[k].map==loc then
+            if p.hot>now then n=math.max(n,12) end
+            if p.owner and p.until_hour>now and p.owner~=side and
+                relation_registry.community_relation(side,p.owner)<=-1000 then n=30 end
+        end
+    end
+    return n
+end
+function factor(loc,item)
+    if item:sub(1,5)=="ammo_" or item:find("medkit",1,true) or item=="bandage"
+        or item=="bread" or item=="mineral_water" or item=="sausage" then
+        return 1+status(loc)/100
+    end
+    return 1
+end
+-- PDA gets a value snapshot, never the editable controller record.
+function report(k)
+    local v=lz_roads.points[k]
+    if not v then return end
+    local p=posts[k]
+    local now=clock()
+    return {map=v.map,owner=p and p.until_hour>now and p.owner or nil,
+        hot=p and math.max(0,p.hot-now) or 0,surcharge=status(v.map)}
+end
+local function save(d)
+    d.lz_roads={}
+    for k,v in pairs(posts) do
+        local rec={}
+        for name,val in pairs(v) do rec[name]=val end
+        d.lz_roads[k]=rec
+    end
+end
+local function load_state(d)
+    posts={}
+    for k,v in pairs(d.lz_roads or {}) do
+        if lz_roads.points[k] and type(v)=="table" and type(v.hot)=="number"
+            and type(v.until_hour)=="number" then
+            posts[k]={owner=v.owner,hot=v.hot,until_hour=v.until_hour}
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",install)
+    RegisterScriptCallback("squad_on_update",present)
+    RegisterScriptCallback("squad_on_npc_death",loss)
+    RegisterScriptCallback("save_state",save)
+    RegisterScriptCallback("load_state",load_state)
+end

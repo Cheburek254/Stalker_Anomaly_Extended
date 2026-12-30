@@ -111,6 +111,10 @@ function passable(s,side,id)
     return not conflict(s,side,p.owner) or (t and t.kind=="corridor" and t.post==id) or false
 end
 
+function transit_open(s,side,id)
+    if s.roads then return lz_roads.clear(s,side,id) end
+    return passable(s,side,id)
+end
 -- Map a local shop to the team's depot. One package per purchase.
 function supplier(s,side,shop,item,resource)
     local f=s.teams[side]
@@ -226,7 +230,7 @@ local function shipping(s,l)
     local q=s.squads[l.escort]
     local route=s.market.routes[l.route]
     if q.online then return end
-    if not passable(s,l.side,l.post) then
+    if not transit_open(s,l.side,l.post) then
         if route.status=="moving" then
             lz_supply.route(s.market,l.route,"delay")
             log(s,"blocked",l.side,l.post,route.n)
@@ -260,7 +264,7 @@ local function escort(s,f,q)
         or q.missed>0 or q.fatigue>=6 or f.cash<f.reserve+f.sortie or f.ammo<1 then return false end
     for _,id in ipairs(sorted(s.lanes)) do
         local l=s.lanes[id]
-        if l.side==f.id and not l.route and passable(s,f.id,l.post) then
+        if l.side==f.id and not l.route and transit_open(s,f.id,l.post) then
             local plan=lz_supply.plan(s.market,l.dest,l.item,{{source=l.source,
                 open=true,freight=l.freight,risk=l.risk}})
             if plan then
@@ -308,7 +312,7 @@ local function release(p,q)
     lz_world.withdraw(q)
 end
 local function decide(s,f,q)
-    if q.online or q.lane then return end
+    if q.online or q.lane or q.patrolling then return end
     -- One whole shift at the kitchen pays up to two rations in kind. Cannot
     -- perform it remotely, during combat, alongside a job, or while wounded.
     local d=f.kitchen
@@ -368,6 +372,7 @@ local function settle(s,p)
     if attacker and attacker.action=="occupy" then
         if guard and guard.action=="guard" then
             local winner=lz_world.encounter(attacker,guard)
+            if s.roads then lz_roads.battle(s,p.id) end
             log(s,"encounter",attacker.id,guard.id,winner)
             if winner==guard.id then
                 p.attacker=nil
@@ -415,6 +420,7 @@ local function shift(s)
             if not q.online then pay(s,f,q) end
         end
     end
+    if s.roads then lz_roads.patrol(s) end
     for _,id in ipairs(sorted(s.lanes)) do shipping(s,s.lanes[id]) end
     -- Rotate the first planner so factions cannot monopolize an empty slot.
     local order=sorted(s.teams)
@@ -423,6 +429,7 @@ local function shift(s)
         for _,unit in ipairs(f.units) do decide(s,f,s.squads[unit]) end
     end
     for _,id in ipairs(sorted(s.posts)) do settle(s,s.posts[id]) end
+    if s.roads then lz_roads.transit(s) end
 end
 function advance(s,hour)
     if not nat(hour) or hour<s.hour or s.market.hour~=s.hour then return false end

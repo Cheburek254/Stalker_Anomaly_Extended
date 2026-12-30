@@ -1,0 +1,72 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая Зона 0.21 · Дороги и производство</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101817;color:#ecf0e5;font:16px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1080px,93%);margin:38px auto 80px}h1{font-size:clamp(35px,6vw,63px);line-height:1.04;margin:16px 0}
+h2{font-size:26px;margin:32px 0 8px}p,li{max-width:86ch;color:#c1d0c7;margin:10px 0 18px}
+header,nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
+header{color:#acc2b8;border-bottom:1px solid #354d43;letter-spacing:1.6px;padding-bottom:14px;font-size:13px}
+a,b{color:#97e6ba}strong{color:#ffcb86}section{border:1px solid #354a42;background:#182522;border-radius:10px;padding:17px}
+nav{justify-content:flex-start;align-items:center}select{font:inherit;color:inherit;background:#203d34;border:1px solid #546d61;border-radius:6px;padding:9px 16px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:9px 11px;text-align:right;border-bottom:1px solid #354d43}th{font-size:13px;font-weight:500;color:#b1c6b8}td:first-child,th:first-child{text-align:left}
+.track{margin:6px 0 15px;height:10px;background:#0a1210;border-radius:4px;overflow:hidden}.track div{height:100%;background:#90dbad}.row{display:flex;justify-content:space-between;gap:12px}
+#bars{margin-top:22px}.row span{color:#d5e0d9}.row b{white-space:nowrap}
+</style></head><body><main>
+<header><span>ЖИВАЯ ЗОНА　 /　 0.21</span><span id="runs"></span></header>
+<h1>Дороги и производство</h1>
+<p>Как меняется прохождение одиночки, если грузовики задерживаются, а база выпускает собственные боеприпасы? В каждом варианте одни и те же последовательности наград и добычи. На старте 10 000 ₽, долг 480 000 ₽. Заказ детали АК исключён во всех вариантах.</p>
+<section><nav><label for="pace">Заказов в день</label><select id="pace"><option>2</option><option>3</option><option selected value="3.5">3–4</option><option>4</option><option>6</option></select></nav>
+<div id="bars"></div><div id="effect" aria-live="polite"></div></section>
+<h2>За 42 дня на одном направлении</h2>
+<div id="table" class="scroll"></div>
+<p>Показаны средние трёх прогонов за одиночку. Патрули действуют во всех вариантах. Для сравнения добавлены четыре боевых эпизода на пути через Болота. При перекрытом основном пути торговец может ждать либо использовать более дорогой объезд. Экстренная покупка означает отсутствие товара на местной полке.</p>
+<p id="work"></p>
+<h2>Как работает дорога</h2>
+<ul>
+<li>На карте заданы пять патрульных маршрутов через 13 пунктов Кордона, Болот, Свалки, Тёмной долины, Затона и Юпитера. Выбранные точки проверены по конфигам. Проходимость путей проверим в движке.</li>
+<li>В автономной модели штаб оплачивает выход и расходует боеприпасы. Усталость, ранение и отсутствие провизии заставляют отряд вернуться. Временное перемирие останавливает столкновения сторон.</li>
+<li>Основная доставка занимает 6 часов, объезд 12. При блокаде в пути груз ждёт до 24 часов и затем возвращается. Наценка при объезде 12%, при полной блокаде 30%. Выкуп добычи не дорожает.</li>
+<li>В игре движение и исход боя определяет Anomaly. Код предлагает цели свободным отрядам, отслеживает присутствие на постах и меняет розничные цены. После потерь у поста надбавка составляет 12% на 18 часов, при враждебном контроле 30%. Подробный расчёт товарных остатков пока работает в автономной модели.</li>
+</ul>
+<h2>КПК → Убежища → Производство</h2>
+<p>Откройте раздел в своём доме рядом с привязанным складом. Кнопками выберите товар, действие и при необходимости адрес. Нажмите «Рассчитать», проверьте сумму и подтвердите. На всех домах одна линия.</p>
+<div class="scroll"><table><thead><tr><th>Действие</th><th>Цена с материалами</th><th>Что даёт</th></tr></thead><tbody>
+<tr><td>Линия I</td><td>13 120 ₽</td><td>Выпуск еды, боеприпасов и аптечек</td></tr>
+<tr><td>Генератор</td><td>2 500 ₽</td><td>Питание линии</td></tr>
+<tr><td>Заправка</td><td>450 ₽</td><td>6 партий</td></tr>
+<tr><td>Сборщики</td><td>350 ₽</td><td>2 единицы сырья за 12 ч</td></tr>
+<tr><td>Травы</td><td>880 ₽</td><td>2 единицы на медицинскую партию</td></tr>
+<tr><td>Очередь</td><td>300 ₽</td><td>3 запуска, возврат за неначатые</td></tr>
+<tr><td>Обслуживание</td><td>860 ₽</td><td>После 6 запусков</td></tr>
+<tr><td>Улучшение до II</td><td>10 300 ₽</td><td>Дополнительная единица за партию</td></tr>
+</tbody></table></div>
+<p>Штаб оплачивает заказ из своего бюджета. Если маршрут не открылся за сутки ожидания, деньги возвращаются штабу, продукция остаётся у игрока. Выручку надо забрать из кассы. Перебои электричества останавливают очередь. На безопасность комнаты и ручной верстак они не влияют. Поставщик пополняет топливо и детали раз в неделю за счёт прошлой выручки при открытой дороге и доступной связи.</p>
+<p>Перевозчик берёт 290 ₽ за единицу производственных запасов. Срок 24 часа. При длительной блокаде после ещё одних суток груз теряется. Страховка покрывает 70% расчётной стоимости за взнос в 20% покрытия. Вещи из личного тайника перевозчик не трогает. Готовую продукцию можно выдать в местный тайник.</p>
+<h2>Вступления с доступным объездом</h2>
+<div id="origins" class="scroll"></div>
+<p>Здесь учтены региональные награды и расходы, при одинаковой доступности жилья и услуг. Платежи считаются в рублёвом эквиваленте. В таблице нет личного производства. Доход от лута и расписание боёв являются допущениями. Игра и MO2 не запускались.</p>
+<nav><a href="front21.csv">Сводка CSV</a><a href="front21_days.csv">Журнал CSV</a><a href="campaign20.html">Модель 0.20</a></nav>
+</main><script>
+const data=@@DATA@@;
+const el=k=>document.getElementById(k), n=v=>v.toLocaleString('ru-RU'), rub=v=>n(v)+' ₽';
+const nameOf={patrol:'Только патрули',attack:'С атаками на дороге',bypass:'Атаки и объезд',workshop:'Объезд и мастерская II'};
+function table(k,cols,rows){
+ el(k).innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function show(){
+ const rows=data.summary.filter(a=>a.pace===Number(el('pace').value));
+ const [,attack,bypass,w]=rows;
+ const delta=a=>rub(a.funds-a.owed-attack.funds+attack.owed);
+ const max=Math.max(1,...rows.map(a=>Math.abs(a.funds-a.owed)));
+ el('bars').innerHTML=rows.map(a=>{
+ const v=a.funds-a.owed;
+ return '<div class="row"><span>'+nameOf[a.variant]+'</span><b>'+rub(v)+'</b></div><div class="track"><div style="width:'+100*Math.abs(v)/max+'%;background:'+(v<0?'#ffcb86':'#90dbad')+'"></div></div>';
+ }).join('');
+ el('effect').innerHTML='Остаток денег за вычетом непогашенного долга. Эффект объезда <strong>'+delta(bypass)+'</strong>. Эффект объезда вместе с мастерской <strong>'+delta(w)+'</strong>.';
+ table('table',['Вариант','Часов блокады','Объездов','Экстренных покупок','Полевые расходы','Долг к концу'],rows.map(a=>[nameOf[a.variant],a.blocked,a.detours,a.emergency,rub(a.expenses),rub(a.owed)]));
+ el('work').innerHTML='Линия выпустила в среднем <b>'+w.batches+' партий</b>. На оборудование и работу ушло '+rub(w.line)+', в том числе '+rub(w.hire)+' на сборщиков. Эффект самой линии относительно жилья с объездом <strong>'+rub(w.funds-w.owed-bypass.funds+bypass.owed)+'</strong>. Цифры округлены до рубля.';
+}
+el('runs').textContent=data.n+' ПРОГОНОВ　 /　 '+n(data.n*42)+' ИГРОВЫХ ДНЕЙ';
+table('origins',['Группировка','Темп','Долг','Доля дохода','Остаток'],data.origins.map(([a,b,c,d,e])=>[a,b===3.5?'3–4':b,rub(c),n(d)+'%',rub(e)]));
+el('pace').onchange=show;show();
+</script></body></html>

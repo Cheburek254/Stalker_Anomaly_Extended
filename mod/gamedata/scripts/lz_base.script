@@ -1,0 +1,193 @@
+-- Native PDA adapter. Only industrial supplies cross level boundaries.
+-- A completed batch can become a real item once, at the local warehouse.
+local world
+local revision,next_check=0,0
+local post="mar_smart_terrain_8_8"
+local customers={"stalker","csky","stalker","dolg","ecolog","freedom"}
+local goods={"ammo","food","meds","raw","herbs"}
+local physical={ammo="ammo_9x18_fmj",food="sausage",meds="medkit"}
+local function copy(t)
+    local result={}
+    for k,v in pairs(t) do result[k]=type(v)=="table" and copy(v) or v end
+    return result
+end
+local function new(hour)
+    local s=lz_factions.new(lz_supply.new(0))
+    lz_industry.enable(s,153,0,0)
+    s.hour=hour
+    local access={}
+    for _,side in ipairs(customers) do
+        if not access[side] then
+            local f=lz_factions.add_team(s,side,"hq_"..side,0)
+            f.ammo,f.food,f.meds=1,0,0
+            lz_industry.plant(s,side,nil,"local")
+            access[side]=true
+        end
+    end
+    assert(lz_factions.add_post(s,post,"perimeter","csky",0,16,access))
+    s.posts[post].controlled_until=0
+    lz_industry.site(s,post,"raw",18,240,2)
+    lz_enterprise.enable(s,50000,{})
+    lz_depot.enable(s,post)
+    return s
+end
+local function road(i)
+    return lz_patrol.status(lz_home.sites[i].map)
+end
+local function tick(s,hour)
+    local site=s.industry.sites[post]
+    local p=s.posts[post]
+    while s.hour<hour do
+        s.hour=s.hour+1
+        if s.hour%24==0 then
+            local n=math.min(site.left,site.rate,site.cap-p.stock-site.held)
+            site.left,p.stock=site.left-n,p.stock+n
+            for _,f in pairs(s.teams) do
+                for _,k in ipairs({"ammo","meds","food"}) do f[k]=math.max(0,f[k]-1) end
+            end
+        end
+        lz_home_shop.tick(s)
+        lz_depot.tick(s)
+    end
+end
+local function sync(i)
+    local now=math.floor(lz_shelter.hour())
+    world=world or new(now)
+    local s=world
+    local a=s.facility
+    local e=s.industry.enterprise
+    for j,site in ipairs(lz_home.sites) do
+        local r=lz_home.get(j)
+        if r and r.owned then lz_enterprise.key(s,site.id,true) end
+    end
+    a.cuts={}
+    for j,site in ipairs(lz_home.sites) do
+        if e.keys[site.id] then a.cuts[site.id]=road(j)>=30 end
+    end
+    a.blocked_site=lz_patrol.status("k00_marsh")>=30
+    tick(s,now)
+    return s
+end
+local function execute(s,i,op,k,dest)
+    local side,id=customers[i],lz_home.sites[i].id
+    local d=s.industry
+    local u,e=d.player,d.enterprise
+    local w=e.home
+    local b=lz_depot.bin(s,id)
+    local function call(name,arg)
+        return lz_industry.command(s,d.next_id,side,name,arg)
+    end
+    local function buy(price)
+        if u.cash<price then return false end
+        u.cash,s.workshop=u.cash-price,s.workshop+price
+        return true
+    end
+    if op=="hire" then
+        return lz_patrol.status("k00_marsh")<30 and call("hire",id)
+    elseif op=="send" or op=="insured" then
+        if not dest or not lz_home.sites[dest] or road(dest)>=30 then return false end
+        return call("ship",{from=id,to=lz_home.sites[dest].id,item=k,n=1,insured=op=="insured"})
+    elseif op=="herbs" then
+        if s.facility.cuts[id] or not buy(880) then return false end
+        b.herbs=b.herbs+2
+        return true
+    elseif op=="install" then
+        if w or not buy(1120) then return false end
+        u.parts=2
+        return call(op,id)
+    elseif not w or w.id~=id then return false
+    elseif op=="upgrade" then
+        if not buy(1800) then return false end
+        u.parts,u.binder=1,2
+    elseif op=="maintain" then
+        return call("service_order")
+    elseif op=="refuel" then
+        return call("fuel_order")
+    elseif op=="queue" then return call(op,{item=k,n=3,contract=false})
+    elseif op~="contract" and op~="batch" and op~="generator" and op~="stop" then return false end
+    return call(op,k)
+end
+function view(i,k,dest,upgrade)
+    if lz_home.here()~=i or not lz_shelter.box(i) then return end
+    local s=sync(i)
+    local w=s.industry.enterprise.home
+    local a=s.facility
+    local id=lz_home.sites[i].id
+    local item=goods[k]
+    local to=dest and lz_home.sites[dest]
+    local retail=({ammo=672,food=788,meds=3000})[item]
+    if retail then
+        local map=lz_home.sites[i].map
+        retail=math.floor(retail*lz_market.regional(map,math.floor(s.hour/24),physical[item])
+            *lz_patrol.factor(map,physical[item])+.5)
+    end
+    local offer=lz_depot.quote(s,customers[i],item,upgrade and 2 or w and w.level or 1,retail)
+    return {box=lz_depot.bin(s,id),locked=a.cuts[id] or (to and a.cuts[to.id]),
+        line=w and w.id==id and w or nil,other=w and w.id~=id,
+        item=item,offer=offer,side=customers[i],till=s.industry.player.cash,info=a,
+        freight=to and lz_depot.freight(s,id,to.id,item,1,true),hour=s.hour}
+end
+-- Simulate on a private copy. A stale confirmation never spends money.
+function quote(i,k,dest,op)
+    local v=view(i,k,dest)
+    if not v then return end
+    local t={rev=revision,i=i,k=k,dest=dest,op=op,hour=v.hour,delta=0}
+    if op=="redeem" then
+        if not physical[v.item] or v.box[v.item]<1 then return end
+    elseif op=="claim" then
+        if v.till<1 then return end
+        t.delta=v.till
+    else
+        local s=copy(world)
+        local before=db.actor:money()
+        s.industry.player.cash=before
+        if not execute(s,i,op,v.item,dest) then return end
+        t.delta=s.industry.player.cash-before
+        s.industry.player.cash=v.till
+        return t,s
+    end
+    return t
+end
+function confirm(t)
+    if not t or t.rev~=revision then return false end
+    local q,s=quote(t.i,t.k,t.dest,t.op)
+    if not q or q.hour~=t.hour or q.delta~=t.delta then return false end
+    if t.op=="redeem" then
+        local k=goods[t.k]
+        local b=lz_depot.bin(world,lz_home.sites[t.i].id)
+        local box=lz_shelter.box(t.i)
+        b[k]=b[k]-1
+        local ok,result=pcall(alife_create,physical[k],box,true)
+        if not ok or not result then b[k]=b[k]+1;return false end
+    else
+        local actor=db.actor
+        local before=actor:money()
+        if before+t.delta<0 or before+t.delta>2147483647 then return false end
+        if t.delta~=0 then actor:give_money(t.delta) end
+        local after=actor:money()
+        if after~=before+t.delta then
+            if after~=before then actor:give_money(before-after) end
+            return false
+        end
+        if t.op=="claim" then world.industry.player.cash=0 else world=s end
+    end
+    revision=revision+1
+    return true
+end
+local function update()
+    if not world or not db.actor or not level.present() then return end
+    local stamp=time_global()
+    if stamp<next_check then return end
+    next_check=stamp+1500
+    local now=math.floor(lz_shelter.hour())
+    if now>world.hour then sync() end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_update",update)
+    RegisterScriptCallback("save_state",function(d) d.lz_production=world and copy(world) end)
+    RegisterScriptCallback("load_state",function(d)
+        next_check=0
+        revision=revision+1
+        world=d.lz_production and copy(d.lz_production) or nil
+    end)
+end

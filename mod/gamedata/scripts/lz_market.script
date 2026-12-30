@@ -51,6 +51,7 @@ local function adjust(kind,obj,profile,cost,ret)
         end
         if limit and limit[s] then m=m*limit[s] end
     end
+    if profile.mode==2 and lz_patrol then m=m*lz_patrol.factor(loc,s) end
     ret.new_cost=cost*m
 end
 function on_game_start()

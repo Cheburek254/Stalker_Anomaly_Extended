@@ -1,0 +1,65 @@
+local ops={"install","generator","refuel","hire","herbs","batch","contract","queue","stop",
+    "maintain","upgrade","redeem","claim","send","insured"}
+local function tr(k) return lz_shelter.tr("prod_"..k) end
+local function site(w)
+    local p=w.production
+    for step=1,#lz_home.sites do
+        local j=((p.dest or w.index)+step-1)%#lz_home.sites+1
+        local r=lz_home.get(j)
+        if j~=w.index and r and r.owned then p.dest=j;return end
+    end
+end
+function draw(w,line,button,msg)
+    local p=w.production
+    if not p.dest then site(w) end
+    local v=lz_base.view(w.index,p.k,p.dest,ops[p.op]=="upgrade")
+    button(w,1,"prod_back")
+    if not v then line(w,1,lz_shelter.tr("outside"));return end
+    local b,q,a=v.box,v.offer,v.info
+    local l=v.line
+    line(w,1,lz_shelter.tr("title"..w.index).."   /   "..tr("client").." "..tr(v.side),true)
+    line(w,2,tr("goods").."   "..tr(v.item).."   x "..b[v.item].."      "..tr("till").." "..v.till.." RUB")
+    line(w,3,tr("raw").." "..b.raw.."    "..tr("herbs").." "..b.herbs.."    "..tr("ammo").." "..b.ammo..
+        "    "..tr("food").." "..b.food.."    "..tr("meds").." "..b.meds)
+    line(w,4,l and (tr("level").." "..l.level.."    "..tr("charge").." "..(l.power or "-")..
+        "    "..tr("wear").." "..l.wear.."/6") or tr(v.other and "elsewhere" or "empty"))
+    line(w,5,tr("left").." "..(a.queue and a.queue.n or 0).."    "..tr("job").." "..
+        (l and l.job and tr(l.job.kind) or "-").."    "..tr("workers").." "..(a.collector and tr("busy") or "-"))
+    if q then
+        line(w,6,tr("request").." "..q.accepted.."/"..q.n.."    "..tr("payment").." "..q.price.." RUB")
+        line(w,7,tr("cost").." "..q.cost.."    "..tr("margin").." "..q.margin.." RUB    "..tr("batches").." "..q.batches)
+        line(w,8,tr("estimate"))
+    end
+    line(w,9,tr("route").." "..tr(v.locked and "closed" or "open").."    "..tr("lost").." "..a.loss..
+        "    "..tr("claims").." "..a.claims.." RUB")
+    line(w,10,tr("dest").." "..(p.dest and lz_shelter.tr("title"..p.dest) or tr("none")))
+    if a.ship then line(w,11,tr("ship").." "..tr(a.ship.item).."   "..math.max(0,a.ship.eta-v.hour).." h")
+    elseif v.freight then line(w,11,tr("cover").." "..v.freight.cover.." RUB") end
+    line(w,12,tr("op").." "..tr(ops[p.op]=="herbs" and "buyherbs" or ops[p.op]),true)
+    line(w,13,tr("hint"))
+    if p.pending then
+        button(w,14,"cancel");button(w,15,"confirm")
+        line(w,15,tr("delta").." "..p.pending.delta.." RUB",true)
+    else
+        button(w,2,"prod_item");button(w,3,"prod_next");button(w,4,"prod_target");button(w,5,"prod_go")
+        button(w,6,"prod_prev")
+        line(w,15,msg,true)
+    end
+end
+function action(w,n)
+    local p=w.production
+    local text
+    if n==1 then w.production=nil
+    elseif p.pending then
+        if n==15 then text=tr(lz_base.confirm(p.pending) and "ok" or "failed") end
+        p.pending=nil
+    elseif n==2 then p.k=p.k%5+1
+    elseif n==3 then p.op=p.op%#ops+1
+    elseif n==6 then p.op=(p.op-2)%#ops+1
+    elseif n==4 then site(w)
+    elseif n==5 then
+        p.pending=lz_base.quote(w.index,p.k,p.dest,ops[p.op])
+        if not p.pending then text=tr("failed") end
+    end
+    w:Refresh(text)
+end

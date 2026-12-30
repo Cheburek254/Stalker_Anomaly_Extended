@@ -43,6 +43,22 @@ function UILZHome:Refresh(msg)
     local i=self.index
     local s,r=lz_home.sites[i],lz_home.get(i)
     local here=lz_home.here()
+    if self.production then return lz_base_pda.draw(self,line,button,msg) end
+    if self.route then
+        line(self,1,tr("roads").."     "..self.route.." / "..#lz_roads.paths.."     "..tr("path"..self.route),true)
+        button(self,1,"road_prev");button(self,2,"road_next");button(self,3,"update");button(self,13,"prod_back")
+        for j,k in ipairs(lz_roads.paths[self.route]) do
+            local v=lz_patrol.report(k)
+            local n=2+(j-1)*3
+            line(self,n,j..".  "..game.translate_string("st_"..k.."_name").."   /   "..tr("region_"..v.map),true)
+            line(self,n+1,tr("control").." "..tr("side_"..(v.owner or "none")).."    "..tr("risk").." "..v.hot.." "..tr("hours"))
+            line(self,n+2,tr("markup").."   +"..v.surcharge.."%")
+        end
+        line(self,12,tr("road_info"))
+        line(self,13,tr("road_time"))
+        return
+    end
+    button(self,13,"roads")
     local hour=lz_shelter.hour()
     line(self,1,i.." / 6     "..tr("title"..i).."     "..tr("day").." "..math.floor(hour/24),true)
     button(self,1,"prev");button(self,2,"next");button(self,3,"update")
@@ -85,6 +101,7 @@ function UILZHome:Refresh(msg)
         line(self,5,tr("controls"))
         if not r.bed then button(self,6,"bed") end
         if not r.rack then button(self,7,"rack") end
+        if here==i and lz_base_pda then button(self,10,"factory") end
         if report then
             line(self,6,(local_view and tr("live") or tr("cached")).."    "..tr("age").." "..math.max(0,math.floor(hour-report.hour))..
                 " "..tr("hours").."    "..report.total.." "..tr("items").."    "..report.mass.." kg",true)
@@ -117,6 +134,17 @@ function UILZHome:Action(n)
     local i=self.index
     local r=lz_home.get(i)
     local ok,reason
+    if self.production then return lz_base_pda.action(self,n) end
+    if self.route then
+        if n==13 then self.route=nil
+        elseif n<=2 then self.route=(self.route-1+(n==1 and -1 or 1))%#lz_roads.paths+1 end
+        return self:Refresh()
+    end
+    if n==13 and not self.pending then self.route=1;return self:Refresh() end
+    if n==10 and r and r.owned and not self.pending then
+        self.production={k=1,op=1}
+        return self:Refresh()
+    end
     if self.pending then
         local q=self.pending
         self.pending=nil
@@ -138,7 +166,7 @@ function UILZHome:Action(n)
 end
 function get_ui()
     window=window or UILZHome()
-    window.pending=nil
+    window.pending,window.production,window.route=nil,nil,nil
     window:Refresh()
     return window
 end

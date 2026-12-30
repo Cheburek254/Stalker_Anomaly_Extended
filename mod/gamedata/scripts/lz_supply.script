@@ -45,6 +45,8 @@ function prices(s,id,item)
     local ask=math.max(1,math.floor(price*g.ask+0.5))
     -- Bound the bid by the ask AFTER restocking, even on a one-unit shelf.
     local bid=math.min(math.floor(price*g.bid),math.floor(value(free(g)+1)*g.ask*0.85))
+    -- Route disruption is a retail cost. Never raise the resale bid with it.
+    if g.disruption then ask=math.ceil(ask*(100+g.disruption)/100) end
     return ask,bid
 end
 function quote(s,id,item,action)

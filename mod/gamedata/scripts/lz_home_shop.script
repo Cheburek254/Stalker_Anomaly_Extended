@@ -7,27 +7,34 @@ local function install(s,u,e,id)
     e.home={id=id,level=1,wear=0,batches=0,paid=0,returned=0,box={ammo=0,food=0,meds=0}}
     return true
 end
-local function start(s,side,w,u,k,contract)
+function offer(s,side,k,tier)
     local r=recipes[k]
     local f=s.teams[side]
-    if not r or w.wear>=6 or u[r.input]<2 or u.cash<100 then return false end
-    local n=r.n+(w.level==2 and 1 or 0)
-    local price,accepted=0,0
-    if contract then
-        local target=({ammo=4,meds=2,food=math.max(2,2*#f.units)})[k]
-        local pending=s.industry.plants[side].job
-        local incoming=pending and not pending.private and pending.kind==k and pending.n or 0
-        accepted=math.min(n,target-f[k]-incoming)
-        if accepted<1 then return false end
-        local gate=s.industry.plants[side].gate
-        if gate and not lz_factions.passable(s,side,gate) then return false end
-        price=accepted*r.price
-        if f.cash-price<f.reserve then return false end
-    end
+    local plant=s.industry.plants[side]
+    if not r or not f or not plant then return end
+    local n=r.n+(tier==2 and 1 or 0)
+    local target=({ammo=4,meds=2,food=math.max(2,2*#f.units)})[k]
+    local pending=plant.job
+    local incoming=pending and not pending.private and pending.kind==k and pending.n or 0
+    local accepted=math.max(0,math.min(n,target-f[k]-incoming-lz_home_shop.incoming(s,side,k)))
+    local open=not plant.gate or lz_factions.passable(s,side,plant.gate)
+    if s.facility and not lz_depot.open(s,side) then open=false end
+    if not open or f.cash-accepted*r.price<f.reserve then accepted=0 end
+    return {n=n,accepted=accepted,price=accepted*r.price,input=r.input,
+        hours=(tier==2 or k=="food") and 6 or 12}
+end
+local function start(s,side,w,u,k,contract)
+    local r=offer(s,side,k,w.level)
+    local f=s.teams[side]
+    local store=s.facility and lz_depot.bin(s,w.id) or u
+    if not r or w.wear>=6 or (store[r.input] or 0)<2 or u.cash<100 then return false end
+    if contract and r.accepted<1 then return false end
+    if s.facility and (not w.power or w.power<1) then return false end
+    local price,accepted=contract and r.price or 0,contract and r.accepted or 0
+    if s.facility then w.power=w.power-1 end
     f.cash=f.cash-price
-    u[r.input],u.cash,s.workshop=u[r.input]-2,u.cash-100,s.workshop+100
-    local hours=(w.level==2 or k=="food") and 6 or 12
-    w.job={kind=k,n=n,accepted=accepted,eta=s.hour+hours,buyer=contract and side or nil,escrow=price}
+    store[r.input],u.cash,s.workshop=store[r.input]-2,u.cash-100,s.workshop+100
+    w.job={kind=k,n=r.n,accepted=accepted,eta=s.hour+r.hours,buyer=contract and side or nil,escrow=price}
     w.wear=w.wear+1
     return true
 end
@@ -68,7 +75,8 @@ function tick(s)
     local f=j.buyer and s.teams[j.buyer]
     if f then
         local gate=d.plants[j.buyer].gate
-        if gate and not lz_factions.passable(s,j.buyer,gate) then
+        if (gate and not lz_factions.passable(s,j.buyer,gate)) or
+            (s.facility and not lz_depot.open(s,j.buyer)) then
             if s.hour<j.eta+24 then return end
             f.cash,w.returned=f.cash+j.escrow,w.returned+1
             w.box[j.kind]=w.box[j.kind]+j.n

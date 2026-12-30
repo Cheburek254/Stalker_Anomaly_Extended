@@ -13,7 +13,8 @@ from economy import ROOT, OUT
 TOOLS=ROOT/'tools'
 MODULES=(*lab.MODULES,'lz_imports','lz_industry','lz_bazaar','lz_home_shop','lz_enterprise',
          'lz_credit','lz_debtor','lz_collectors','lz_cargo','lz_campaign','lz_core','lz_cashier',
-         'lz_traders','lz_grid','lz_clothing','lz_home','lz_bench','lz_fittings','lz_builds','lz_ammo')
+         'lz_traders','lz_grid','lz_clothing','lz_home','lz_bench','lz_fittings','lz_builds','lz_ammo',
+         'lz_roads','lz_depot')
 ORIGINS={r['id']:r for r in json.loads(STARTS.read_text('utf8'))}
 PACES=(2,3,3.5,4,6)
 SEEDS=(153,2026,4060)
@@ -103,7 +104,8 @@ def run(data,vm=None,checkpoint=False,**options):
     f=c.credit.family
     w=e.home
     # Lua hash iteration order varies across processes. Keep CSV headers stable.
-    history=[{k:c.history[d][k] for k in DAILY_FIELDS} for d in range(1,43)]
+    fields=DAILY_FIELDS+('price closed fights batches visits arrivals surcharge'.split() if s.roads else [])
+    history=[{k:c.history[d][k] for k in fields} for d in range(1,43)]
     net=c.awards+c.settled-c.expenses
     group=ORIGINS[cfg['origin']]
     result=dict(origin=group['id'],pace=cfg['pace'],seed=cfg['seed'],jobs=c.credit.jobs,
@@ -119,6 +121,12 @@ def run(data,vm=None,checkpoint=False,**options):
                 stock=history[-1]['stock'],food=s.teams.csky.food,delivered=s.lanes.south.delivered,
                 imported=sum(x.received for x in s.industry.plants.values()),
                 production=sum(e.special.values()),owner=s.posts[lab.POST].owner)
+    if s.roads:
+        roads=s.roads
+        result.update(visits=roads.visits,fights=roads.fights,blocked=roads.closed,
+                      detours=roads.detours,returns=roads.returns,arrivals=roads.arrivals,
+                      hire=s.facility.hire if s.facility else 0,
+                      queue=s.facility.escrow if s.facility else 0)
     return result,history
 
 VARIANTS={
