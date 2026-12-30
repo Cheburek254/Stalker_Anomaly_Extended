@@ -14,7 +14,7 @@ TOOLS=ROOT/'tools'
 MODULES=(*lab.MODULES,'lz_imports','lz_industry','lz_bazaar','lz_home_shop','lz_enterprise',
          'lz_credit','lz_debtor','lz_collectors','lz_cargo','lz_campaign','lz_core','lz_cashier',
          'lz_traders','lz_grid','lz_clothing','lz_home','lz_bench','lz_fittings','lz_builds','lz_ammo',
-         'lz_roads','lz_depot')
+         'lz_roads','lz_depot','lz_strategy')
 ORIGINS={r['id']:r for r in json.loads(STARTS.read_text('utf8'))}
 PACES=(2,3,3.5,4,6)
 SEEDS=(153,2026,4060)
@@ -85,6 +85,22 @@ def resume(vm):
     fresh.globals().restore(fresh.table_from(saved,recursive=True))
     return fresh
 
+def verify_front(s):
+    # Each squad has at most one assignment, with a matching reverse link.
+    assigned=set()
+    for k,p in s.posts.items():
+        assert k not in s.bases and p.access[p.owner]
+        for unit in (p.guard,p.attacker,p.support,*(p.scouting or {}).values()):
+            if unit:
+                q=s.squads[unit]
+                assert unit not in assigned and (q.post or q.mission)==k
+                assigned.add(unit)
+    for k,q in s.squads.items():
+        assert bool(q.mission or q.post)==(k in assigned)
+        assert sum(bool(x) for x in (q.mission,q.post,q.lane,q.patrolling))<=1
+    for team in s.teams.values():
+        assert min(team.cash,team.ammo,team.food,team.meds,team.depot.ammo,team.depot.meds)>=0
+
 def run(data,vm=None,checkpoint=False,**options):
     vm=vm or engine()
     cfg=settings(data,**options)
@@ -96,6 +112,8 @@ def run(data,vm=None,checkpoint=False,**options):
             vm=resume(vm)
             g=vm.globals()
         g.finish_day()
+        if g.run.world.strategy:
+            verify_front(g.run.world)
         if day%7==0:
             assert sim.balance(g.run.world)+g.lz_core.balance('RUB')==initial+g.run.external
     c=g.run
@@ -105,6 +123,8 @@ def run(data,vm=None,checkpoint=False,**options):
     w=e.home
     # Lua hash iteration order varies across processes. Keep CSV headers stable.
     fields=DAILY_FIELDS+('price closed fights batches visits arrivals surcharge'.split() if s.roads else [])
+    if s.strategy:
+        fields+='scouts support attacks spent changes guard'.split()
     history=[{k:c.history[d][k] for k in fields} for d in range(1,43)]
     net=c.awards+c.settled-c.expenses
     group=ORIGINS[cfg['origin']]
@@ -127,6 +147,13 @@ def run(data,vm=None,checkpoint=False,**options):
                       detours=roads.detours,returns=roads.returns,arrivals=roads.arrivals,
                       hire=s.facility.hire if s.facility else 0,
                       queue=s.facility.escrow if s.facility else 0)
+    if s.strategy:
+        t=s.strategy
+        result.update(mode=cfg['strategy'],scouts=t.scouts,support=t.arrivals,assists=t.assists,
+                      holds=t.holds,attacks=t.attacks,reports=t.reports,rallies=t.rallies,
+                      passages=t.passages,spent=t.spent,changes=history[-1]['changes'],
+                      gate_changes=s.posts[lab.POST].changes,posts=len(list(s.posts)),units=len(list(s.squads)),
+                      held=sum(r['guard'] for r in history if r['owner']==lab.SIDE))
     return result,history
 
 VARIANTS={

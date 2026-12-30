@@ -6,6 +6,31 @@ local side,post="csky","mar_smart_terrain_8_8"
 local function round(n)return math.floor(n+.5) end
 local function act(op,...)return lz_campaign.apply(run,run.seq,op,...) end
 local function player()return run.world.industry.player end
+-- Fixed initial forces and finite budgets. No recruitment during the run.
+local function mobilize(s)
+    local f=lz_factions
+    for _,v in ipairs({
+        {"val_smart_terrain_8_6","dolg","freedom",8},
+        {"val_smart_terrain_9_6","killer","stalker",9},
+        {"zat_sim_11","stalker","bandit",8},{"zat_sim_12","army","monolith",10},
+        {"zat_sim_13","monolith","killer",9},{"zat_sim_27","greh","army",8},
+        {"zat_sim_28","killer","dolg",10},{"zat_sim_29","isg","freedom",9},
+        {"jup_b207","dolg","freedom",10},{"jup_b4","ecolog","greh",12},
+        {"jup_b47","isg","army",11},{"jup_b202","ecolog","monolith",12},
+        {"jup_sim_6","freedom","greh",9},{"jup_b204","bandit","stalker",9}
+    }) do
+        assert(lz_roads.access(v[1],v[2]) and lz_roads.access(v[1],v[3]))
+        assert(f.add_post(s,v[1],"perimeter",v[2],v[4],0,{[v[2]]=true,[v[3]]=true}))
+    end
+    for side,team in pairs(s.teams) do
+        local n=4-#team.units
+        for j=1,n do assert(f.add_squad(s,"reserve_"..side..j,side,9-j)) end
+        team.client=4*160000
+        team.depot={ammo=56,meds=16}
+        team.kitchen.stock=400
+    end
+    lz_strategy.enable(s)
+end
 function init(world,settings)
     restore({run=lz_campaign.new(world,settings.origin)})
     local c=run
@@ -37,6 +62,7 @@ function init(world,settings)
             assert(lz_roads.enroll(world,id,4))
         end
         for _,id in ipairs({"test_ecolog","test_isg"}) do assert(lz_roads.enroll(world,id,5)) end
+        if settings.strategy then mobilize(world) end
         if settings.power then lz_depot.enable(world,post) end
     end
     assert(lz_traders.accepts(desk,"cash","RUB"))
@@ -270,7 +296,24 @@ function finish_day()
         if j>1 then assert(act("accept",id,reward)) end
         assert(act("finish",id)==reward)
     end
-    if day==10 then assert(lz_factions.broker(s,side,"renegade","corridor",48,post)) end
+    if s.strategy then
+        local mode=c.cfg.strategy
+        local function issue(op)
+            return lz_strategy.intervene(s,s.strategy.next_id,side,post,op,post)
+        end
+        if mode~="observe" and (day-1)%3==0 then
+            assert(issue("report"))
+            if mode=="rally" then issue(mode)
+            elseif mode=="passage" or mode=="escrow" then
+                local holder=s.teams[s.posts[post].owner]
+                if issue("passage") and mode=="escrow" then
+                    -- Counterfactual only. Freeze the same fee outside the holder's budget.
+                    holder.cash=holder.cash-lz_strategy.fee
+                    s.strategy.escrow=(s.strategy.escrow or 0)+lz_strategy.fee
+                end
+            end
+        end
+    elseif day==10 then assert(lz_factions.broker(s,side,"renegade","corridor",48,post)) end
     advance(t+6)
     loot(day,row)
     if c.home and #c.stored>0 then c.map=lz_home.sites[1].map end
@@ -300,7 +343,7 @@ function finish_day()
     local u=player()
     local balance=u.cash+lz_core.balance("RUB")
     local expected=c.cfg.initial+c.awards+c.settled-c.expenses-c.base-c.gear-c.line+c.jobsPaid
-        -f.paid+c.borrowed-c.returned-c.bankCost
+        -f.paid+c.borrowed-c.returned-c.bankCost-(s.strategy and s.strategy.spent or 0)
     assert(balance==expected and u.cash>=0 and s.market.hour==c.credit.now and s.hour==24*day)
     c.history[day]={day=day,jobs=c.credit.jobs,awards=c.awards,loot=c.settled,expenses=c.expenses,
         base=c.base,gear=c.gear,line=c.line,work=c.jobsPaid,paid=f.paid,arrears=lz_credit.arrears(c.credit,"family"),
@@ -308,6 +351,12 @@ function finish_day()
         owner=s.posts[post].owner,alerts=c.alerts,hunts=c.hunts,stock=s.market.shops[shop].goods[rounds].stock}
     if s.roads then
         local row=c.history[day]
+        if s.strategy then
+            local t=s.strategy
+            row.scouts,row.support,row.attacks=t.scouts,t.arrivals,t.attacks
+            row.spent,row.changes,row.guard=t.spent,0,lz_factions.staffed(s,post) and 1 or 0
+            for _,p in pairs(s.posts) do row.changes=row.changes+p.changes end
+        end
         row.price=lz_supply.prices(s.market,shop,rounds)
         row.closed=s.roads.closed
         row.fights=s.roads.fights

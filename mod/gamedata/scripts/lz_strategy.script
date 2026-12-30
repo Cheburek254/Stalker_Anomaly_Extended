@@ -1,0 +1,175 @@
+-- Shared priorities, and the offline six-hour planner. No native object handles.
+local doctrine={
+    stalker="trade",csky="trade",ecolog="scout",isg="scout",
+    dolg="hold",army="hold",freedom="scout",killer="trade",
+    bandit="raid",monolith="raid",renegade="raid",greh="raid"
+}
+function style(side) return doctrine[side] end
+function ttl(side) return doctrine[side]=="scout" and 30 or 18 end
+fee=2400
+duration=24
+local function pair(a,b) return a<b and a.."|"..b or b.."|"..a end
+local function enemy(s,a,b)
+    local k=pair(a,b)
+    return s.wars[k] and not (s.pacts[k] and s.pacts[k].kind=="truce")
+end
+-- Finite rear stores for scenarios with a depot. Costs go to its till.
+function restock(f)
+    local a=f.depot
+    if not a or not f.kitchen then return end
+    for _,k in ipairs({"meds","ammo"}) do
+        local low=k=="meds" and 1 or 4
+        local cost=k=="meds" and 1300 or 900
+        if a[k]>0 and f[k]<low and f.cash>=cost+(k=="meds" and 0 or f.reserve) then
+            a[k],f[k]=a[k]-1,f[k]+1
+            f.cash,f.kitchen.till=f.cash-cost,f.kitchen.till+cost
+            return
+        end
+    end
+end
+function enable(s)
+    assert(not s.strategy and s.roads)
+    local t={intel={},requests={},next_id=1,scouts=0,arrivals=0,assists=0,attacks=0,
+        reports=0,rallies=0,passages=0,spent=0,cancels=0,holds=0}
+    s.strategy=t
+    for side in pairs(s.teams) do t.intel[side]={};t.requests[side]={} end
+    return t
+end
+function observe(s,side,id,source)
+    local p=s.posts[id]
+    if not p or not p.access[side] then return false end
+    local q=s.squads[p.guard]
+    local power=lz_factions.staffed(s,id) and lz_world.strength(q) or 0
+    s.strategy.intel[side][id]={hour=s.hour,owner=p.owner,power=power,source=source}
+    return true
+end
+function intel(s,side,id)
+    local a=s.strategy.intel[side]
+    local v=a and a[id]
+    if v and v.hour+ttl(side)>s.hour then return v end
+end
+-- The scenario adapter supplies a validated location. No grants of money or squads.
+function intervene(s,seq,side,id,op,here)
+    local t,p=s.strategy,s.posts[id]
+    if not t or seq~=t.next_id or not p or not p.access[side] or here~=id then return false end
+    local v=intel(s,side,id)
+    if op=="report" then
+        if v and v.source=="player" and v.hour==s.hour then return false end
+        observe(s,side,id,"player")
+        t.reports=t.reports+1
+    elseif not v or v.owner~=p.owner then return false
+    elseif op=="rally" then
+        if (t.requests[side][id] or 0)>s.hour or
+            (side~=p.owner and not enemy(s,side,p.owner)) then return false end
+        t.requests[side][id]=s.hour+18
+        t.rallies=t.rallies+1
+    elseif op=="passage" then
+        local u=s.industry and s.industry.player
+        if not u or u.cash<fee or lz_factions.passable(s,side,id)
+            or not lz_factions.broker(s,side,p.owner,"corridor",duration,id) then return false end
+        u.cash=u.cash-fee
+        local f=s.teams[p.owner]
+        f.cash=f.cash+fee
+        t.passages,t.spent=t.passages+1,t.spent+fee
+    else return false end
+    t.next_id=seq+1
+    return true
+end
+local function requested(s,side,k)
+    return (s.strategy.requests[side][k] or 0)>s.hour
+end
+-- HQ knows its own positions. Estimate enemy strength only from dated reports.
+function plan(s,f,q,p,score)
+    local id,side=p.id,f.id
+    local own=p.owner==side
+    local stance=doctrine[side]
+    local rally=requested(s,side,id)
+    if rally then score=score+16 end
+    for _,l in ipairs(s.roads.links) do
+        if l.side==side and l.gate==id then
+            score=score+(stance=="trade" and 7 or 3)
+            if not lz_roads.clear(s,side,id) then score=score+4 end
+        end
+    end
+    local act,cost
+    if own then
+        local danger=p.attacker or (s.roads.danger[id] or 0)>s.hour
+        if not p.guard then
+            act,cost="guard",1
+        elseif (danger or rally) and not p.support then
+            act,cost="support",2
+        else return end
+        score=score+(stance=="hold" and 6 or 2)+(danger and 9 or 0)
+    else
+        if p.attacker or s.hour<p.lock then return end
+        local v=intel(s,side,id)
+        if v and not enemy(s,side,v.owner) then return end
+        if not v then
+            if (p.scouting or {})[side] then return end
+            local rival=false
+            for other in pairs(p.access) do
+                if enemy(s,side,other) then rival=true;break end
+            end
+            if not rival then return end
+            act,cost="scout",1
+            if stance=="scout" then score=score+5 end
+        else
+            local edge=lz_world.strength(q)-v.power
+            if f.ammo<4 or f.food==0 or (edge<=1 and stance~="raid" and not rally) then return end
+            score=score+math.min(4,edge)+(stance=="raid" and 4 or 0)
+            act,cost="occupy",3
+        end
+    end
+    if f.ammo>=cost and score>0 then return {post=id,score=score,action=act,cost=cost} end
+end
+function send(s,p,q,act)
+    if act=="scout" then
+        p.scouting=p.scouting or {}
+        p.scouting[q.side]=q.id
+    else
+        p.support=q.id
+    end
+    q.mission,q.action,q.eta=p.id,act,s.hour+6
+end
+local function back(p,q)
+    if p.support==q.id then p.support=nil end
+    if p.scouting and p.scouting[q.side]==q.id then p.scouting[q.side]=nil end
+    q.mission,q.eta,q.leave=nil,nil,nil
+    lz_world.withdraw(q)
+end
+function progress(s,q)
+    local p=s.posts[q.mission]
+    if not q.fed or q.wounds>0 or q.missed>0 or q.fatigue>=6 then return back(p,q) end
+    if s.hour<q.eta then return end
+    if q.action=="scout" then
+        observe(s,q.side,p.id,"scout")
+        s.strategy.scouts=s.strategy.scouts+1
+        q.fatigue=q.fatigue+1
+        return back(p,q)
+    end
+    if p.owner~=q.side or (q.leave and s.hour>=q.leave) then return back(p,q) end
+    if not q.leave then
+        q.leave=s.hour+12
+        s.strategy.arrivals=s.strategy.arrivals+1
+    end
+    q.fatigue=q.fatigue+1
+end
+function frozen(s,p)
+    local q=s.squads[p.support]
+    return q and q.online
+end
+function reinforce(s,p)
+    local q=s.squads[p.support]
+    if not q or not q.leave or q.online or q.side~=p.owner then return 0 end
+    if not p.guard then
+        p.guard,p.support=q.id,nil
+        q.post,q.action,q.mission,q.eta,q.leave=p.id,"guard",nil,nil,nil
+        s.strategy.holds=s.strategy.holds+1
+        return 0
+    end
+    return math.max(1,math.floor(lz_world.strength(q)/2))
+end
+function retreat(s,p)
+    local q=s.squads[p.support]
+    if q and not q.online then back(p,q) end
+end

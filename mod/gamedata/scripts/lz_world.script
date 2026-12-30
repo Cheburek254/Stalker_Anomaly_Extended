@@ -37,11 +37,11 @@ end
 function withdraw(q)
     q.post,q.action,q.progress=nil,"return",0
 end
-function encounter(attacker,defender)
+function encounter(attacker,defender,bonus)
     -- Only a coarse offline result. A draw favors the entrenched squad.
     if attacker.online or defender.online then return end
     local winner,loser=attacker,defender
-    if strength(attacker)<=strength(defender)+1 then winner,loser=defender,attacker end
+    if strength(attacker)<=strength(defender)+1+(bonus or 0) then winner,loser=defender,attacker end
     loser.wounds=loser.wounds+1
     loser.fatigue=loser.fatigue+2
     winner.fatigue=winner.fatigue+1

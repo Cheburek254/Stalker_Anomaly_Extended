@@ -162,9 +162,107 @@ class Front(unittest.TestCase):
             w:Action(13)
             assert(w.route==1 and w.rows[2].text:find("esc_smart_terrain_1_11"))
             w:Action(1)
-            assert(w.route==5 and w.rows[2].text:find("jup_b202"))
+            assert(w.route==#r.paths and w.rows[2].text:find("jup_sim_6"))
             w:Action(2);w:Action(13)
             assert(not w.route and w.index==1 and not w.pending)
+        """)
+
+    def field(self):
+        self.lua("""
+            now,dist,money=0,65,5000
+            GetARGB=noop
+            lz_shelter={tr=tostring,hour=function()return now end}
+            function lz_home.here()end
+            function level.name()return "k00_marsh" end
+            function db.actor:money()return money end
+            function db.actor:give_money(n)money=money+n end
+            relation_registry={community_relation=function()return -1000 end}
+            function get_actor_true_community()return "csky" end
+            function get_object_story_id()return nil end
+            pos={distance_to=function()return dist end}
+            function db.actor:position()return pos end
+            o={id=10,position=pos,name=function()return gate end,evaluate_prior=function()return 1 end,
+                target_precondition=function()return true end}
+            altobj={id=11,position=pos,name=function()return alt end}
+            SIMBOARD={smarts={[10]={smrt=o},[11]={smrt=altobj}},smarts_by_names={[gate]=o,[alt]=altobj},
+                get_squad_target=function()return "native" end}
+            simulation_objects={available_by_id={[10]=true}}
+            q={id=4,common=true,current_target_id=10,current_action=1,player_id="renegade",position=pos,
+                section_name=function()return "renegade_sim_squad_novice" end}
+            p=lz_patrol
+            p.on_game_start()
+            hooks.actor_on_first_update()
+            hooks.squad_on_update(q);now=1;hooks.squad_on_update(q)
+            assert(p.status(level.name())==30)
+            w=setmetatable({index=1,rows={},buttons={}},{__index=UILZHome})
+            for i=1,15 do
+                w.rows[i]={SetTextColor=noop,SetText=function(self,x)self.text=x end}
+                w.buttons[i]={Show=function(self,x)self.visible=x end,TextControl=function()return {SetText=noop} end}
+            end
+            w:Action(13);w:Action(7)
+            assert(w.point==gate and w.buttons[6].visible and not w.buttons[8].visible)
+            w:Action(6)
+            assert(w.buttons[7].visible and w.buttons[8].visible)
+        """)
+
+    def test_pda_payment_revalidated_and_saved(self):
+        self.field()
+        self.lua("""
+            w:Action(8);w:Action(14)
+            assert(money==5000)
+            w:Action(8)
+            dist=66
+            w:Action(15)
+            assert(money==5000 and not w.buttons[8].visible)
+            dist=2
+            w:Action(3);w:Action(8)
+            local quote=w.quote
+            w:Action(15);w:Action(15)
+            assert(money==2600 and p.status(level.name())==0)
+            assert(not p.order(gate,"passage",quote))
+            hooks.squad_on_npc_death(q,{id=4,position=pos},{id=5})
+            assert(p.status(level.name())==12)
+            local d={}
+            hooks.save_state(d);hooks.load_state(d)
+            assert(p.field_info(gate).paid==24)
+            for i=2,25 do now=i;hooks.squad_on_update(q) end
+            assert(p.field_info(gate).paid==0 and p.status(level.name())==30)
+        """)
+
+    def test_native_rally_one_free_unit_and_expiry(self):
+        self.field()
+        self.lua("""
+            w:Action(7)
+            q.current_target_id,q.player_id=11,"csky"
+            q.online=true
+            assert(SIMBOARD:get_squad_target(q)=="native")
+            q.online=false
+            assert(SIMBOARD:get_squad_target(q)==o)
+            assert(p.field_info(gate).call=="moving")
+            local d={}
+            hooks.save_state(d);hooks.load_state(d)
+            q.id=5
+            assert(SIMBOARD:get_squad_target(q)=="native")
+            q.id,q.current_target_id=4,10
+            hooks.squad_on_update(q)
+            assert(p.field_info(gate).call=="arrived")
+            now=19
+            assert(not p.field_info(gate).call)
+            IsWarfare=function()return true end
+            assert(not p.field_info(gate).here)
+        """)
+
+    def test_expired_quote_and_transit_without_capture(self):
+        self.field()
+        self.lua("""
+            w:Action(8)
+            now=5
+            w:Action(15)
+            assert(money==5000 and not p.field_info(gate).owner)
+            local k="mar_smart_terrain_8_9"
+            o.name=function()return k end
+            hooks.squad_on_update(q);now=7;hooks.squad_on_update(q)
+            assert(not p.report(k).owner)
         """)
 
     def depot(self):
@@ -334,16 +432,22 @@ class Front(unittest.TestCase):
         terrain=parse(cfg/'misc/simulation_objects_props.ltx')
         for k,r in self.vm.globals().r.points.items():
             row=terrain[k]
-            self.assertIn(row['_parents'][0],('default_resource','default_territory'))
+            kind=row['_parents'][0]
+            if r.transit:
+                self.assertIn(kind,('default_lair','weak_lair'))
+                self.assertEqual(lookup(terrain,k,'territory'),'1')
+            else:
+                self.assertIn(kind,('default_resource','default_territory'))
+            self.assertFalse(self.vm.globals().lz_enterprise.protected(k))
             self.assertEqual(row['sim_avail'],'true')
             self.assertNotEqual(row.get('base'),'1')
             self.assertNotIn(k,sim.lab.BASES.values())
             for side in r.keys():
-                if side!='map':
+                if side not in ('map','transit'):
                     self.assertEqual(lookup(terrain,k,side),'1')
         labels=ET.parse(ROOT/'mod/gamedata/configs/text/rus/st_lz_home.xml')
         names={v.attrib['id'] for v in labels.iter('string')}
-        for i in range(1,6):
+        for i in range(1,len(self.vm.globals().r.paths)+1):
             self.assertIn('st_lz_home_path'+str(i),names)
         for k,r in self.vm.globals().r.points.items():
             self.assertIn('st_lz_home_region_'+r.map,names)

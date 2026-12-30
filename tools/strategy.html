@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живая Зона · Сгоревший хутор</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111917;color:#eef1df;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1100px,94%);margin:38px auto}h1{font-size:clamp(30px,5vw,58px);letter-spacing:-.04em;line-height:1.04;margin:16px 0}
+h2{font-size:22px;margin-top:32px}p{color:#bac6bd;max-width:85ch}b,small,a{color:#efc576}small{letter-spacing:.13em}
+select,button{background:#263632;color:inherit;padding:8px 14px;border:1px solid #5b7369;border-radius:4px;font:inherit;cursor:pointer}
+label{display:inline-block;margin:4px 8px 6px 0}section{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:10px 12px;border-bottom:1px solid #34463e}td:first-child,th:first-child{text-align:left}
+th{color:#b4c6bc;font-weight:500;font-size:14px}tr:nth-child(even){background:#1b2824}
+#result{padding:18px;border-left:3px solid #efc576;background:#23312b;margin:14px 0}
+.track{display:grid;grid-template-columns:repeat(42,1fr);gap:2px;min-width:690px;margin:6px 0 14px}
+.track button{border:0;border-radius:2px;min-height:36px;font-size:11px;color:#0c1a17;padding:0}
+.track .csky{background:#83c9d7}.track .renegade{background:#ecaa78}.track .empty{color:#ccd6cc;background:#33433f}
+.track button:nth-child(7n){margin-right:3px}.track button:hover,.track button:focus{outline:2px solid white;outline-offset:-2px}
+#detail{color:#efc576;min-height:48px}footer{margin-top:42px;padding-top:12px;border-top:1px solid #34463e}
+</style><main>
+<small>ЖИВАЯ ЗОНА　 /　 0.22　 /　 БОЛОТА</small>
+<h1>Кто держит Сгоревший хутор</h1>
+<p>42 дня за «Чистое небо». Раз в три дня сталкер проходит через хутор. Можно не вмешиваться, передать донесение, запросить отряд или договориться о проходе груза.</p>
+<label>Заказов в день　<select id="pace"><option>2</option><option>3</option><option value="3.5" selected>3–4</option><option>4</option><option>6</option></select></label>
+<h2>Снабжение и кошелёк</h2>
+<section><table><thead><tr><th>Действие</th><th>Дорога закрыта, ч</th><th>Доставлено, уп.</th><th>За проход, ₽</th><th>Остаток, ₽</th><th>Разница, ₽</th></tr></thead><tbody id="results"></tbody></table></section>
+<div id="result"></div>
+<p>Средние по трём прогонам. Остаток учитывает выплаты по долгу и расходы на базу. Варианты с вызовом и проходом включают донесение. Плата 2 400 ₽ взимается только за заключённую сделку. Бой всё ещё может задержать доставку.</p>
+<p id="control"></p>
+<h2>Гарнизон на конец дня</h2>
+<label>Сценарий　<select id="seed"><option>153</option><option>2026</option><option>4060</option></select></label>
+<p><span style="color:#83c9d7">■ Чистое небо</span>　<span style="color:#ecaa78">■ Ренегаты</span>　□ Нет гарнизона. Выберите день, чтобы увидеть подробности.</p>
+<section id="tracks"></section><div id="detail" aria-live="polite"></div>
+<h2>Все 18 постов</h2>
+<section><table><thead><tr><th>Действие</th><th>Разведки</th><th>Атаки</th><th>Прибыло резервов</th><th>Помощь в бою</th><th>Смена караула</th><th>Захваты</th></tr></thead><tbody id="stats"></tbody></table></section>
+<p>Автономная модель, 12 штабов и 48 отрядов. В каждом варианте доступны обход и мастерская. Четыре засады заданы заранее. Сравнение показывает последствия этих условий. Реальные переходы, бой и интерфейс в движке ещё не проверялись.</p>
+<footer><a href="strategy22.csv">60 прохождений · CSV</a>　<a href="strategy22_days.csv">2 520 дней · CSV</a>　<a href="strategy22_control.csv">Проверка влияния платы · CSV</a></footer>
+</main><script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id);
+const names={observe:"Без участия",report:"Донесение",rally:"Вызов отряда",passage:"Коридор"};
+const num=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:1});
+function draw(){
+ const pace=+el("pace").value, seed=el("seed").value;
+ const rows=data.summary.filter(r=>r.pace===pace), base=rows[0].funds;
+ const table=fn=>rows.map(r=>"<tr><td>"+names[r.mode]+"</td>"+fn(r).map(n=>"<td>"+num(n)+"</td>").join("")+"</tr>").join("");
+ el("results").innerHTML=table(r=>[r.blocked,r.arrivals,r.spent,r.funds,r.funds-base]);
+ el("stats").innerHTML=table(r=>[r.scouts,r.attacks,r.support,r.assists,r.holds,r.changes]);
+ const best=rows.reduce((a,b)=>a.funds>=b.funds?a:b), fast=rows.reduce((a,b)=>a.blocked<=b.blocked?a:b);
+ el("result").textContent="Больше всего денег осталось в варианте «"+names[best.mode]+"» ("+num(best.funds)+" ₽). Меньше всего часов простоя у варианта «"+names[fast.mode]+"» ("+num(fast.blocked)+" ч).";
+ el("control").textContent=pace===3.5?"Дополнительная проверка в трёх сценариях. Если заморозить плату за проход и не давать владельцу поста тратить её, дорога закрыта в среднем "+num(data.control.blocked)+" ч, остаток игрока "+num(data.control.funds)+" ₽. Частота сделок тоже меняется вместе с обстановкой.":"";
+ const days=[];
+ el("tracks").innerHTML=rows.map(r=>{
+   const series=data.days.filter(d=>d[0]===[r.mode,pace,seed].join("-"));
+   return names[r.mode]+'<div class="track">'+series.map((d,i)=>{
+     const hours=d[4]-(i?series[i-1][4]:0);
+     const who=!d[3]?"без гарнизона":d[2]==="csky"?"Чистое небо":"Ренегаты";
+     days.push(names[r.mode]+" · День "+d[1]+" · "+who+" · Дорога закрыта "+hours+" ч · На руках и в банке "+num(d[6])+" ₽");
+     return '<button class="'+(d[3]?d[2]:"empty")+'" data-index="'+(days.length-1)+'" aria-label="'+days[days.length-1]+'">'+d[1]+'</button>';
+   }).join("")+"</div>";
+ }).join("");
+ el("detail").textContent=days[0];
+ el("tracks").onclick=e=>{const i=e.target.dataset.index;if(days[i])el("detail").textContent=days[i]};
+}
+el("pace").onchange=el("seed").onchange=draw;
+draw();
+</script></html>

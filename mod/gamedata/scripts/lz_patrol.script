@@ -19,14 +19,35 @@ local function reached(q)
     local o=entry and entry.smrt
     if o and lz_roads.points[o:name()] and q.position:distance_to(o.position)<=65 then return o:name() end
 end
+local function watching(p,side,now)
+    return p and (p["intel_"..side] or 0)>now
+end
+local function priority(p,side,now)
+    local mode=lz_strategy.style(side)
+    if not p then return mode=="scout" and 3 or 1 end
+    local owner=p.until_hour>now and p.owner or nil
+    local own=owner==side
+    local hot=p.hot>now
+    local fresh=watching(p,side,now)
+    local help=p.caller==side and p.call_until>now and not p.responder
+    local v=own and 0 or 1
+    if mode=="scout" and not fresh then v=v+3 end
+    if hot and own then v=v+(mode=="hold" and 6 or 3) end
+    if hot and not own and mode=="trade" then v=v-2 end
+    if fresh and owner and not own and relation_registry.community_relation(side,owner)<=-1000 then
+        v=v+(mode=="raid" and 5 or 2)
+    end
+    return help and v+20 or v,help
+end
 local function next_smart(board,q)
     if IsWarfare and IsWarfare() then return end
-    if not q or q.online or q.id%3~=0 or not eligible(q) or not db.actor or not level.present() then return end
+    if not q or q.online or not eligible(q) or not db.actor or not level.present() then return end
     if (q.lz_patrol_rest or 0)>clock() then return end
     local from=reached(q)
     if not from then return end
     local side=q.player_id
-    local best,score
+    local best,score,request
+    local now=clock()
     for _,path in ipairs(lz_roads.paths) do
         for i,k in ipairs(path) do
             if from==k then
@@ -37,15 +58,18 @@ local function next_smart(board,q)
                         and simulation_objects.available_by_id[o.id] and o:evaluate_prior(q)>0
                         and o:target_precondition(q) then
                         local v=posts[name]
-                        local priority=(q.lz_previous==name and -2 or 0)+(v and v.hot>clock() and 2 or 0)
-                            +(v and v.until_hour>clock() and v.owner==side and 0 or 1)
-                        if not score or priority>score then best,score=o,priority end
+                        local rank,help=priority(v,side,now)
+                        if q.lz_previous==name then rank=rank-2 end
+                        if (help or q.id%3==0) and (not score or rank>score) then
+                            best,score,request=o,rank,help and v or nil
+                        end
                     end
                 end
             end
         end
     end
     if best then
+        if request then request.responder=q.id end
         q.lz_previous=from
         q.lz_hops=(q.lz_hops or 0)+1
         if q.lz_hops>=3 then q.lz_hops,q.lz_patrol_rest=0,clock()+18 end
@@ -70,12 +94,16 @@ local function present(q)
     local now=clock()
     local p=posts[k] or {until_hour=0,hot=0}
     posts[k]=p
+    p["intel_"..q.player_id]=now+lz_strategy.ttl(q.player_id)
+    if p.responder==q.id and p.caller==q.player_id and p.call_until>now then p.arrived=true end
+    if lz_roads.points[k].transit then return end
     if p.owner==q.player_id and p.until_hour>now-1 then
         p.until_hour=now+3
     elseif p.until_hour<=now then
         if p.claim~=q.id or p.last<now-2 then p.claim,p.since=q.id,now end
         p.last=now
         if now>=p.since+1 then
+            if p.paid_owner~=q.player_id then p.paid_owner,p.paid_until=nil,nil end
             p.owner,p.until_hour,p.claim=q.player_id,now+3,nil
         end
     end
@@ -92,7 +120,7 @@ local function loss(q,victim,killer)
     if p.claim==q.id then p.claim=nil end
 end
 local carriers={k00_marsh="csky",l01_escape="stalker",l02_garbage="stalker",l04_darkvalley="bandit",
-    zaton="stalker",jupiter="ecolog"}
+    l03_agroprom="army",l08_yantar="ecolog",zaton="stalker",jupiter="ecolog"}
 function status(loc)
     local side=carriers[loc]
     if not side or not next(posts) then return 0 end
@@ -102,6 +130,7 @@ function status(loc)
         if lz_roads.points[k].map==loc then
             if p.hot>now then n=math.max(n,12) end
             if p.owner and p.until_hour>now and p.owner~=side and
+                not (p.paid_owner==p.owner and p.paid_until>now) and
                 relation_registry.community_relation(side,p.owner)<=-1000 then n=30 end
         end
     end
@@ -123,6 +152,54 @@ function report(k)
     return {map=v.map,owner=p and p.until_hour>now and p.owner or nil,
         hot=p and math.max(0,p.hot-now) or 0,surcharge=status(v.map)}
 end
+-- Player orders are local. Only the regional carrier can negotiate its own freight.
+function field_info(k)
+    local v=lz_roads.points[k]
+    local o=SIMBOARD and SIMBOARD.smarts_by_names[k]
+    local side=get_actor_true_community and get_actor_true_community()
+    if not v or not side or not db.actor or not lz_roads.access(k,side) then return end
+    local now,p=clock(),posts[k] or {}
+    local owner=(p.until_hour or 0)>now and p.owner or nil
+    local call=p.caller==side and (p.call_until or 0)>now
+    local fresh=watching(p,side,now)
+    local paid=math.max(0,(p.paid_until or 0)-now)
+    local enemy=owner and owner~=side and relation_registry.community_relation(side,owner)<=-1000
+    local here=o and level.name()==v.map and db.actor:position():distance_to(o.position)<=65
+        and not (IsWarfare and IsWarfare())
+    local allowed=here and fresh and p.reporter==side and p.observed==owner and p.report_hour+lz_strategy.ttl(side)>now
+    return {point=k,side=side,owner=owner,now=now,revision=p.revision or 0,here=here,
+        ttl=fresh and p["intel_"..side]-now or 0,paid=paid,
+        call=call and (p.arrived and "arrived" or p.responder and "moving" or "waiting") or nil,
+        rally=allowed and (p.call_until or 0)<=now and (not owner or enemy or owner==side),
+        passage=allowed and paid==0 and enemy and carriers[v.map]==side,
+        report=here and (p.reporter~=side or p.report_hour~=now or p.observed~=owner)}
+end
+function order(k,op,quote)
+    local v=field_info(k)
+    if not v or not quote or not v.here or v.side~=quote.side or v.owner~=quote.owner
+        or v.now~=quote.now or v.revision~=quote.revision or quote.point~=k then return false,"changed" end
+    local p=posts[k] or {hot=0,until_hour=0}
+    if op=="report" and v.report then
+        p.reporter,p.report_hour,p.observed=v.side,v.now,v.owner
+        p["intel_"..v.side]=v.now+lz_strategy.ttl(v.side)
+    elseif op=="rally" and v.rally then
+        p.caller,p.call_until,p.responder,p.arrived=v.side,v.now+18,nil,nil
+    elseif op=="passage" and v.passage then
+        local actor,fee=db.actor,lz_strategy.fee
+        local before=actor:money()
+        if before<fee then return false,"funds" end
+        actor:give_money(-fee)
+        local after=actor:money()
+        if before-after~=fee then
+            if before~=after then actor:give_money(before-after) end
+            return false,"changed"
+        end
+        p.paid_owner,p.paid_until=v.owner,v.now+lz_strategy.duration
+    else return false,"changed" end
+    p.revision=v.revision+1
+    posts[k]=p
+    return true,"done_"..op
+end
 local function save(d)
     d.lz_roads={}
     for k,v in pairs(posts) do
@@ -136,7 +213,11 @@ local function load_state(d)
     for k,v in pairs(d.lz_roads or {}) do
         if lz_roads.points[k] and type(v)=="table" and type(v.hot)=="number"
             and type(v.until_hour)=="number" then
-            posts[k]={owner=v.owner,hot=v.hot,until_hour=v.until_hour}
+            local rec={}
+            for name,val in pairs(v) do
+                if name~="claim" and name~="since" and name~="last" then rec[name]=val end
+            end
+            posts[k]=rec
         end
     end
 end

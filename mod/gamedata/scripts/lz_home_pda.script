@@ -38,16 +38,47 @@ local function button(w,i,key)
     w.buttons[i]:Show(key~=nil)
     if key then w.buttons[i]:TextControl():SetText(tr(key)) end
 end
+local function command_view(w,msg)
+    local k=w.point
+    local v=lz_patrol.field_info(k)
+    local info=lz_patrol.report(k)
+    line(w,1,game.translate_string("st_"..k.."_name").."   /   "..tr("region_"..info.map),true)
+    line(w,2,tr(lz_roads.points[k].transit and "transit" or "outpost"),true)
+    line(w,3,tr("control").." "..tr("side_"..(info.owner or "none")).."    "..tr("risk").." "..info.hot.." "..tr("hours"))
+    line(w,4,tr("markup").."   +"..info.surcharge.."%")
+    button(w,13,"prod_back")
+    if not v then line(w,6,tr("no_access"));return end
+    line(w,6,tr("side_"..v.side).."    /    "..tr("style_"..lz_strategy.style(v.side)),true)
+    line(w,7,tr("fresh").." "..v.ttl.." "..tr("hours").."     "..tr(v.call or "no_call"))
+    line(w,8,tr("paid_path").." "..v.paid.." "..tr("hours"))
+    line(w,10,tr("local_only"))
+    line(w,11,tr("backup_info"))
+    line(w,12,tr("pass_info"))
+    line(w,13,tr("risk_info"))
+    if w.pay_path then
+        button(w,13);button(w,14,"cancel");button(w,15,"confirm")
+        msg=tr("pay").." "..lz_strategy.fee.." RUB?"
+    else
+        w.quote=v
+        button(w,3,"update")
+        if v.report then button(w,6,"report") end
+        if v.rally then button(w,7,"rally") end
+        if v.passage then button(w,8,"passage") end
+    end
+    line(w,15,msg,true)
+end
 function UILZHome:Refresh(msg)
     for n=1,15 do line(self,n);button(self,n) end
     local i=self.index
     local s,r=lz_home.sites[i],lz_home.get(i)
     local here=lz_home.here()
     if self.production then return lz_base_pda.draw(self,line,button,msg) end
+    if self.point then return command_view(self,msg) end
     if self.route then
         line(self,1,tr("roads").."     "..self.route.." / "..#lz_roads.paths.."     "..tr("path"..self.route),true)
         button(self,1,"road_prev");button(self,2,"road_next");button(self,3,"update");button(self,13,"prod_back")
         for j,k in ipairs(lz_roads.paths[self.route]) do
+            button(self,5+j,"point"..j)
             local v=lz_patrol.report(k)
             local n=2+(j-1)*3
             line(self,n,j..".  "..game.translate_string("st_"..k.."_name").."   /   "..tr("region_"..v.map),true)
@@ -135,8 +166,19 @@ function UILZHome:Action(n)
     local r=lz_home.get(i)
     local ok,reason
     if self.production then return lz_base_pda.action(self,n) end
+    if self.point then
+        if self.pay_path then
+            self.pay_path=nil
+            if n==15 then ok,reason=lz_patrol.order(self.point,"passage",self.quote) end
+        elseif n==13 then self.point,self.quote=nil,nil
+        elseif n==6 or n==7 then
+            ok,reason=lz_patrol.order(self.point,n==6 and "report" or "rally",self.quote)
+        elseif n==8 and self.quote and self.quote.passage then self.pay_path=true end
+        return self:Refresh(reason and tr(reason))
+    end
     if self.route then
-        if n==13 then self.route=nil
+        if n>=6 and n<=8 then self.point=lz_roads.paths[self.route][n-5]
+        elseif n==13 then self.route=nil
         elseif n<=2 then self.route=(self.route-1+(n==1 and -1 or 1))%#lz_roads.paths+1 end
         return self:Refresh()
     end
@@ -167,6 +209,7 @@ end
 function get_ui()
     window=window or UILZHome()
     window.pending,window.production,window.route=nil,nil,nil
+    window.point,window.pay_path,window.quote=nil,nil,nil
     window:Refresh()
     return window
 end

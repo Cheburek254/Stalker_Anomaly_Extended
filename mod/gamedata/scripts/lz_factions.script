@@ -42,6 +42,7 @@ function add_squad(s,id,side,power)
     return q
 end
 function add_post(s,id,kind,owner,value,stock,access)
+    if s.roads and lz_roads.points[id] and lz_roads.points[id].transit then return false end
     if s.industry and s.industry.enterprise and lz_enterprise.protected(id) then return false end
     if kind~="perimeter" or s.posts[id] or s.bases[id] or not s.teams[owner]
        or not nat(value) or not nat(stock) or not access[owner] then return false end
@@ -283,12 +284,12 @@ local function escort(s,f,q)
     return false
 end
 
-local function offer(s,f)
+local function offer(s,f,q)
     local best
     for _,id in ipairs(sorted(s.posts)) do
         local p=s.posts[id]
         local owned=p.owner==f.id
-        if p.access[f.id] and ((owned and not p.guard) or
+        if p.access[f.id] and (s.strategy or (owned and not p.guard) or
             (not owned and not p.attacker and s.hour>=p.lock and conflict(s,f.id,p.owner))) then
             local score=p.value+(p.stock>0 and 3 or 0)-f.threshold
             if s.industry and s.industry.enterprise then score=score+lz_enterprise.priority(s,f,id) end
@@ -299,7 +300,10 @@ local function offer(s,f)
                     break
                 end
             end
-            if not best or score>best.score then
+            if s.strategy then
+                local plan=lz_strategy.plan(s,f,q,p,score)
+                if plan and (not best or plan.score>best.score) then best=plan end
+            elseif not best or score>best.score then
                 best={post=id,score=score,action=owned and "guard" or "occupy",cost=owned and 1 or 3}
             end
         end
@@ -313,6 +317,7 @@ local function release(p,q)
 end
 local function decide(s,f,q)
     if q.online or q.lane or q.patrolling then return end
+    if q.mission then return lz_strategy.progress(s,q) end
     -- One whole shift at the kitchen pays up to two rations in kind. Cannot
     -- perform it remotely, during combat, alongside a job, or while wounded.
     local d=f.kitchen
@@ -325,7 +330,7 @@ local function decide(s,f,q)
         return
     end
     if escort(s,f,q) then return end
-    local next_post=not q.post and offer(s,f) or nil
+    local next_post=not q.post and offer(s,f,q) or nil
     local act=lz_world.intention(q,f,next_post)
     if act=="unload" then
         f.raw=f.raw+q.load
@@ -354,8 +359,15 @@ local function decide(s,f,q)
     elseif next_post then
         local p=s.posts[next_post.post]
         field(f,q,next_post.cost)
-        q.post,q.progress,q.action=p.id,0,"travel"
-        if act=="guard" then p.guard=q.id else p.attacker=q.id end
+        if act=="scout" or act=="support" then
+            lz_strategy.send(s,p,q,act)
+        else
+            q.post,q.progress,q.action=p.id,0,"travel"
+            if act=="guard" then p.guard=q.id else
+                p.attacker=q.id
+                if s.strategy then s.strategy.attacks=s.strategy.attacks+1 end
+            end
+        end
         log(s,act,q.id,p.id,next_post.cost)
     end
 end
@@ -365,13 +377,18 @@ local function settle(s,p)
     if staffed(s,p.id) then p.controlled_until=s.hour+18 end
     -- Freeze automated resolution while an online participant is present.
     if (guard and guard.online) or (attacker and attacker.online) then return end
+    if s.strategy and lz_strategy.frozen(s,p) then return end
+    local bonus=s.strategy and lz_strategy.reinforce(s,p) or 0
+    guard=s.squads[p.guard]
     if attacker and (p.recall or not conflict(s,p.owner,attacker.side)) then
+        if s.strategy then s.strategy.cancels=s.strategy.cancels+1 end
         release(p,attacker)
         attacker=nil
     end
     if attacker and attacker.action=="occupy" then
         if guard and guard.action=="guard" then
-            local winner=lz_world.encounter(attacker,guard)
+            if bonus>0 then s.strategy.assists=s.strategy.assists+1 end
+            local winner=lz_world.encounter(attacker,guard,bonus)
             if s.roads then lz_roads.battle(s,p.id) end
             log(s,"encounter",attacker.id,guard.id,winner)
             if winner==guard.id then
@@ -384,11 +401,13 @@ local function settle(s,p)
         attacker.fatigue=attacker.fatigue+1
         if attacker.progress>=2 then
             if guard and guard.action=="travel" then release(p,guard) end
+            if s.strategy then lz_strategy.retreat(s,p) end
             p.previous,p.owner=p.owner,attacker.side
             p.guard,p.attacker,p.lock=attacker.id,nil,s.hour+24
             p.controlled_until=s.hour+18
             p.changes=p.changes+1
             attacker.action,attacker.progress="guard",0
+            if s.strategy then lz_strategy.observe(s,p.previous,p.id,"loss") end
             log(s,"post_changed",p.id,p.owner,p.previous)
         end
     elseif guard and guard.action=="guard" then
@@ -415,6 +434,7 @@ local function shift(s)
         local f=s.teams[id]
         provision(s,f)
         resupply(s,f)
+        if s.strategy then lz_strategy.restock(f) end
         for _,unit in ipairs(f.units) do
             local q=s.squads[unit]
             if not q.online then pay(s,f,q) end
