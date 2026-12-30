@@ -1,0 +1,154 @@
+-- Adapter for the six-hour simulation. Uses the same posts, routes and treasury.
+local function pair(a,b) return a<b and a.."|"..b or b.."|"..a end
+function enable(s,share)
+    assert(s.strategy and not s.orders)
+    s.orders=lz_jobs.new()
+    s.orders.pool={}
+    if share then
+        assert(share>0 and share<=.25)
+        for side,f in pairs(s.teams) do
+            local amount=math.floor(f.client*share)
+            f.client=f.client-amount
+            s.orders.pool[side]={id=side,cash=amount,reserve=0}
+        end
+    end
+end
+local function fund(s,side) return s.orders.pool[side] or s.teams[side] end
+local function exit_post(s,side,id)
+    for _,path in ipairs(lz_roads.paths) do
+        for i,k in ipairs(path) do
+            if k==id then
+                for _,j in ipairs({i-1,i+1}) do
+                    local dest=path[j]
+                    local p=s.posts[dest]
+                    if p and p.owner==side and not p.attacker and lz_roads.clear(s,side,dest) then return dest end
+                end
+            end
+        end
+    end
+end
+local function view(s,side,id,here)
+    local p=s.posts[id]
+    local v={post=id,side=side,now=s.hour,wait=6,here=here==id,access=p and p.access[side]}
+    if not v.access then return v end
+    local tag=pair(side,p.owner)
+    local treaty=s.pacts[tag]
+    v.owner,v.own,v.enemy=p.owner,p.owner==side,s.wars[tag]
+    v.pact,v.peace=treaty~=nil,treaty and treaty.kind=="truce"
+    v.fresh=lz_strategy.intel(s,side,id)~=nil
+    v.alarm=p.attacker~=nil or (s.roads.danger[id] or 0)>s.hour
+    v.staffed=lz_factions.staffed(s,id)
+    v.assault=lz_factions.assault(s,side,id)
+    v.locked=not v.assault
+    local q=s.squads[p.guard]
+    v.strong=v.staffed and lz_world.strength(q)>=7
+    local a=s.industry.enterprise.sites[id]
+    v.factory=a and not a.reserved and not a.operator and a.stock>0 and v.staffed
+        and not q.online and not p.attacker and (a.disabled or 0)<=s.hour
+    local safe=exit_post(s,side,id)
+    if v.own and v.alarm and v.staffed and not p.support and not q.online and safe then
+        v.stranded,v.safe=q.id,safe
+    end
+    for _,l in ipairs(s.roads.links) do
+        if l.side==side and l.ship and l.via==id then
+            local dest=safe
+            if not dest and side=="csky" and id=="mar_smart_terrain_8_8" then
+                dest="mar_smart_terrain_8_9"
+            end
+            v.ship,v.dest=l.ship,dest
+            v.delayed=s.market.routes[l.ship].status=="delayed"
+            break
+        end
+    end
+    local job=s.orders.active
+    if job and job.kind=="capture" and job.post==id and job.started and not v.own then
+        v.lost=p.attacker~=job.target
+    end
+    if job and job.post==id and job.dest then
+        v.there=here==job.dest
+        if job.kind=="escort" then
+            local r=s.market.routes[job.target]
+            v.lost=not r or r.status=="return" or r.status=="lost" or r.status=="cancelled"
+                or (not job.started and r.status=="arrive")
+            v.arrived=r and r.status=="arrive"
+        else
+            local unit=s.squads[job.target]
+            local dest=s.posts[job.dest]
+            v.lost=not unit or not dest or dest.owner~=side or
+                (not job.started and v.stranded~=job.target)
+            v.arrived=unit and unit.rescue==job.id and not unit.online and job.started
+                and s.hour>=job.started+6 and lz_roads.clear(s,side,job.dest) and not dest.attacker
+        end
+    end
+    return v
+end
+local function release(s,a)
+    if not a or a.kind~="evac" then return end
+    local q=s.squads[a.target]
+    if q and q.rescue==a.id and not q.online then
+        q.rescue=nil
+        lz_world.withdraw(q)
+    end
+end
+function tick(s)
+    local b=s.orders
+    local a=b.active
+    if a and lz_jobs.check(b,fund(s,a.side),view(s,a.side,a.post)) then release(s,a) end
+    for _,q in pairs(s.squads) do
+        if q.rescue and not q.online and (not b.active or b.active.id~=q.rescue) then
+            q.rescue=nil
+            lz_world.withdraw(q)
+        end
+    end
+end
+function list(s,side)
+    local ids,out={},{}
+    if not s.teams[side] or s.orders.active then return out end
+    for k in pairs(s.posts) do ids[#ids+1]=k end
+    table.sort(ids)
+    for _,id in ipairs(ids) do lz_jobs.offers(s.orders,fund(s,side),view(s,side,id),out) end
+    return out
+end
+function take(s,side,ticket)
+    if not ticket or not s.teams[side] or side~=ticket.side then return false end
+    return lz_jobs.accept(s.orders,fund(s,side),view(s,side,ticket.post),ticket)
+end
+function act(s,side,id,here,abort)
+    local b,f=s.orders,fund(s,side)
+    local a=b.active
+    if not a or a.id~=id or a.side~=side then return false end
+    if abort then
+        if not lz_jobs.cancel(b,f,id,s.hour) then return false end
+        release(s,a)
+        return true
+    end
+    if a.started and here==a.post and a.kind=="capture" then a.contact=s.hour end
+    local function effect(job,phase)
+        local k=job.kind
+        if phase=="begin" then
+            if k=="capture" and lz_factions.assault(s,side,a.post,a.target)~=a.target then return false end
+            if k=="capture" or k=="defend" then
+                a.contact=s.hour
+                lz_strategy.observe(s,side,a.post,"player")
+                s.strategy.requests[side][a.post]=s.hour+18
+            elseif k=="evac" then
+                local q=s.squads[job.target]
+                local p=s.posts[a.post]
+                p.guard,p.controlled_until=nil,s.hour
+                q.post,q.rescue,q.action=nil,id,"evacuate"
+            end
+        elseif k=="scout" then
+            return lz_strategy.observe(s,side,a.post,"player")
+        elseif k=="truce" then
+            return lz_factions.broker(s,side,a.owner,"truce",36)
+        elseif k=="sabotage" then
+            s.industry.enterprise.sites[a.post].disabled=s.hour+24
+        elseif k=="evac" then
+            release(s,a)
+        end
+        return true
+    end
+    local ok,reason=lz_jobs.perform(b,f,view(s,side,a.post,here),id,effect)
+    if not b.active then release(s,a) end
+    return ok,reason
+end

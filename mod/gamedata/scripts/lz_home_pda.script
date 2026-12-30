@@ -72,11 +72,13 @@ function UILZHome:Refresh(msg)
     local i=self.index
     local s,r=lz_home.sites[i],lz_home.get(i)
     local here=lz_home.here()
+    if self.modules then return lz_modules_pda.draw(self,line,button,msg) end
     if self.production then return lz_base_pda.draw(self,line,button,msg) end
+    if self.orders then return lz_jobs_pda.draw(self,line,button,msg) end
     if self.point then return command_view(self,msg) end
     if self.route then
         line(self,1,tr("roads").."     "..self.route.." / "..#lz_roads.paths.."     "..tr("path"..self.route),true)
-        button(self,1,"road_prev");button(self,2,"road_next");button(self,3,"update");button(self,13,"prod_back")
+        button(self,5,"job_tab");button(self,1,"road_prev");button(self,2,"road_next");button(self,3,"update");button(self,13,"prod_back")
         for j,k in ipairs(lz_roads.paths[self.route]) do
             button(self,5+j,"point"..j)
             local v=lz_patrol.report(k)
@@ -132,7 +134,7 @@ function UILZHome:Refresh(msg)
         line(self,5,tr("controls"))
         if not r.bed then button(self,6,"bed") end
         if not r.rack then button(self,7,"rack") end
-        if here==i and lz_base_pda then button(self,10,"factory") end
+        if here==i and lz_base_pda then button(self,9,"mod_tab");button(self,10,"factory") end
         if report then
             line(self,6,(local_view and tr("live") or tr("cached")).."    "..tr("age").." "..math.max(0,math.floor(hour-report.hour))..
                 " "..tr("hours").."    "..report.total.." "..tr("items").."    "..report.mass.." kg",true)
@@ -165,7 +167,9 @@ function UILZHome:Action(n)
     local i=self.index
     local r=lz_home.get(i)
     local ok,reason
+    if self.modules then return lz_modules_pda.action(self,n) end
     if self.production then return lz_base_pda.action(self,n) end
+    if self.orders then return lz_jobs_pda.action(self,n) end
     if self.point then
         if self.pay_path then
             self.pay_path=nil
@@ -177,12 +181,17 @@ function UILZHome:Action(n)
         return self:Refresh(reason and tr(reason))
     end
     if self.route then
-        if n>=6 and n<=8 then self.point=lz_roads.paths[self.route][n-5]
+        if n==5 then self.orders={index=1}
+        elseif n>=6 and n<=8 then self.point=lz_roads.paths[self.route][n-5]
         elseif n==13 then self.route=nil
         elseif n<=2 then self.route=(self.route-1+(n==1 and -1 or 1))%#lz_roads.paths+1 end
         return self:Refresh()
     end
     if n==13 and not self.pending then self.route=1;return self:Refresh() end
+    if n==9 and r and r.owned and not self.pending and lz_home.here()==i then
+        self.modules={k=1}
+        return self:Refresh()
+    end
     if n==10 and r and r.owned and not self.pending then
         self.production={k=1,op=1}
         return self:Refresh()
@@ -209,7 +218,7 @@ end
 function get_ui()
     window=window or UILZHome()
     window.pending,window.production,window.route=nil,nil,nil
-    window.point,window.pay_path,window.quote=nil,nil,nil
+    window.point,window.pay_path,window.quote,window.orders,window.modules=nil,nil,nil,nil,nil
     window:Refresh()
     return window
 end

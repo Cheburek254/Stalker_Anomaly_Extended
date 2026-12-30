@@ -14,7 +14,7 @@ TOOLS=ROOT/'tools'
 MODULES=(*lab.MODULES,'lz_imports','lz_industry','lz_bazaar','lz_home_shop','lz_enterprise',
          'lz_credit','lz_debtor','lz_collectors','lz_cargo','lz_campaign','lz_core','lz_cashier',
          'lz_traders','lz_grid','lz_clothing','lz_home','lz_bench','lz_fittings','lz_builds','lz_ammo',
-         'lz_roads','lz_depot','lz_strategy')
+         'lz_roads','lz_depot','lz_strategy','lz_jobs','lz_operations','lz_modules')
 ORIGINS={r['id']:r for r in json.loads(STARTS.read_text('utf8'))}
 PACES=(2,3,3.5,4,6)
 SEEDS=(153,2026,4060)
@@ -97,7 +97,7 @@ def verify_front(s):
                 assigned.add(unit)
     for k,q in s.squads.items():
         assert bool(q.mission or q.post)==(k in assigned)
-        assert sum(bool(x) for x in (q.mission,q.post,q.lane,q.patrolling))<=1
+        assert sum(bool(x) for x in (q.mission,q.post,q.lane,q.patrolling,q.rescue))<=1
     for team in s.teams.values():
         assert min(team.cash,team.ammo,team.food,team.meds,team.depot.ammo,team.depot.meds)>=0
 
@@ -125,6 +125,8 @@ def run(data,vm=None,checkpoint=False,**options):
     fields=DAILY_FIELDS+('price closed fights batches visits arrivals surcharge'.split() if s.roads else [])
     if s.strategy:
         fields+='scouts support attacks spent changes guard'.split()
+    if s.orders:
+        fields+='done failed payout held'.split()
     history=[{k:c.history[d][k] for k in fields} for d in range(1,43)]
     net=c.awards+c.settled-c.expenses
     group=ORIGINS[cfg['origin']]
@@ -154,6 +156,13 @@ def run(data,vm=None,checkpoint=False,**options):
                       passages=t.passages,spent=t.spent,changes=history[-1]['changes'],
                       gate_changes=s.posts[lab.POST].changes,posts=len(list(s.posts)),units=len(list(s.squads)),
                       held=sum(r['guard'] for r in history if r['owner']==lab.SIDE))
+    if s.orders:
+        b=s.orders
+        assert b.paid==sum(x.amount for x in b.log.values()) or len(b.log)==32
+        assert (b.active.reward if b.active else 0)==b.escrow
+        result.update(policy=cfg.get('contracts') or 'normal',done=b.completed,failed=b.failed,payout=b.paid,pending=b.escrow)
+        for k in ('scout','defend','capture','truce','evac','escort','sabotage'):
+            result[k]=b.counts[k] or 0
     return result,history
 
 VARIANTS={

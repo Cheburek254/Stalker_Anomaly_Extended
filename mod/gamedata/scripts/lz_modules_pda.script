@@ -1,0 +1,53 @@
+local function tr(k) return lz_shelter.tr("mod_"..k) end
+local function item(k) return lz_shelter.tr("prod_"..k) end
+function draw(w,line,button,msg)
+    local p=w.modules
+    local q=lz_base.module_info(w.index,p.k)
+    button(w,13,"prod_back")
+    if not q then line(w,1,lz_shelter.tr("outside"));return end
+    line(w,1,lz_shelter.tr("title"..w.index).."   /   "..tr("tab").."   "..p.k.." / "..q.count,true)
+    line(w,2,tr(q.name).."     "..tr("level").." "..q.level.." / "..q.cap,true)
+    line(w,3,tr("desc_"..q.name))
+    line(w,4,tr("cash").." "..db.actor:money().." RUB     "..item("raw").." "..q.bin.raw)
+    if q.level<q.cap then
+        line(w,5,tr("price").." "..q.fee.." RUB    "..item("raw").." x "..q.raw)
+        if q.dep then line(w,6,tr("need").." "..tr(q.dep).." "..(q.level+1),not q.unlocked) end
+    else line(w,5,tr("max")) end
+    if q.item then
+        local inputs={}
+        for k,n in pairs(q.input) do inputs[#inputs+1]=item(k).." "..q.bin[k].."/"..n end
+        table.sort(inputs)
+        line(w,8,tr("input").." "..table.concat(inputs,"    ").."   "..q.cost.." RUB")
+        line(w,9,tr("output").." "..item(q.item).." x "..q.n.."   /   "..q.hours.." "..lz_shelter.tr("hours"))
+        line(w,10,tr("bin").." "..item(q.item).." x "..q.bin[q.item])
+        line(w,11,tr("hint"))
+        if q.eta then line(w,12,tr("eta").." "..math.max(0,q.eta-math.floor(lz_shelter.hour())).." "..lz_shelter.tr("hours"),true) end
+    else
+        line(w,8,tr("radio_gain").." "..2*q.level.." / "..3*q.level.." "..lz_shelter.tr("hours"))
+    end
+    if p.ticket then
+        button(w,14,"cancel");button(w,15,"confirm")
+        msg=tr(p.ticket.op).."   "..p.ticket.delta.." RUB?"
+    else
+        button(w,1,"prev");button(w,2,"next");button(w,3,"update")
+        if not q.eta and q.level<q.cap and q.unlocked then button(w,6,"mod_build") end
+        if not q.eta and q.item and q.level>0 then button(w,7,"mod_run") end
+    end
+    line(w,15,msg,true)
+end
+function action(w,n)
+    local p=w.modules
+    local msg
+    if n==13 then w.modules=nil
+    elseif p.ticket then
+        if n==15 then msg=tr(lz_base.confirm(p.ticket) and "ok" or "fail") end
+        p.ticket=nil
+    elseif n<=2 then
+        local count=lz_modules.limits_for(w.index)
+        p.k=(p.k-1+(n==1 and -1 or 1))%count+1
+    elseif n==6 or n==7 then
+        p.ticket=lz_base.quote(w.index,1,p.k,n==6 and "build" or "run")
+        if not p.ticket then msg=tr("fail") end
+    end
+    w:Refresh(msg)
+end

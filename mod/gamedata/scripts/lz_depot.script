@@ -1,5 +1,5 @@
 -- Industrial stores contain counted supplies, never copies of game objects.
-local goods={ammo=880,food=630,meds=1280,raw=370,herbs=440}
+local goods={ammo=880,food=630,meds=1280,raw=370,herbs=440,water=160,antirad=1600,vodka=1200}
 local function whole(n) return type(n)=="number" and n>=1 and n<=12 and n==math.floor(n) end
 function enable(s,post)
     assert(not s.facility and s.industry.enterprise and s.industry.sites[post])
@@ -12,6 +12,7 @@ function bin(s,id)
     if not e.keys[id] then return end
     local b=s.facility.bins
     b[id]=b[id] or {raw=0,herbs=0,food=0,ammo=0,meds=0}
+    for _,k in ipairs({"water","antirad","vodka"}) do b[id][k]=b[id][k] or 0 end
     return b[id]
 end
 function open(s,side,id)
@@ -54,7 +55,8 @@ local function hire(s,side,id)
         or not lz_factions.passable(s,side,a.post) or not fee(s,350) then return false end
     p.stock=p.stock-2
     site.held=2
-    a.collector={id=id,side=side,eta=s.hour+12,kind=site.kind}
+    local radio=a.modules and lz_modules.radio(s,id) or 0
+    a.collector={id=id,side=side,eta=s.hour+12-2*radio,kind=site.kind}
     a.hire=a.hire+350
     return true
 end
@@ -64,7 +66,7 @@ function freight(s,from,to,k,n,insured)
         or from==to or not bin(s,from) or not bin(s,to) then return end
     local value=goods[k]*n
     local cover=insured and math.floor(value*.7) or 0
-    return {fee=250+40*n+math.ceil(cover*.2),cover=cover,eta=s.hour+24}
+    return {fee=250+40*n+math.ceil(cover*.2),cover=cover,eta=s.hour+24-(a.modules and 3*lz_modules.radio(s,from) or 0)}
 end
 local function send(s,side,o)
     local a=s.facility
@@ -184,6 +186,7 @@ function tick(s)
     local a=s.facility
     local w=s.industry.enterprise.home
     local u=s.industry.player
+    if a.modules then lz_modules.tick(s) end
     replenish(s,a)
     transport(s)
     if not w then return end

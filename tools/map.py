@@ -22,6 +22,7 @@ header=h.split('<body>')[0].replace('Карта разработки','Убеж�
 body=convert('homes',guide)
 (target/'homes.html').write_text(header+'<body><main>'+body+'</main></body></html>','utf8')
 plan=plan.replace('](homes-19.md)','](homes.html)').replace('](campaign-20.md)','](campaign20.html)')
+plan=plan.replace('](orders-23.md)','](orders23.html)')
 plan=plan.replace('](strategy-22.md)','](strategy22.html)')
 plan=plan.replace('](front-21.md)','](front21.html)')
 audit=read(args.audit) if args.audit else '## Локальная проверка\n\nВыполнить проверку установленной игры и вызвать tools/check.py с параметром --game. Локальные сведения о компьютере в общий репозиторий не входят.'

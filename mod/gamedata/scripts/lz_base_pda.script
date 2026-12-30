@@ -53,7 +53,7 @@ function action(w,n)
     elseif p.pending then
         if n==15 then text=tr(lz_base.confirm(p.pending) and "ok" or "failed") end
         p.pending=nil
-    elseif n==2 then p.k=p.k%5+1
+    elseif n==2 then p.k=p.k%8+1
     elseif n==3 then p.op=p.op%#ops+1
     elseif n==6 then p.op=(p.op-2)%#ops+1
     elseif n==4 then site(w)

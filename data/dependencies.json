@@ -26,7 +26,7 @@
     "MCM"
   ],
   "tested_optional": [],
-  "prototype": "0.22",
+  "prototype": "0.23",
   "ingame_version": "0.7",
   "ingame_checks": ["MO2 profile", "new game", "F8 wallet", "BTC purchase"],
   "design": "0.6"

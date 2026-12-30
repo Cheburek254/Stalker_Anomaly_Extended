@@ -219,6 +219,34 @@ local function field(f,q,ammo)
     f.field,q.wallet=f.field+f.sortie,q.wallet+f.sortie
     q.trips=q.trips+1
 end
+-- Bind a player-led assault to a real free unit, or join an existing advance.
+function assault(s,side,id,commit)
+    local p,f=s.posts[id],s.teams[side]
+    if not p or not p.access[side] or p.owner==side or p.lock>s.hour
+        or not conflict(s,side,p.owner) then return end
+    local old=s.squads[p.attacker]
+    if old then
+        if not old.online and old.side==side then return old.id end
+        return
+    end
+    if not lz_strategy.intel(s,side,id) or f.ammo<3 or f.cash<f.reserve+f.sortie then return end
+    for _,unit in ipairs(f.units) do
+        local q=s.squads[unit]
+        if q.fed and not q.online and not q.lane and not q.patrolling and not q.rescue
+            and not q.post and not q.mission and q.action~="return" and q.missed==0
+            and q.wounds==0 and q.fatigue<5 then
+            if commit then
+                if commit~=q.id then return end
+                field(f,q,3)
+                q.post,q.progress,q.action=id,0,"travel"
+                p.attacker=q.id
+                s.strategy.attacks=s.strategy.attacks+1
+                log(s,"assault",q.id,id,3)
+            end
+            return q.id
+        end
+    end
+end
 local function work(s,f,q)
     local cash=math.min(f.client,f.job)
     if cash==0 then q.action="rest";q.fatigue=math.max(0,q.fatigue-2);return end
@@ -316,7 +344,7 @@ local function release(p,q)
     lz_world.withdraw(q)
 end
 local function decide(s,f,q)
-    if q.online or q.lane or q.patrolling then return end
+    if q.online or q.lane or q.patrolling or q.rescue then return end
     if q.mission then return lz_strategy.progress(s,q) end
     -- One whole shift at the kitchen pays up to two rations in kind. Cannot
     -- perform it remotely, during combat, alongside a job, or while wounded.
@@ -388,7 +416,11 @@ local function settle(s,p)
     if attacker and attacker.action=="occupy" then
         if guard and guard.action=="guard" then
             if bonus>0 then s.strategy.assists=s.strategy.assists+1 end
-            local winner=lz_world.encounter(attacker,guard,bonus)
+            local job=s.orders and s.orders.active
+            local assist=job and job.kind=="capture" and job.started and not job.ready
+                and job.target==attacker.id and job.post==p.id and job.until_hour>s.hour
+                and job.contact+6>=s.hour
+            local winner=lz_world.encounter(attacker,guard,bonus-(assist and 3 or 0))
             if s.roads then lz_roads.battle(s,p.id) end
             log(s,"encounter",attacker.id,guard.id,winner)
             if winner==guard.id then
@@ -450,6 +482,7 @@ local function shift(s)
     end
     for _,id in ipairs(sorted(s.posts)) do settle(s,s.posts[id]) end
     if s.roads then lz_roads.transit(s) end
+    if s.orders then lz_operations.tick(s) end
 end
 function advance(s,hour)
     if not nat(hour) or hour<s.hour or s.market.hour~=s.hour then return false end
@@ -462,5 +495,6 @@ function advance(s,hour)
     s.hour=hour
     lz_supply.advance(s.market,hour)
     expire(s)
+    if s.orders then lz_operations.tick(s) end
     return true
 end

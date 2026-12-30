@@ -1,0 +1,125 @@
+-- Shared contract rules. One active order, no engine objects in the journal.
+local terms={
+    scout={7300,18},capture={10600,36},defend={7800,18},
+    escort={10600,30},evac={9300,24},sabotage={9800,24},truce={8200,24}
+}
+local order={"evac","defend","escort","truce","sabotage","capture","scout"}
+function new()
+    return {seq=1,escrow=0,paid=0,completed=0,failed=0,cool={},counts={},log={}}
+end
+local function key(side,post,kind) return side.."|"..post.."|"..kind end
+local function valid(v,k)
+    if k=="scout" then return not v.fresh and not v.own end
+    if k=="defend" then return v.own and v.staffed and v.alarm end
+    if k=="evac" then return v.stranded and v.safe end
+    if k=="escort" then return v.ship and v.dest end
+    if not v.enemy or v.peace then return false end
+    if k=="truce" then return v.alarm and not v.pact end
+    if k=="sabotage" then return v.factory end
+    return k=="capture" and not v.locked
+end
+local function quote(b,f,v,k)
+    if b.active or not v or not v.access or f.id~=v.side or not valid(v,k)
+        or (b.cool[key(v.side,v.post,k)] or 0)>v.now then return end
+    local risk=(v.alarm and 2 or 0)+(v.enemy and 1 or 0)+(v.strong and 1 or 0)
+    local urgent=v.alarm or k=="evac" or v.delayed and k=="escort"
+    local rate=terms[k]
+    local hours=rate[2]-(urgent and 6 or 0)
+    local base=rate[1]
+    local free=f.cash-f.reserve
+    local cap=math.floor(free/200)*100
+    local amount=math.min(cap,math.floor(base*(100+risk*12+(urgent and 15 or 0))/10000)*100)
+    if amount<base*.65 then return end
+    local target=k=="escort" and v.ship or k=="evac" and v.stranded or k=="capture" and v.assault or nil
+    local dest=k=="escort" and v.dest or k=="evac" and v.safe or nil
+    return {id=b.seq,side=v.side,post=v.post,kind=k,reward=amount,until_hour=v.now+hours,
+        issued=v.now,risk=risk,owner=v.owner,target=target,dest=dest,urgent=urgent or false}
+end
+function offers(b,f,v,out)
+    out=out or {}
+    for _,k in ipairs(order) do
+        local q=quote(b,f,v,k)
+        if q then out[#out+1]=q end
+    end
+    return out
+end
+function accept(b,f,v,ticket)
+    if not ticket or not terms[ticket.kind] then return false end
+    local a=quote(b,f,v,ticket.kind)
+    if not a then return false end
+    for _,k in ipairs({"id","side","post","issued","reward","until_hour","risk","owner","target","dest","urgent"}) do
+        if a[k]~=ticket[k] then return false end
+    end
+    f.cash,b.escrow=f.cash-a.reward,a.reward
+    b.active,b.seq=a,b.seq+1
+    return true
+end
+local function close(b,a,now,result)
+    b.cool[key(a.side,a.post,a.kind)]=now+(result=="paid" and (a.kind=="scout" and 72 or 36) or a.kind=="capture" and 72 or 6)
+    b.log[#b.log+1]={id=a.id,hour=now,side=a.side,post=a.post,kind=a.kind,
+        result=result,amount=result=="paid" and a.reward or 0}
+    if #b.log>32 then table.remove(b.log,1) end
+    b.active,b.escrow=nil,0
+end
+function cancel(b,f,id,now,reason)
+    local a=b.active
+    if not a or a.id~=id or f.id~=a.side or a.ready then return false end
+    f.cash=f.cash+b.escrow
+    b.failed=b.failed+1
+    close(b,a,now,reason or "cancelled")
+    return true
+end
+-- Fallen posts and lost shipments cannot be redeemed after a later recapture.
+function check(b,f,v)
+    local a=b.active
+    if not a or a.ready or f.id~=a.side or v.post~=a.post or v.side~=a.side then return end
+    local k=a.kind
+    local reason
+    if v.now>=a.until_hour then reason="expired"
+    elseif not v.access or v.lost then reason="lost"
+    elseif k=="defend" and (not v.own or not v.staffed) then reason="lost"
+    elseif k=="sabotage" and (v.owner~=a.owner or not v.factory or v.peace) then reason="changed"
+    elseif k=="truce" and (v.owner~=a.owner or v.pact or not v.enemy) then reason="changed"
+    elseif k=="capture" and (v.peace or v.owner and v.owner~=a.owner and not (a.started and v.own)) then reason="changed"
+    elseif k=="scout" and v.own then reason="changed" end
+    if reason then cancel(b,f,a.id,v.now,reason);return reason end
+end
+-- Effects and position come only from an adapter. No caller-provided success flag.
+function perform(b,f,v,id,effect)
+    local a=b.active
+    if not a or a.id~=id or a.ready or not v or v.side~=a.side or v.post~=a.post or f.id~=a.side then return false end
+    local why=check(b,f,v)
+    if why then return false,why end
+    local k=a.kind
+    if a.started and a.dest then
+        if not v.there or not v.arrived then return false,"destination" end
+    else
+        if not v.here then return false,"distance" end
+        if a.started then
+            if k=="capture" and not (v.own and v.staffed) then return false,"hold" end
+            if v.now<a.started+v.wait then return false,"wait" end
+        elseif k~="scout" and k~="sabotage" then
+            if k=="escort" and (v.ship~=a.target or v.dest~=a.dest) then return false,"changed" end
+            if k=="evac" and (v.stranded~=a.target or v.safe~=a.dest) then return false,"changed" end
+            if k=="capture" and (not v.enemy or v.assault~=a.target) then return false,"changed" end
+            if not effect(a,"begin") then return false,"changed" end
+            a.started=v.now
+            return true,"started"
+        end
+    end
+    if not effect(a,"finish") then return false,"changed" end
+    a.ready=true
+    return true,"ready"
+end
+function collect(b,id,side,now,pay)
+    local a=b.active
+    if not a or a.id~=id or a.side~=side or not a.ready or b.paying then return end
+    b.paying=true
+    local ok,paid=pcall(pay,b.escrow)
+    b.paying=nil
+    if not ok or not paid then return end
+    b.completed,b.paid=b.completed+1,b.paid+b.escrow
+    b.counts[a.kind]=(b.counts[a.kind] or 0)+1
+    close(b,a,now,"paid")
+    return a.reward
+end

@@ -1,0 +1,86 @@
+-- Independent facilities at each owned shelter. No engine handles or loose items.
+names={"water","kitchen","clinic","garden","radio","press","lab","still"}
+local limits={{3,1},{4,1},{5,2},{6,2},{8,3},{7,3}}
+-- Construction, prerequisite, hours, consumables, cost, result, batch size.
+local specs={
+    water={4200,nil,12,{},160,"water",1},
+    kitchen={5800,"water",8,{water=1,raw=1},120,"food",2},
+    clinic={8500,"water",12,{water=1,herbs=2},250,"meds",1},
+    garden={9200,"water",18,{water=1},240,"herbs",2},
+    radio={11000,nil},
+    press={14500,"radio",12,{raw=2},300,"ammo",2},
+    lab={21000,"clinic",18,{herbs=2,meds=1},400,"antirad",1},
+    still={26000,"garden",24,{water=2,herbs=2},500,"vodka",1}
+}
+function limits_for(i)
+    local x=limits[i]
+    if x then return x[1],x[2] end
+end
+local function room(s,id)
+    local a=s.facility
+    a.modules=a.modules or {}
+    a.modules[id]=a.modules[id] or {}
+    return a.modules[id]
+end
+function radio(s,id)
+    local t=s.facility.modules
+    local x=t and t[id] and t[id].radio
+    return x and x.level or 0
+end
+function info(s,i,k)
+    local count,cap=limits_for(i)
+    if not count or type(k)~="number" or k>count or not names[k] then return end
+    local id=lz_home.sites[i].id
+    local bin=lz_depot.bin(s,id)
+    if not bin then return end
+    local t=room(s,id)
+    local name=names[k]
+    local r=specs[name]
+    local x=t[name] or {level=0}
+    local dep=r[2]
+    local level=x.level
+    local next_level=level+1
+    local q={name=name,level=level,cap=cap,count=count,dep=dep,eta=x.job and x.job.eta,
+        fee=r[1]*next_level,raw=k>3 and next_level or next_level-1,
+        unlocked=not dep or t[dep] and t[dep].level>=next_level,
+        item=r[6],cost=r[5],input=r[4],bin=bin}
+    if r[3] then
+        local n=math.max(1,level)
+        q.hours=math.ceil(r[3]*(100-15*(n-1))/100)
+        q.n=r[7]+n-1
+    end
+    return q
+end
+function run(s,i,k,op)
+    local q=info(s,i,k)
+    if not q or q.eta then return false end
+    local id=lz_home.sites[i].id
+    local t=room(s,id)
+    local u=s.industry.player
+    if op=="build" then
+        if not q.unlocked or q.level>=q.cap or u.cash<q.fee or q.bin.raw<q.raw then return false end
+        q.bin.raw=q.bin.raw-q.raw
+        u.cash,s.workshop=u.cash-q.fee,s.workshop+q.fee
+        t[q.name]={level=q.level+1}
+    elseif op=="run" and q.level>0 and q.item and u.cash>=q.cost then
+        for item,n in pairs(q.input) do if (q.bin[item] or 0)<n then return false end end
+        for item,n in pairs(q.input) do q.bin[item]=q.bin[item]-n end
+        u.cash,s.workshop=u.cash-q.cost,s.workshop+q.cost
+        t[q.name].job={eta=s.hour+q.hours,item=q.item,n=q.n}
+    else return false end
+    return true
+end
+function tick(s)
+    for id,t in pairs(s.facility.modules or {}) do
+        for _,x in pairs(t) do
+            local j=x.job
+            if j and s.hour>=j.eta then
+                local bin=lz_depot.bin(s,id)
+                if bin then
+                    bin[j.item]=(bin[j.item] or 0)+j.n
+                    x.job=nil
+                end
+            end
+        end
+    end
+end

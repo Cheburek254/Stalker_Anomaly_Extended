@@ -4,8 +4,8 @@ local world
 local revision,next_check=0,0
 local post="mar_smart_terrain_8_8"
 local customers={"stalker","csky","stalker","dolg","ecolog","freedom"}
-local goods={"ammo","food","meds","raw","herbs"}
-local physical={ammo="ammo_9x18_fmj",food="sausage",meds="medkit"}
+local goods={"ammo","food","meds","raw","herbs","water","antirad","vodka"}
+local physical={ammo="ammo_9x18_fmj",food="sausage",meds="medkit",water="mineral_water",antirad="antirad",vodka="vodka"}
 local function copy(t)
     local result={}
     for k,v in pairs(t) do result[k]=type(v)=="table" and copy(v) or v end
@@ -82,6 +82,7 @@ local function execute(s,i,op,k,dest)
         u.cash,s.workshop=u.cash-price,s.workshop+price
         return true
     end
+    if op=="build" or op=="run" then return lz_modules.run(s,i,dest,op) end
     if op=="hire" then
         return lz_patrol.status("k00_marsh")<30 and call("hire",id)
     elseif op=="send" or op=="insured" then
@@ -128,8 +129,12 @@ function view(i,k,dest,upgrade)
         freight=to and lz_depot.freight(s,id,to.id,item,1,true),hour=s.hour}
 end
 -- Simulate on a private copy. A stale confirmation never spends money.
+function module_info(i,k)
+    if lz_home.here()~=i or not lz_shelter.box(i) then return end
+    return lz_modules.info(sync(i),i,k)
+end
 function quote(i,k,dest,op)
-    local v=view(i,k,dest)
+    local v=view(i,k,(op~="build" and op~="run") and dest or nil)
     if not v then return end
     local t={rev=revision,i=i,k=k,dest=dest,op=op,hour=v.hour,delta=0}
     if op=="redeem" then

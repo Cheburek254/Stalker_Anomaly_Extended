@@ -13,7 +13,7 @@ class Front(unittest.TestCase):
     def setUp(self):
         self.vm=sim.engine()
         self.lua=self.vm.execute
-        for name in ('lz_patrol','lz_base','lz_base_pda','lz_home_pda'):
+        for name in ('lz_patrol','lz_dispatch','lz_jobs_pda','lz_modules_pda','lz_base','lz_base_pda','lz_home_pda'):
             self.lua("""return function(name,s)
                 local env=setmetatable({},{__index=_G})
                 _G[name]=env

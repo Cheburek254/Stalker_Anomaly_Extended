@@ -80,6 +80,7 @@ local function operator(s,id,a)
     end
 end
 local function cycle(s,id,a)
+    if (a.disabled or 0)>s.hour then a.stops=a.stops+1;return end
     if a.stock==0 then return end
     local side=operator(s,id,a)
     local f=side and s.teams[side]

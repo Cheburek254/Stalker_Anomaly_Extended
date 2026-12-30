@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живая Зона · 0.23</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111917;color:#eef1df;font:16px/1.53 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:36px auto 80px}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.04em;line-height:1.04;margin:16px 0}
+h2{font-size:23px;margin:26px 0 10px}p{color:#bac6bd;max-width:90ch}b,small,a{color:#efc576}small{letter-spacing:.13em}
+select,button,input{background:#263632;color:inherit;padding:8px 12px;border:1px solid #54766b;border-radius:4px;font:inherit;cursor:pointer;max-width:100%}
+label,button{display:inline-block;margin:4px 8px 6px 0}button[aria-pressed=true]{background:#e5bc70;color:#191c17}
+input{accent-color:#e5bc70;vertical-align:middle}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:11px 12px;border-bottom:1px solid #34463e;vertical-align:top;min-width:110px}
+th{color:#b4c6bc;font-weight:500;font-size:14px}tr:nth-child(even){background:#1b2824}
+tr td:first-child{color:#f5d490;font-weight:600}td:last-child{min-width:180px}.keep{color:#82d8c6}
+#example,#limit{padding:18px;border-left:3px solid #efc576;background:#23312b;margin:14px 0}
+#example{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}strong{font-size:22px;display:block}
+nav{border-bottom:1px solid #42584f;padding-bottom:12px}
+footer{margin-top:42px;padding-top:12px;border-top:1px solid #34463e}
+</style><main>
+<small>ЖИВАЯ ЗОНА　 /　 ВЕРСИЯ 0.23</small>
+<h1>Сталкер, дом и группировка</h1>
+<nav><button id="s">Навыки</button><button id="h">Убежища</button><button id="o">Контракты</button></nav>
+<section id="skills">
+<h2>Какие навыки стоит добавить</h2>
+<p>Примерка баланса. Прокачка в игре выключена. В первом наборе 13 адаптаций и 3 навыка Зоны. Бонус растёт линейно до 20-го уровня. У каждой шкалы свой опыт, здесь ползунок меняет их вместе для сравнения.</p>
+<label>Уровень <input id="level" type="range" min="0" max="20" value="10"> <b id="lv"></b></label>
+<div id="example"></div>
+<p>В примере порция восполняет 30 единиц при достаточном дефиците. Грузоподъёмность считается от 50 кг с пределом прибавки 4 кг. Для рейса уже учтён радиоузел III. Срок донесения показан для обычной группировки. Каждый множитель применяется один раз.</p>
+<label>Решение <select id="decision"><option>Взять</option><option>Все</option><option>Объединить</option><option>Позже</option><option>Пропустить</option></select></label>
+<label>Раздел <select id="group"><option>Все</option><option>Тело</option><option>Психика</option><option>Практика</option><option>Бой</option><option>BEAR</option><option>USEC</option><option>Архив</option><option>Зона</option></select></label>
+<b id="count"></b>
+<div class="scroll"><table><thead><tr><th>Навык</th><th>Решение</th><th>Сейчас / предел</th><th>Параметр</th><th>Как применять в Зоне</th></tr></thead><tbody id="list"></tbody></table></div>
+<p>Для объединённых направлений указан общий предел, их нельзя складывать. Ноль означает отсутствие самостоятельного процентного бонуса.</p>
+<h2>Откуда взяты направления</h2>
+<p>В <a href="https://www.xiaomeow.com/wiki/skills">каталоге Tarkov</a> 49 позиций с веткой BEAR. В нём встречаются и названия без подтверждённого эффекта. Отдельно включены пять <a href="https://wiki.biligame.com/eft/Upcoming_Features">планировавшихся направлений USEC</a>. Память и контроль отдачи отмечены как удалённые в <a href="https://github.com/sp-tarkov/wiki/blob/main/modding/references/quest-values.md">справочнике SPT</a>. Все проценты и способы начисления опыта предложены для нашего мода.</p>
+</section>
+<section id="houses" hidden>
+<h2>Что можно построить дома</h2>
+<select id="house" aria-label="Убежище"></select><div id="limit"></div>
+<p>Цена указана за один шаг улучшения. Родительский модуль нужен того же уровня. Каждый модуль ведёт одну партию в своём убежище. Время приведено без навыков.</p>
+<div class="scroll"><table><thead><tr><th>Постройка</th><th>Уровень</th><th>Цена, ₽</th><th>Сырьё</th><th>Требуется</th><th>На запуск</th><th>Результат</th></tr></thead><tbody id="rooms"></tbody></table></div>
+<p>КПК → Убежища → Модули. Для вывода товара в собственный тайник откройте производство и выберите нужный товар. Сырьё и травы остаются промышленными ресурсами.</p></section>
+<section id="orders" hidden><h2>Сколько приносит работа на штаб</h2>
+<p>96 прохождений по 42 дня. Обычный заказ заменяется поручением штаба при наличии предложения. Прочие награды и расходы рассчитываются по прежним правилам. «Разница» учитывает и пропущенную награду, и влияние боёв на цены.</p>
+<label>Заказов в день <select id="pace"><option>2</option><option>3</option><option value="3.5" selected>3–4</option><option>4</option><option>6</option></select></label>
+<div class="scroll"><table><thead><tr><th>Сторона</th><th>Выбор</th><th>Успех</th><th>Срыв</th><th>Выплаты, ₽</th><th>Остаток, ₽</th><th>Разница с обычными, ₽</th></tr></thead><tbody id="runs"></tbody></table></div>
+<p>Средние по трём сериям. Для «Чистого неба» проверены все темпы и отдельная стратегия встречи каравана в полдень. Остальные стороны проверены при 3–4 заказах. Боевые исходы рассчитаны моделью. Реальные переходы между постами предстоит проверить в движке.</p>
+<a href="orders23.csv">96 прохождений</a>　<a href="orders23_days.csv">4 032 дневные записи</a></section>
+<footer>Локальный отчёт · Anomaly 1.5.3 MT · Только проверки кода</footer></main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id), num=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2});
+const tabs={s:"skills",h:"houses",o:"orders"};
+function show(id){for(const [k,p] of Object.entries(tabs)){el(p).hidden=id!==k;el(k).setAttribute("aria-pressed",id===k)}}
+for(const k of Object.keys(tabs))el(k).onclick=()=>show(k);
+const bonus=(n,l)=>n?((n>0?"+":"")+num(n*l/20)+"%"):"—";
+function calc(l){
+ const val=(name,n)=>n*(1+Number(data.skills.find(v=>v[1]===name)[3])*l/2000);
+ return [val("Метаболизм",30),Math.min(54,val("Сила",50)),val("Логистика",24-9),val("Разведка",18),val("Ремесло",12)];
+}
+function draw(){
+ const l=+el("level").value, group=el("group").value, decision=el("decision").value;
+ el("lv").textContent=l+" / 20";
+ el("example").innerHTML=calc(l).map((v,i)=>["Порция, ед.","Переноска, кг","Доставка, ч","Донесение, ч","Очистка воды I, ч"][i]+"<strong>"+num(v)+"</strong>").join("");
+ const rows=data.skills.filter(r=>(decision==="Все"||r[2]===decision)&&(group==="Все"||r[0]===group));
+ el("count").textContent=rows.length+" из "+data.skills.length;
+ el("list").innerHTML=rows.map(([g,name,d,n,field,tip])=>'<tr><td>'+name+'</td><td class="'+(d==="Взять"?"keep":"")+'">'+d+'</td><td>'+bonus(+n,l)+' / '+bonus(+n,20)+'</td><td>'+field+'</td><td>'+tip+'</td></tr>').join("");
+}
+function rooms(){
+ const h=data.homes[+el("house").value];
+ el("limit").textContent="Доступно модулей — "+h.count+". Максимальный уровень — "+h.cap+". Полная постройка обойдётся в "+num(h.rows.reduce((a,r)=>a+r.fee,0))+" ₽ и "+h.rows.reduce((a,r)=>a+r.raw,0)+" ед. сырья.";
+ el("rooms").innerHTML=h.rows.map(r=>"<tr>"+[r.name,r.level,num(r.fee),r.raw,r.dep||"—",r.price?[r.feed,num(r.price)+" ₽"].filter(Boolean).join(" + "):"Пассивно",r.item?r.item+" × "+r.n+" за "+r.hours+" ч":"Сбор −"+2*r.level+" ч, рейс −"+3*r.level+" ч"].map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("");
+}
+function orders(){
+ const mode={normal:"Обычные",highest:"Дороже",priority:"Срочнее",convoy:"Караваны"};
+ el("runs").innerHTML=data.groups.filter(r=>r.pace===el("pace").value).map(r=>"<tr>"+[r.name,mode[r.mode],...["done","failed","payout","funds","diff"].map(k=>num(r[k]))].map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("");
+}
+el("level").oninput=el("group").onchange=el("decision").onchange=draw;
+el("house").innerHTML=data.homes.map((h,i)=>'<option value="'+i+'">'+h.name+'</option>').join("");
+el("house").onchange=rooms;el("pace").onchange=orders;
+show("s");draw();rooms();orders();
+</script></html>

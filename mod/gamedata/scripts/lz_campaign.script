@@ -45,6 +45,18 @@ function actions.finish(c,id)
     if c.credit.jobs==2 then assert(bank(c,"demand")==0) end
     return n
 end
+function actions.contract(c,id)
+    local s=c.world
+    local b=s.orders
+    if c.task or not b then return end
+    return lz_jobs.collect(b,id,c.cfg.origin,s.hour,function(n)
+        record(c,"job",n)
+        c.awards=c.awards+n
+        s.industry.player.cash=s.industry.player.cash+n
+        if c.credit.jobs==2 then assert(bank(c,"demand")==0) end
+        return true
+    end)
+end
 function actions.expense(c,n)
     if not positive(n) or c.world.industry.player.cash<n then return end
     external(c,-n)

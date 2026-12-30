@@ -63,6 +63,7 @@ function init(world,settings)
         end
         for _,id in ipairs({"test_ecolog","test_isg"}) do assert(lz_roads.enroll(world,id,5)) end
         if settings.strategy then mobilize(world) end
+        if settings.contracts or settings.allocate then lz_operations.enable(world,settings.allocate) end
         if settings.power then lz_depot.enable(world,post) end
     end
     assert(lz_traders.accepts(desk,"cash","RUB"))
@@ -77,6 +78,32 @@ local function ship()
         run.route=id
     end
 end
+local function undertake(c)
+    local s,tag=c.world,c.cfg.origin
+    local b=s.orders
+    if not c.cfg.contracts or not b or b.active then return false end
+    local best,value
+    for _,q in ipairs(lz_operations.list(s,tag)) do
+        if (not c.cfg.sector or lz_roads.points[q.post].map==c.cfg.sector)
+            and (c.cfg.contracts~="convoy" or q.kind=="escort") then
+            local score=q.reward
+            if c.cfg.contracts=="priority" and q.urgent then score=score+20000 end
+            if c.cfg.contracts=="intel" and q.kind=="scout" then score=score+20000 end
+            if not best or score>value then best,value=q,score end
+        end
+    end
+    return best and lz_operations.take(s,tag,best)
+end
+local function progress(c)
+    local s=c.world
+    local a=s.orders and s.orders.active
+    if not a then return end
+    if not a.ready then
+        local k=a.started and a.dest or a.post
+        lz_operations.act(s,c.cfg.origin,a.id,k)
+    end
+    if a.ready then assert(act("contract",a.id)==a.reward) end
+end
 local function advance(hour)
     local c=run
     local s=c.world
@@ -89,6 +116,7 @@ local function advance(hour)
     end
     s.industry.enterprise.sites.mar_smart_terrain_5_8.reserved=hour<=72
     assert(act("advance",hour,true))
+    progress(c)
     if w then c.jobsPaid=c.jobsPaid+w.paid-paid end
     if c.route then
         assert(lz_supply.route(s.market,c.route,"arrive"))
@@ -291,11 +319,14 @@ function finish_day()
     local day=c.day
     local row=c.cfg.days[day]
     local t=s.hour
+    local later=c.cfg.contracts=="convoy" and #row.pay>1 and not s.orders.active
     for j,reward in ipairs(row.pay) do
+        if j>1 and j==#row.pay and (later or undertake(c)) then break end
         local id=c.credit.jobs+1
         if j>1 then assert(act("accept",id,reward)) end
         assert(act("finish",id)==reward)
     end
+    progress(c)
     if s.strategy then
         local mode=c.cfg.strategy
         local function issue(op)
@@ -322,6 +353,15 @@ function finish_day()
     if c.cfg.till and day==3 then check_till() end
     house(day)
     advance(t+12)
+    if later then
+        if undertake(c) then progress(c)
+        else
+            local id=c.credit.jobs+1
+            local reward=row.pay[#row.pay]
+            assert(act("accept",id,reward))
+            assert(act("finish",id)==reward)
+        end
+    end
     if c.moving then
         furnish(1,"repair")
         furnish(1,"bed")
@@ -356,6 +396,10 @@ function finish_day()
             row.scouts,row.support,row.attacks=t.scouts,t.arrivals,t.attacks
             row.spent,row.changes,row.guard=t.spent,0,lz_factions.staffed(s,post) and 1 or 0
             for _,p in pairs(s.posts) do row.changes=row.changes+p.changes end
+        end
+        if s.orders then
+            row.done,row.failed,row.payout=s.orders.completed,s.orders.failed,s.orders.paid
+            row.held=s.orders.escrow
         end
         row.price=lz_supply.prices(s.market,shop,rounds)
         row.closed=s.roads.closed

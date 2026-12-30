@@ -77,7 +77,7 @@ function patrol(s)
     for _,id in ipairs(r.patrols) do
         local q=s.squads[id]
         local p,f=q.patrol,s.teams[q.side]
-        if not q.online and not q.post and not q.lane and not q.mission then
+        if not q.online and not q.post and not q.lane and not q.mission and not q.rescue then
             local ready=q.fed and q.wounds==0 and q.missed==0 and q.fatigue<5
             if q.patrolling and not ready then
                 release(q)
@@ -146,7 +146,10 @@ function transit(s)
         if g.disruption~=surcharge then g.disruption=surcharge;g.rev=g.rev+1 end
         if l.ship and s.hour>=l.eta then
             local load=m.routes[l.ship]
-            if clear(s,l.side,l.via) then
+            local a=s.orders and s.orders.active
+            local escorted=a and a.kind=="escort" and a.target==l.ship and a.side==l.side
+                and a.started and not a.ready and a.until_hour>s.hour and a.post==l.via
+            if clear(s,l.side,l.via) or (escorted and lz_factions.passable(s,l.side,l.via)) then
                 assert(lz_supply.route(m,l.ship,"arrive"))
                 r.arrivals=r.arrivals+load.n
                 l.ship=nil

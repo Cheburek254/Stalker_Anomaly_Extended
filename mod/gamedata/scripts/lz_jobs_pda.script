@@ -1,0 +1,66 @@
+local function tr(k) return lz_shelter.tr("job_"..k) end
+local function name(k) return game.translate_string("st_"..k.."_name") end
+function draw(w,line,button,msg)
+    local ui=w.orders
+    local board=lz_dispatch.board()
+    local items=board.items
+    button(w,13,"prod_back")
+    line(w,1,tr("tab"),true)
+    if not board.side then line(w,3,tr("disabled"));return end
+    line(w,2,lz_shelter.tr("side_"..board.side).."     /     "..tr("cash").." "..board.free.." RUB")
+    ui.index=math.max(1,math.min(ui.index,#items))
+    local a=board.active or items[ui.index]
+    ui.ticket,ui.active=a,board.active~=nil
+    if board.last then
+        local r=board.last
+        line(w,13,tr("last").."   "..tr(r.kind).."   /   "..tr(r.result).."   "..r.amount.." RUB")
+    end
+    button(w,3,"update")
+    if a then
+        if ui.confirm~=a.id or not board.active then ui.confirm=nil end
+        local left=math.max(0,a.until_hour-math.floor(lz_shelter.hour()))
+        local state=board.active and tr(a.ready and "ready" or "active") or ui.index.." / "..#items
+        line(w,4,state.."     "..tr(a.kind).."     "..a.reward.." RUB",true)
+        line(w,5,lz_shelter.tr("region_"..lz_roads.points[a.post].map).."   /   "..name(a.post))
+        if a.dest then line(w,6,tr("to").." "..name(a.dest).."   /   "..tr("unit").." "..a.target) end
+        line(w,7,tr("risk").." "..a.risk.." / 4     "..tr("left").." "..left.." "..lz_shelter.tr("hours")
+            ..(a.urgent and "    "..tr("urgent") or ""))
+        line(w,9,tr("tip_"..a.kind))
+        line(w,10,tr("goal_"..a.kind))
+        line(w,11,tr("range"))
+        if not board.active then
+            button(w,1,"prev");button(w,2,"next");button(w,6,"job_take")
+        elseif a.ready then
+            button(w,6,"job_collect")
+        elseif ui.confirm==a.id then
+            button(w,14,"cancel");button(w,15,"confirm")
+            msg=tr("abandon")
+        else
+            button(w,6,a.started and "job_finish" or "job_act")
+            button(w,10,"job_cancel")
+            if a.started then line(w,12,tr(a.dest and "destination" or "started"),true) end
+        end
+    else line(w,4,tr("empty")) end
+    line(w,15,msg,true)
+end
+function action(w,n)
+    local ui=w.orders
+    local t=ui.ticket
+    local op,msg
+    if n==13 then w.orders=nil;return w:Refresh() end
+    if ui.confirm then
+        if n==15 and t and t.id==ui.confirm then op="cancel" end
+        ui.confirm=nil
+    elseif n<=2 then
+        local count=#lz_dispatch.board().items
+        if count>0 then ui.index=(ui.index-1+(n==1 and -1 or 1))%count+1 end
+    elseif n==10 and t then ui.confirm=t.id
+    elseif n==6 and t then
+        op=t.ready and "collect" or ui.active and "act" or "take"
+    end
+    if op then
+        local ok,k=lz_dispatch.command(op,t)
+        msg=tr(k or "changed")
+    end
+    w:Refresh(msg)
+end

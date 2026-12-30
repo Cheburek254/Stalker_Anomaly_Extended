@@ -1,0 +1,238 @@
+-- Native orders use confirmed patrol observations. Never serialize an ALife handle.
+local state={funds={},sites={}}
+local function journal()
+    if not state.book then state.book=lz_jobs.new() end
+    return state.book
+end
+local function now() return math.floor(lz_shelter.hour()) end
+local function site(k)
+    if not state.sites[k] then state.sites[k]={} end
+    return state.sites[k]
+end
+local function copy(t)
+    if type(t)~="table" then return t end
+    local x={}
+    for k,v in pairs(t) do x[k]=copy(v) end
+    return x
+end
+function save(d) d.lz_dispatch=copy(state) end
+function restore(d)
+    state=d.lz_dispatch and copy(d.lz_dispatch) or {book=lz_jobs.new(),funds={},sites={}}
+    journal().paying=nil
+end
+local function budget(side)
+    local f=state.funds[side]
+    local day=math.floor(now()/24)
+    if not f then
+        local p=lz_faction_profiles.get(side)
+        f={id=side,cash=p.cash,reserve=p.reserve,limit=p.cash,day=day,rate=p.job*4}
+        state.funds[side]=f
+    end
+    if day>f.day then
+        local a=journal().active
+        local held=a and a.side==side and state.book.escrow or 0
+        f.cash=math.min(f.limit-held,f.cash+(day-f.day)*f.rate)
+        f.day=day
+    end
+    return f
+end
+function peace(k,side,other,h)
+    local x=state.sites[k]
+    return x and (x.until_hour or 0)>h and ((x.a==side and x.b==other) or (x.b==side and x.a==other))
+end
+function disrupted(k,side,h)
+    local x=state.sites[k]
+    return x and (x.stopped or 0)>h and x.operator==side
+end
+function supplied(k,side,h)
+    local x=state.sites[k]
+    return x and x.carrier==side and x.delivery>h
+end
+function target(q,from,h)
+    local a=journal().active
+    if a and a.kind=="capture" and a.started and not a.ready and a.target==q.id and a.side==q.player_id
+        and a.until_hour>h and from~=a.post then return a.post end
+    if a and a.started and not a.ready and a.dest and a.post==from and a.target==q.id
+        and a.side==q.player_id and a.until_hour>h and not a.lost then return a.dest end
+end
+function seen(k,q,h)
+    local x=site(k)
+    local id=q.player_id
+    x["group_"..id],x["time_"..id]=q.id,h
+    local a=journal().active
+    if a and a.started and not a.ready and a.dest==k and a.side==id and a.target==q.id then
+        a.arrived=h
+    end
+end
+function casualty(k,q,h)
+    local x=site(k)
+    x.until_hour=nil
+    if q.player_id then
+        x["loss_"..q.player_id]=h
+        x["victim_"..q.player_id]=q.id
+    end
+end
+local function nearby(k,side,rescue)
+    local loc=lz_roads.points[k].map
+    for _,path in ipairs(lz_roads.paths) do
+        for i,id in ipairs(path) do
+            if id==k then
+                for _,j in ipairs({i-1,i+1}) do
+                    local to=path[j]
+                    if to and lz_roads.points[to].map==loc and lz_roads.access(to,side) then
+                        local p=lz_patrol.report(to)
+                        if (not p.owner or p.owner==side) and (not rescue or p.hot==0) then return to end
+                    end
+                end
+            end
+        end
+    end
+end
+local function group(k,side,id)
+    local q=id and alife_object and alife_object(id)
+    return q and q.id==id and q.player_id==side and lz_patrol.available(q,k)
+end
+local function reserve(k,side,h)
+    for _,path in ipairs(lz_roads.paths) do
+        for i,id in ipairs(path) do
+            if id==k then
+                for _,j in ipairs({i-1,i+1}) do
+                    local from=path[j]
+                    local x=state.sites[from]
+                    local unit=x and x["group_"..side]
+                    if unit and x["time_"..side]>=h-1 and group(from,side,unit) then return unit end
+                end
+            end
+        end
+    end
+end
+local function view(side,k)
+    local h=now()
+    local x=site(k)
+    local r=lz_patrol.report(k)
+    local p=lz_patrol.field_info(k)
+    local v={post=k,side=side,now=h,wait=1,access=p and side==p.side,here=p and p.here}
+    if not v.access then return v end
+    v.owner,v.own=r.owner,r.owner==side
+    v.enemy=r.owner and not v.own and relation_registry.community_relation(side,r.owner)<=-1000
+    v.peace=peace(k,side,r.owner,h)
+    v.pact=v.peace
+    v.fresh=p.ttl>0
+    v.alarm=r.hot>0
+    v.assault=v.enemy and not p.call and reserve(k,side,h) or nil
+    v.locked=not v.assault
+    v.staffed=v.own
+    v.factory=(k=="val_smart_terrain_9_4" or k=="gar_smart_terrain_3_7")
+        and (x.stopped or 0)<=h
+    local id=x["group_"..side]
+    if id and (x["time_"..side] or -10)>=h-1 and group(k,side,id) then
+        if x["victim_"..side]==id and (x["loss_"..side] or -24)>h-18 then
+            v.stranded,v.safe=id,nearby(k,side,true)
+        elseif v.own and r.surcharge>0 then
+            v.ship,v.dest=id,nearby(k,side,false)
+        end
+    end
+    local a=journal().active
+    if a and a.dest and a.post==k then
+        local at=lz_patrol.field_info(a.dest)
+        v.there=at and at.here
+        local q=alife_object and alife_object(a.target)
+        v.lost=not q or q.player_id~=side or not lz_patrol.available(q) or
+            (not a.started and not group(k,side,a.target))
+        v.arrived=a.arrived and group(a.dest,side,a.target) and at
+            and (not at.owner or at.owner==side) and (a.kind~="evac" or lz_patrol.report(a.dest).hot==0)
+    end
+    return v
+end
+local function actor()
+    local side=get_actor_true_community and get_actor_true_community()
+    if side and lz_strategy.style(side) and db.actor and level.present()
+        and not (IsWarfare and IsWarfare()) then return side end
+end
+function update()
+    local a=journal().active
+    if not a or a.ready or not actor() then return end
+    local f=budget(a.side)
+    if actor()~=a.side then lz_jobs.cancel(state.book,f,a.id,now(),"changed")
+    else lz_jobs.check(state.book,f,view(a.side,a.post)) end
+end
+function board()
+    update()
+    local b=journal()
+    local side=actor()
+    local out={side=side,items={},last=copy(b.log[#b.log])}
+    if not side then return out end
+    local f=budget(side)
+    out.free=f.cash-f.reserve
+    if b.active then
+        out.active=copy(b.active)
+        return out
+    end
+    local keys={}
+    for k in pairs(lz_roads.points) do
+        if lz_roads.access(k,side) then keys[#keys+1]=k end
+    end
+    table.sort(keys)
+    for _,k in ipairs(keys) do lz_jobs.offers(b,f,view(side,k),out.items) end
+    table.sort(out.items,function(a,c)
+        if a.reward~=c.reward then return a.reward>c.reward end
+        if a.post~=c.post then return a.post<c.post end
+        return a.kind<c.kind
+    end)
+    return out
+end
+local function pay(n)
+    local player=db.actor
+    local before=player:money()
+    if before>2147483647-n then return false end
+    player:give_money(n)
+    local delta=player:money()-before
+    if delta==n then return true end
+    if delta~=0 then player:give_money(-delta) end
+    return false
+end
+function command(op,ticket)
+    local b,side=journal(),actor()
+    if not side or not ticket or ticket.side~=side or not lz_roads.points[ticket.post] then return false,"changed" end
+    local k=ticket.post
+    local f=budget(side)
+    if op=="take" then
+        local ok=lz_jobs.accept(b,f,view(side,k),ticket)
+        return ok,ok and "taken" or "changed"
+    end
+    local a=b.active
+    if not a or a.id~=ticket.id or a.side~=side or a.post~=k then return false,"changed" end
+    if op=="cancel" then
+        local ok=lz_jobs.cancel(b,f,a.id,now())
+        return ok,ok and "cancelled" or "changed"
+    elseif op=="collect" then
+        local paid=lz_jobs.collect(b,a.id,side,now(),pay)
+        return paid~=nil,paid and "paid" or "changed"
+    elseif op~="act" then return false,"changed" end
+    local function effect(job,phase)
+        local x=site(k)
+        local kind=job.kind
+        if phase=="begin" then
+            if kind=="capture" or kind=="defend" then
+                local info=lz_patrol.field_info(k)
+                if info.report then lz_patrol.order(k,"report",info) end
+                info=lz_patrol.field_info(k)
+                if kind=="capture" then return lz_patrol.assign(k,side,job.target) end
+                return info.call or lz_patrol.order(k,"rally",info)
+            end
+        elseif kind=="scout" then
+            return lz_patrol.order(k,"report",lz_patrol.field_info(k))
+        elseif kind=="truce" then
+            x.a,x.b,x.until_hour=side,job.owner,now()+36
+        elseif kind=="sabotage" then
+            x.operator,x.stopped=job.owner,now()+24
+        elseif kind=="escort" then
+            local dest=site(job.dest)
+            dest.carrier,dest.delivery=side,now()+12
+        elseif kind=="evac" then
+            x["victim_"..side]=nil
+        end
+        return true
+    end
+    return lz_jobs.perform(b,f,view(side,k),ticket.id,effect)
+end
