@@ -239,6 +239,14 @@ function install()
                         or dik==DIK_keys.DIK_RBRACKET and "device"
                     if slot or dik==DIK_keys.DIK_PRIOR then
                         local _,_,gun=self.CC.actor_bag:GetCell_Focused()
+                        if dik==DIK_keys.DIK_PRIOR then
+                            local obj=gun
+                            if not obj and self.CC.actor_equ then
+                                local _,_,equipped=self.CC.actor_equ:GetCell_Focused()
+                                obj=equipped
+                            end
+                            if obj and not compatible(obj) and lz_protection.inspect(obj) then return true end
+                        end
                         if compatible(gun) then
                             if slot then cycle(gun,slot) else inspect(gun) end
                             return true

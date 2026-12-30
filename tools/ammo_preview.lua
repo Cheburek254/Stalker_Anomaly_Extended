@@ -18,10 +18,10 @@ local function series(family,rows)
     end
 end
 series("545",{
- {"5.45x39_fmj","PS",55,34,1},{"5.45x39_ep","PP",53,44,2},{"5.45x39_ap","BP",49,62,3},
- {"+hp","HP",78,10,1},{"+sp","SP",68,18,1},{"+prs","PRS",62,21,1},
- {"+us","US",51,29,2},{"+t","T",56,28,1},{"+fmj","FMJ",59,26,1},
- {"+bt","BT",51,54,3},{"+7n40","7N40",58,58,4},{"+bs","BS",46,78,4},
+ {"5.45x39_fmj","PS",57,34,1},{"5.45x39_ep","PP",54,44,2},{"5.45x39_ap","BP",49,64,3},
+ {"+hp","HP",78,10,1},{"+sp","SP",71,20,1},{"+prs","PRS",65,24,1},
+ {"+us","US",56,30,2},{"+t","T",58,28,1},{"+fmj","FMJ",61,29,1},
+ {"+bt","BT",51,54,3},{"+7n40","7N40",51,58,4},{"+bs","BS",46,78,4},
  {"+ppbs","PPBS / Igolnik",40,94,5}})
 series("556",{
  {"5.56x45_fmj","FMJ / M193",58,32,1},{"5.56x45_ss190","M855",55,43,2},
@@ -118,15 +118,24 @@ local function options(native)
     table.sort(extras,function(a,b) return a.key<b.key end)
     return extras
 end
--- Abstract balance score for Anomaly NPC armour, not an engine damage callback.
-local thresholds={0,18,33,48,63,78,90}
+-- Reference classes. The game reads the exact armour of the struck bone.
+local classes={{0,1,1},{.085,.88,.57},{.155,.84,.40},{.235,.82,.29},
+               {.31,.80,.20},{.42,.74,.15},{.50,.70,.11}}
+local function armor(ap,ba,scale,floor,condition)
+    if ba<=0 then return 1 end
+    ba=ba*condition
+    if ap<=ba then return floor end
+    return math.min(1,math.max(floor,(ap-ba)/(ap*scale)))
+end
+local function hide(ap,skin,floor)
+    if skin<=0 or ap<=skin then return floor end
+    return math.max(floor,1-skin/ap)
+end
 local function score(key,level)
     local r=resolve(key)
-    if not r or not r.power or not thresholds[level+1] then return nil end
-    if level==0 then return r.power end
-    local margin=r.pen-thresholds[level+1]
-    local pass=math.min(1,math.max(0,0.68+margin/35))
-    -- Keep the stopped-shot floor independent of the unarmoured damage bonus.
-    return math.floor(math.max(1+r.pen/20,r.power*pass)+0.5)
+    local c=classes[level+1]
+    if not r or not r.power or not c then return nil end
+    local pass=armor(r.pen/100,c[1],c[2],c[3],1)
+    return math.floor(r.power*pass+0.5)
 end
-return {profiles=by_id,options=options,score=score,resolve=resolve}
+return {profiles=by_id,options=options,score=score,resolve=resolve,armor=armor,hide=hide,classes=classes}

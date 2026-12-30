@@ -37,7 +37,7 @@ def main():
                 if not key or key in labels or not entry.findtext('text'):
                     raise ValueError((p,key))
                 labels.add(key)
-    if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base'} <= labels:
+    if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base','st_lz_prot_body'} <= labels:
         raise ValueError('Missing labels')
     hooks=set()
     for p in scripts:

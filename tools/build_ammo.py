@@ -28,12 +28,38 @@ PARTS=fittings.PARTS
 TRACERS={'545_t','545_bt','556_856','556_856a','76239_t45','76251_m62',
          '76254_t','76254_bt','918_ppt','919_gt','45_laser','57_l191','76225_pt'}
 SHOT={'lz_g12_mag':8,'lz_g12_ex':9,'lz_g12_fl':8,'lz_g12_pir':10}
+def role(row):
+    # Gameplay bands. A tracer is an independent flag, never a damage tier.
+    if row['family']=='g12':
+        return 'Дробь и картечь' if row['pen']<=10 else 'Стрелки' if row['key'] in ('lz_g12_fl','lz_g12_pir') else 'Пуля' if row['pen']<60 else 'Бронебойная пуля'
+    for ceiling,label in [(12,'По мягким целям'),(24,'Повышенный урон'),(36,'Универсальный'),
+                          (49,'Усиленное пробитие'),(60,'Против средней брони'),
+                          (75,'Бронебойный'),(89,'Против тяжёлой брони'),(100,'Предельное пробитие')]:
+        if row['pen']<=ceiling:return label
+    raise ValueError(row)
+
+def describe(row,sec,n,string):
+    if row['native']:sec='lz_round_'+sec
+    trace=row['key'].removeprefix('lz_') in TRACERS
+    title=row['label']+' · '+row['name']+(' [Т]' if trace else '')
+    string('st_'+sec,title)
+    power=round(row['power']*shot_scale(row,n),2)
+    string('st_'+sec+'_desc',title+'. '+role(row)+'. '+('Трассирующий. ' if trace else '')+
+           f'Индекс за выстрел {power:g}, пробитие {row["pen"]} из 100.'+
+           (f' Полное попадание всех {n} элементов.' if n>1 else ''))
+    return [f'inv_name = st_{sec}',f'inv_name_short = st_{sec}',f'description = st_{sec}_desc',
+            '4to1_tracer = false','tracer = '+('on' if trace else 'off'),*damage(row,n)]
+
 def section(key):
     return 'ammo_'+key if key.startswith('lz_') else key
 
+def shot_scale(row,pellets):
+    if row['family']!='g12':return 1
+    return 1.65 if pellets>1 else 1.32
+
 def damage(row,pellets):
     # 0.5 platform baseline. Distribute the shotgun score over the whole shot.
-    scale=2.65 if row['family']=='g12' else 1
+    scale=shot_scale(row,pellets)
     hit=row['power']*scale/(50*pellets)
     return [f'k_hit = {hit:.6f}',f"k_ap = {row['pen']/100:.5f}"]
 
@@ -79,7 +105,7 @@ def generate(game, scripts=None):
     for sec in sorted(originals):
         row=report['profiles'][sec]
         if row['family']=='special':continue
-        lines+=['',f'![{sec}]',*damage(row,int(read(sec,'buck_shot')))]
+        lines+=['',f'![{sec}]',*describe(row,sec,int(read(sec,'buck_shot')),string)]
     for key,row in report['profiles'].items():
         if row['native']:continue
         sec=section(key)
@@ -91,14 +117,8 @@ def generate(game, scripts=None):
         assert sec not in configs and parent in configs
         tier=row['tier']
         price=round(float(read(parent,'cost'))*[0,1.0,1.3,1.85,2.6,3.8][tier])
-        title=row['label']+' · '+row['name']
-        string('st_'+sec,title)
-        string('st_'+sec+'_desc',title+'. Индекс урона за выстрел '+str(row['power'])+
-               ', пробитие '+str(row['pen'])+' из 100. Ступень поставки '+str(tier)+' из 5.')
-        tracer=key[3:] in TRACERS
-        lines+=['',f'[{sec}]:{parent}',f'inv_name = st_{sec}',f'inv_name_short = st_{sec}',
-                f'description = st_{sec}_desc',f'cost = {price}',f'tier = {tier}',f'buck_shot = {n}',
-                '4to1_tracer = false','tracer = '+('on' if tracer else 'off'),*damage(row,n)]
+        lines+=['',f'[{sec}]:{parent}',f'cost = {price}',f'tier = {tier}',f'buck_shot = {n}',
+                *describe(row,sec,n,string)]
         new[sec]=row
     roster=fittings.roster(configs,report['guns'])
     if scripts is not None:scripts[fittings.LUA]=fittings.generate(roster)

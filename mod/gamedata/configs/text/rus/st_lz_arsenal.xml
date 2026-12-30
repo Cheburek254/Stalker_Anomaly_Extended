@@ -1,508 +1,742 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <string_table>
+  <string id="st_lz_round_ammo_11.43x23_fmj">
+    <text>.45 ACP · Match FMJ</text>
+  </string>
+  <string id="st_lz_round_ammo_11.43x23_fmj_desc">
+    <text>.45 ACP · Match FMJ. Универсальный. Индекс за выстрел 56, пробитие 28 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_11.43x23_hydro">
+    <text>.45 ACP · Hydra-Shok</text>
+  </string>
+  <string id="st_lz_round_ammo_11.43x23_hydro_desc">
+    <text>.45 ACP · Hydra-Shok. По мягким целям. Индекс за выстрел 73, пробитие 12 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_12.7x55_ap">
+    <text>12,7&#215;55 · STs-130 VPS</text>
+  </string>
+  <string id="st_lz_round_ammo_12.7x55_ap_desc">
+    <text>12,7&#215;55 · STs-130 VPS. Против тяжёлой брони. Индекс за выстрел 74, пробитие 76 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_12.7x55_fmj">
+    <text>12,7&#215;55 · STs-130</text>
+  </string>
+  <string id="st_lz_round_ammo_12.7x55_fmj_desc">
+    <text>12,7&#215;55 · STs-130. Против средней брони. Индекс за выстрел 87, пробитие 50 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_12x70_buck">
+    <text>12-й калибр · 12/70 Buck</text>
+  </string>
+  <string id="st_lz_round_ammo_12x70_buck_desc">
+    <text>12-й калибр · 12/70 Buck. Дробь и картечь. Индекс за выстрел 143.55, пробитие 9 из 100. Полное попадание всех 9 элементов.</text>
+  </string>
+  <string id="st_lz_round_ammo_12x70_buck_self">
+    <text>12-й калибр · 12/70 Self</text>
+  </string>
+  <string id="st_lz_round_ammo_12x70_buck_self_desc">
+    <text>12-й калибр · 12/70 Self. Дробь и картечь. Индекс за выстрел 125.4, пробитие 6 из 100. Полное попадание всех 11 элементов.</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_bull">
+    <text>12&#215;76 Bull · Bull</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_bull_desc">
+    <text>12&#215;76 Bull · Bull. Против средней брони. Индекс за выстрел 95, пробитие 52 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_dart">
+    <text>12-й калибр · 12/76 Dart</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_dart_desc">
+    <text>12-й калибр · 12/76 Dart. Пуля. Индекс за выстрел 91.08, пробитие 49 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_zhekan">
+    <text>12-й калибр · 12/76 Zhekan</text>
+  </string>
+  <string id="st_lz_round_ammo_12x76_zhekan_desc">
+    <text>12-й калибр · 12/76 Zhekan. Пуля. Индекс за выстрел 110.88, пробитие 32 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_357_hp_mag">
+    <text>.357 Magnum · HP</text>
+  </string>
+  <string id="st_lz_round_ammo_357_hp_mag_desc">
+    <text>.357 Magnum · HP. Повышенный урон. Индекс за выстрел 77, пробитие 15 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_ap">
+    <text>5,45&#215;39 · BP</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_ap_desc">
+    <text>5,45&#215;39 · BP. Бронебойный. Индекс за выстрел 49, пробитие 64 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_ep">
+    <text>5,45&#215;39 · PP</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_ep_desc">
+    <text>5,45&#215;39 · PP. Усиленное пробитие. Индекс за выстрел 54, пробитие 44 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_fmj">
+    <text>5,45&#215;39 · PS</text>
+  </string>
+  <string id="st_lz_round_ammo_5.45x39_fmj_desc">
+    <text>5,45&#215;39 · PS. Универсальный. Индекс за выстрел 57, пробитие 34 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_ap">
+    <text>5,56&#215;45 · M855A1</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_ap_desc">
+    <text>5,56&#215;45 · M855A1. Бронебойный. Индекс за выстрел 51, пробитие 65 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_fmj">
+    <text>5,56&#215;45 · FMJ / M193</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_fmj_desc">
+    <text>5,56&#215;45 · FMJ / M193. Универсальный. Индекс за выстрел 58, пробитие 32 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_ss190">
+    <text>5,56&#215;45 · M855</text>
+  </string>
+  <string id="st_lz_round_ammo_5.56x45_ss190_desc">
+    <text>5,56&#215;45 · M855. Усиленное пробитие. Индекс за выстрел 55, пробитие 43 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.7x28_ss190">
+    <text>5,7&#215;28 · SS190</text>
+  </string>
+  <string id="st_lz_round_ammo_5.7x28_ss190_desc">
+    <text>5,7&#215;28 · SS190. Усиленное пробитие. Индекс за выстрел 42, пробитие 49 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_5.7x28_ss195">
+    <text>5,7&#215;28 · SS195</text>
+  </string>
+  <string id="st_lz_round_ammo_5.7x28_ss195_desc">
+    <text>5,7&#215;28 · SS195. Повышенный урон. Индекс за выстрел 57, пробитие 20 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x25_p">
+    <text>7,62&#215;25 · P</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x25_p_desc">
+    <text>7,62&#215;25 · P. Повышенный урон. Индекс за выстрел 48, пробитие 16 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x25_ps">
+    <text>7,62&#215;25 · Pst</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x25_ps_desc">
+    <text>7,62&#215;25 · Pst. Универсальный. Индекс за выстрел 43, пробитие 35 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x39_ap">
+    <text>7,62&#215;39 · M43</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x39_ap_desc">
+    <text>7,62&#215;39 · M43. Против средней брони. Индекс за выстрел 61, пробитие 53 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x39_fmj">
+    <text>7,62&#215;39 · FMJ</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x39_fmj_desc">
+    <text>7,62&#215;39 · FMJ. Универсальный. Индекс за выстрел 66, пробитие 36 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x51_ap">
+    <text>7,62&#215;51 · M61</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x51_ap_desc">
+    <text>7,62&#215;51 · M61. Против тяжёлой брони. Индекс за выстрел 63, пробитие 88 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x51_fmj">
+    <text>7,62&#215;51 · M80</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x51_fmj_desc">
+    <text>7,62&#215;51 · M80. Против средней брони. Индекс за выстрел 78, пробитие 58 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_7h1">
+    <text>7,62&#215;54R · 7N1 / PS</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_7h1_desc">
+    <text>7,62&#215;54R · 7N1 / PS. Против средней брони. Индекс за выстрел 80, пробитие 59 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_7h14">
+    <text>7,62&#215;54R · 7N14</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_7h14_desc">
+    <text>7,62&#215;54R · 7N14. Бронебойный. Индекс за выстрел 76, пробитие 68 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_ap">
+    <text>7,62&#215;54R · 7N13 / PP</text>
+  </string>
+  <string id="st_lz_round_ammo_7.62x54_ap_desc">
+    <text>7,62&#215;54R · 7N13 / PP. Бронебойный. Индекс за выстрел 73, пробитие 71 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.92x33_ap">
+    <text>7,92&#215;57 · PS</text>
+  </string>
+  <string id="st_lz_round_ammo_7.92x33_ap_desc">
+    <text>7,92&#215;57 · PS. Против тяжёлой брони. Индекс за выстрел 74, пробитие 77 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_7.92x33_fmj">
+    <text>7,92&#215;57 · Mauser</text>
+  </string>
+  <string id="st_lz_round_ammo_7.92x33_fmj_desc">
+    <text>7,92&#215;57 · Mauser. Против средней брони. Индекс за выстрел 83, пробитие 55 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_ap">
+    <text>9&#215;18 · RG028</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_ap_desc">
+    <text>9&#215;18 · RG028. Универсальный. Индекс за выстрел 36, пробитие 28 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_fmj">
+    <text>9&#215;18 · FMJ</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_fmj_desc">
+    <text>9&#215;18 · FMJ. Повышенный урон. Индекс за выстрел 41, пробитие 13 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_pmm">
+    <text>9&#215;18 · PMM</text>
+  </string>
+  <string id="st_lz_round_ammo_9x18_pmm_desc">
+    <text>9&#215;18 · PMM. Повышенный урон. Индекс за выстрел 38, пробитие 23 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_ap">
+    <text>9&#215;19 · 7N21</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_ap_desc">
+    <text>9&#215;19 · 7N21. Универсальный. Индекс за выстрел 42, пробитие 34 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_fmj">
+    <text>9&#215;19 · FMJ</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_fmj_desc">
+    <text>9&#215;19 · FMJ. Повышенный урон. Индекс за выстрел 47, пробитие 18 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_pbp">
+    <text>9&#215;19 · JHP</text>
+  </string>
+  <string id="st_lz_round_ammo_9x19_pbp_desc">
+    <text>9&#215;19 · JHP. По мягким целям. Индекс за выстрел 64, пробитие 10 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x39_ap">
+    <text>9&#215;39 · SP-6</text>
+  </string>
+  <string id="st_lz_round_ammo_9x39_ap_desc">
+    <text>9&#215;39 · SP-6. Бронебойный. Индекс за выстрел 59, пробитие 64 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_9x39_pab9">
+    <text>9&#215;39 · SP-5</text>
+  </string>
+  <string id="st_lz_round_ammo_9x39_pab9_desc">
+    <text>9&#215;39 · SP-5. Усиленное пробитие. Индекс за выстрел 67, пробитие 41 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_magnum_300">
+    <text>.338 Lapua Magnum · FMJ</text>
+  </string>
+  <string id="st_lz_round_ammo_magnum_300_desc">
+    <text>.338 Lapua Magnum · FMJ. Бронебойный. Индекс за выстрел 91, пробитие 69 из 100.</text>
+  </string>
+  <string id="st_lz_round_ammo_pkm_100">
+    <text>ПКМ / ПКП · PKM</text>
+  </string>
+  <string id="st_lz_round_ammo_pkm_100_desc">
+    <text>ПКМ / ПКП · PKM. Против средней брони. Индекс за выстрел 74, пробитие 52 из 100.</text>
+  </string>
   <string id="st_ammo_lz_127_a">
     <text>12,7&#215;55 · PS12A</text>
   </string>
   <string id="st_ammo_lz_127_a_desc">
-    <text>12,7&#215;55 · PS12A. Индекс урона за выстрел 100, пробитие 18 из 100. Ступень поставки 2 из 5.</text>
+    <text>12,7&#215;55 · PS12A. Повышенный урон. Индекс за выстрел 100, пробитие 18 из 100.</text>
   </string>
   <string id="st_ammo_lz_127_b">
     <text>12,7&#215;55 · PS12B</text>
   </string>
   <string id="st_ammo_lz_127_b_desc">
-    <text>12,7&#215;55 · PS12B. Индекс урона за выстрел 77, пробитие 70 из 100. Ступень поставки 4 из 5.</text>
+    <text>12,7&#215;55 · PS12B. Бронебойный. Индекс за выстрел 77, пробитие 70 из 100.</text>
   </string>
   <string id="st_ammo_lz_127_ps">
     <text>12,7&#215;55 · PS12</text>
   </string>
   <string id="st_ammo_lz_127_ps_desc">
-    <text>12,7&#215;55 · PS12. Индекс урона за выстрел 91, пробитие 43 из 100. Ступень поставки 3 из 5.</text>
+    <text>12,7&#215;55 · PS12. Усиленное пробитие. Индекс за выстрел 91, пробитие 43 из 100.</text>
   </string>
   <string id="st_ammo_lz_338_ap">
     <text>.338 Lapua Magnum · AP</text>
   </string>
   <string id="st_ammo_lz_338_ap_desc">
-    <text>.338 Lapua Magnum · AP. Индекс урона за выстрел 78, пробитие 99 из 100. Ступень поставки 5 из 5.</text>
+    <text>.338 Lapua Magnum · AP. Предельное пробитие. Индекс за выстрел 78, пробитие 99 из 100.</text>
   </string>
   <string id="st_ammo_lz_338_tac">
     <text>.338 Lapua Magnum · TAC-X</text>
   </string>
   <string id="st_ammo_lz_338_tac_desc">
-    <text>.338 Lapua Magnum · TAC-X. Индекс урона за выстрел 100, пробитие 24 из 100. Ступень поставки 2 из 5.</text>
+    <text>.338 Lapua Magnum · TAC-X. Повышенный урон. Индекс за выстрел 100, пробитие 24 из 100.</text>
   </string>
   <string id="st_ammo_lz_338_ucw">
     <text>.338 Lapua Magnum · UCW</text>
   </string>
   <string id="st_ammo_lz_338_ucw_desc">
-    <text>.338 Lapua Magnum · UCW. Индекс урона за выстрел 94, пробитие 52 из 100. Ступень поставки 3 из 5.</text>
+    <text>.338 Lapua Magnum · UCW. Против средней брони. Индекс за выстрел 94, пробитие 52 из 100.</text>
   </string>
   <string id="st_ammo_lz_357_fmj">
     <text>.357 Magnum · FMJ</text>
   </string>
   <string id="st_ammo_lz_357_fmj_desc">
-    <text>.357 Magnum · FMJ. Индекс урона за выстрел 56, пробитие 48 из 100. Ступень поставки 3 из 5.</text>
+    <text>.357 Magnum · FMJ. Усиленное пробитие. Индекс за выстрел 56, пробитие 48 из 100.</text>
   </string>
   <string id="st_ammo_lz_357_jhp">
     <text>.357 Magnum · JHP</text>
   </string>
   <string id="st_ammo_lz_357_jhp_desc">
-    <text>.357 Magnum · JHP. Индекс урона за выстрел 72, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+    <text>.357 Magnum · JHP. Повышенный урон. Индекс за выстрел 72, пробитие 20 из 100.</text>
   </string>
   <string id="st_ammo_lz_357_sp">
     <text>.357 Magnum · SP</text>
   </string>
   <string id="st_ammo_lz_357_sp_desc">
-    <text>.357 Magnum · SP. Индекс урона за выстрел 69, пробитие 23 из 100. Ступень поставки 2 из 5.</text>
+    <text>.357 Magnum · SP. Повышенный урон. Индекс за выстрел 69, пробитие 23 из 100.</text>
   </string>
   <string id="st_ammo_lz_45_ap">
     <text>.45 ACP · AP</text>
   </string>
   <string id="st_ammo_lz_45_ap_desc">
-    <text>.45 ACP · AP. Индекс урона за выстрел 49, пробитие 55 из 100. Ступень поставки 4 из 5.</text>
+    <text>.45 ACP · AP. Против средней брони. Индекс за выстрел 49, пробитие 55 из 100.</text>
   </string>
   <string id="st_ammo_lz_45_laser">
-    <text>.45 ACP · Lasermatch FMJ</text>
+    <text>.45 ACP · Lasermatch FMJ [Т]</text>
   </string>
   <string id="st_ammo_lz_45_laser_desc">
-    <text>.45 ACP · Lasermatch FMJ. Индекс урона за выстрел 59, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+    <text>.45 ACP · Lasermatch FMJ [Т]. Повышенный урон. Трассирующий. Индекс за выстрел 59, пробитие 20 из 100.</text>
   </string>
   <string id="st_ammo_lz_45_rip">
     <text>.45 ACP · RIP</text>
   </string>
   <string id="st_ammo_lz_45_rip_desc">
-    <text>.45 ACP · RIP. Индекс урона за выстрел 90, пробитие 5 из 100. Ступень поставки 3 из 5.</text>
+    <text>.45 ACP · RIP. По мягким целям. Индекс за выстрел 90, пробитие 5 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_7n40">
     <text>5,45&#215;39 · 7N40</text>
   </string>
   <string id="st_ammo_lz_545_7n40_desc">
-    <text>5,45&#215;39 · 7N40. Индекс урона за выстрел 58, пробитие 58 из 100. Ступень поставки 4 из 5.</text>
+    <text>5,45&#215;39 · 7N40. Против средней брони. Индекс за выстрел 51, пробитие 58 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_bs">
     <text>5,45&#215;39 · BS</text>
   </string>
   <string id="st_ammo_lz_545_bs_desc">
-    <text>5,45&#215;39 · BS. Индекс урона за выстрел 46, пробитие 78 из 100. Ступень поставки 4 из 5.</text>
+    <text>5,45&#215;39 · BS. Против тяжёлой брони. Индекс за выстрел 46, пробитие 78 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_bt">
-    <text>5,45&#215;39 · BT</text>
+    <text>5,45&#215;39 · BT [Т]</text>
   </string>
   <string id="st_ammo_lz_545_bt_desc">
-    <text>5,45&#215;39 · BT. Индекс урона за выстрел 51, пробитие 54 из 100. Ступень поставки 3 из 5.</text>
+    <text>5,45&#215;39 · BT [Т]. Против средней брони. Трассирующий. Индекс за выстрел 51, пробитие 54 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_fmj">
     <text>5,45&#215;39 · FMJ</text>
   </string>
   <string id="st_ammo_lz_545_fmj_desc">
-    <text>5,45&#215;39 · FMJ. Индекс урона за выстрел 59, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,45&#215;39 · FMJ. Универсальный. Индекс за выстрел 61, пробитие 29 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_hp">
     <text>5,45&#215;39 · HP</text>
   </string>
   <string id="st_ammo_lz_545_hp_desc">
-    <text>5,45&#215;39 · HP. Индекс урона за выстрел 78, пробитие 10 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,45&#215;39 · HP. По мягким целям. Индекс за выстрел 78, пробитие 10 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_ppbs">
     <text>5,45&#215;39 · PPBS / Igolnik</text>
   </string>
   <string id="st_ammo_lz_545_ppbs_desc">
-    <text>5,45&#215;39 · PPBS / Igolnik. Индекс урона за выстрел 40, пробитие 94 из 100. Ступень поставки 5 из 5.</text>
+    <text>5,45&#215;39 · PPBS / Igolnik. Предельное пробитие. Индекс за выстрел 40, пробитие 94 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_prs">
     <text>5,45&#215;39 · PRS</text>
   </string>
   <string id="st_ammo_lz_545_prs_desc">
-    <text>5,45&#215;39 · PRS. Индекс урона за выстрел 62, пробитие 21 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,45&#215;39 · PRS. Повышенный урон. Индекс за выстрел 65, пробитие 24 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_sp">
     <text>5,45&#215;39 · SP</text>
   </string>
   <string id="st_ammo_lz_545_sp_desc">
-    <text>5,45&#215;39 · SP. Индекс урона за выстрел 68, пробитие 18 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,45&#215;39 · SP. Повышенный урон. Индекс за выстрел 71, пробитие 20 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_t">
-    <text>5,45&#215;39 · T</text>
+    <text>5,45&#215;39 · T [Т]</text>
   </string>
   <string id="st_ammo_lz_545_t_desc">
-    <text>5,45&#215;39 · T. Индекс урона за выстрел 56, пробитие 28 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,45&#215;39 · T [Т]. Универсальный. Трассирующий. Индекс за выстрел 58, пробитие 28 из 100.</text>
   </string>
   <string id="st_ammo_lz_545_us">
     <text>5,45&#215;39 · US</text>
   </string>
   <string id="st_ammo_lz_545_us_desc">
-    <text>5,45&#215;39 · US. Индекс урона за выстрел 51, пробитие 29 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,45&#215;39 · US. Универсальный. Индекс за выстрел 56, пробитие 30 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_255">
     <text>5,56&#215;45 · Mk 255 Mod 0</text>
   </string>
   <string id="st_ammo_lz_556_255_desc">
-    <text>5,56&#215;45 · Mk 255 Mod 0. Индекс урона за выстрел 69, пробитие 20 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,56&#215;45 · Mk 255 Mod 0. Повышенный урон. Индекс за выстрел 69, пробитие 20 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_318">
     <text>5,56&#215;45 · Mk 318 Mod 0</text>
   </string>
   <string id="st_ammo_lz_556_318_desc">
-    <text>5,56&#215;45 · Mk 318 Mod 0. Индекс урона за выстрел 56, пробитие 50 из 100. Ступень поставки 3 из 5.</text>
+    <text>5,56&#215;45 · Mk 318 Mod 0. Против средней брони. Индекс за выстрел 56, пробитие 50 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_856">
-    <text>5,56&#215;45 · M856</text>
+    <text>5,56&#215;45 · M856 [Т]</text>
   </string>
   <string id="st_ammo_lz_556_856_desc">
-    <text>5,56&#215;45 · M856. Индекс урона за выстрел 57, пробитие 34 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,56&#215;45 · M856 [Т]. Универсальный. Трассирующий. Индекс за выстрел 57, пробитие 34 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_856a">
-    <text>5,56&#215;45 · M856A1</text>
+    <text>5,56&#215;45 · M856A1 [Т]</text>
   </string>
   <string id="st_ammo_lz_556_856a_desc">
-    <text>5,56&#215;45 · M856A1. Индекс урона за выстрел 53, пробитие 56 из 100. Ступень поставки 3 из 5.</text>
+    <text>5,56&#215;45 · M856A1 [Т]. Против средней брони. Трассирующий. Индекс за выстрел 53, пробитие 56 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_995">
     <text>5,56&#215;45 · M995</text>
   </string>
   <string id="st_ammo_lz_556_995_desc">
-    <text>5,56&#215;45 · M995. Индекс урона за выстрел 45, пробитие 81 из 100. Ступень поставки 4 из 5.</text>
+    <text>5,56&#215;45 · M995. Против тяжёлой брони. Индекс за выстрел 45, пробитие 81 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_hp">
     <text>5,56&#215;45 · HP</text>
   </string>
   <string id="st_ammo_lz_556_hp_desc">
-    <text>5,56&#215;45 · HP. Индекс урона за выстрел 78, пробитие 9 из 100. Ступень поставки 1 из 5.</text>
+    <text>5,56&#215;45 · HP. По мягким целям. Индекс за выстрел 78, пробитие 9 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_ssa">
     <text>5,56&#215;45 · SSA AP</text>
   </string>
   <string id="st_ammo_lz_556_ssa_desc">
-    <text>5,56&#215;45 · SSA AP. Индекс урона за выстрел 41, пробитие 94 из 100. Ступень поставки 5 из 5.</text>
+    <text>5,56&#215;45 · SSA AP. Предельное пробитие. Индекс за выстрел 41, пробитие 94 из 100.</text>
   </string>
   <string id="st_ammo_lz_556_warm">
     <text>5,56&#215;45 · Warmageddon</text>
   </string>
   <string id="st_ammo_lz_556_warm_desc">
-    <text>5,56&#215;45 · Warmageddon. Индекс урона за выстрел 81, пробитие 6 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,56&#215;45 · Warmageddon. По мягким целям. Индекс за выстрел 81, пробитие 6 из 100.</text>
   </string>
   <string id="st_ammo_lz_57_197">
     <text>5,7&#215;28 · SS197SR</text>
   </string>
   <string id="st_ammo_lz_57_197_desc">
-    <text>5,7&#215;28 · SS197SR. Индекс урона за выстрел 52, пробитие 24 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,7&#215;28 · SS197SR. Повышенный урон. Индекс за выстрел 52, пробитие 24 из 100.</text>
   </string>
   <string id="st_ammo_lz_57_198">
     <text>5,7&#215;28 · SS198LF</text>
   </string>
   <string id="st_ammo_lz_57_198_desc">
-    <text>5,7&#215;28 · SS198LF. Индекс урона за выстрел 53, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,7&#215;28 · SS198LF. Повышенный урон. Индекс за выстрел 53, пробитие 21 из 100.</text>
   </string>
   <string id="st_ammo_lz_57_l191">
-    <text>5,7&#215;28 · L191</text>
+    <text>5,7&#215;28 · L191 [Т]</text>
   </string>
   <string id="st_ammo_lz_57_l191_desc">
-    <text>5,7&#215;28 · L191. Индекс урона за выстрел 44, пробитие 42 из 100. Ступень поставки 3 из 5.</text>
+    <text>5,7&#215;28 · L191 [Т]. Усиленное пробитие. Трассирующий. Индекс за выстрел 44, пробитие 42 из 100.</text>
   </string>
   <string id="st_ammo_lz_57_r37">
     <text>5,7&#215;28 · R37.F</text>
   </string>
   <string id="st_ammo_lz_57_r37_desc">
-    <text>5,7&#215;28 · R37.F. Индекс урона за выстрел 72, пробитие 5 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,7&#215;28 · R37.F. По мягким целям. Индекс за выстрел 72, пробитие 5 из 100.</text>
   </string>
   <string id="st_ammo_lz_57_sb">
     <text>5,7&#215;28 · SB193</text>
   </string>
   <string id="st_ammo_lz_57_sb_desc">
-    <text>5,7&#215;28 · SB193. Индекс урона за выстрел 49, пробитие 30 из 100. Ступень поставки 2 из 5.</text>
+    <text>5,7&#215;28 · SB193. Универсальный. Индекс за выстрел 49, пробитие 30 из 100.</text>
   </string>
   <string id="st_ammo_lz_76225_43">
     <text>7,62&#215;25 · FMJ43</text>
   </string>
   <string id="st_ammo_lz_76225_43_desc">
-    <text>7,62&#215;25 · FMJ43. Индекс урона за выстрел 49, пробитие 25 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;25 · FMJ43. Универсальный. Индекс за выстрел 49, пробитие 25 из 100.</text>
   </string>
   <string id="st_ammo_lz_76225_akbs">
     <text>7,62&#215;25 · AKBS</text>
   </string>
   <string id="st_ammo_lz_76225_akbs_desc">
-    <text>7,62&#215;25 · AKBS. Индекс урона за выстрел 54, пробитие 15 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;25 · AKBS. Повышенный урон. Индекс за выстрел 54, пробитие 15 из 100.</text>
   </string>
   <string id="st_ammo_lz_76225_lrn">
     <text>7,62&#215;25 · LRN</text>
   </string>
   <string id="st_ammo_lz_76225_lrn_desc">
-    <text>7,62&#215;25 · LRN. Индекс урона за выстрел 61, пробитие 9 из 100. Ступень поставки 1 из 5.</text>
+    <text>7,62&#215;25 · LRN. По мягким целям. Индекс за выстрел 61, пробитие 9 из 100.</text>
   </string>
   <string id="st_ammo_lz_76225_lrnpc">
     <text>7,62&#215;25 · LRNPC</text>
   </string>
   <string id="st_ammo_lz_76225_lrnpc_desc">
-    <text>7,62&#215;25 · LRNPC. Индекс урона за выстрел 67, пробитие 6 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;25 · LRNPC. По мягким целям. Индекс за выстрел 67, пробитие 6 из 100.</text>
   </string>
   <string id="st_ammo_lz_76225_pt">
-    <text>7,62&#215;25 · PT</text>
+    <text>7,62&#215;25 · PT [Т]</text>
   </string>
   <string id="st_ammo_lz_76225_pt_desc">
-    <text>7,62&#215;25 · PT. Индекс урона за выстрел 46, пробитие 22 из 100. Ступень поставки 1 из 5.</text>
+    <text>7,62&#215;25 · PT [Т]. Повышенный урон. Трассирующий. Индекс за выстрел 46, пробитие 22 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_bp">
     <text>7,62&#215;39 · BP</text>
   </string>
   <string id="st_ammo_lz_76239_bp_desc">
-    <text>7,62&#215;39 · BP. Индекс урона за выстрел 56, пробитие 75 из 100. Ступень поставки 4 из 5.</text>
+    <text>7,62&#215;39 · BP. Бронебойный. Индекс за выстрел 56, пробитие 75 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_hp">
     <text>7,62&#215;39 · HP</text>
   </string>
   <string id="st_ammo_lz_76239_hp_desc">
-    <text>7,62&#215;39 · HP. Индекс урона за выстрел 87, пробитие 12 из 100. Ступень поставки 1 из 5.</text>
+    <text>7,62&#215;39 · HP. По мягким целям. Индекс за выстрел 87, пробитие 12 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_mai">
     <text>7,62&#215;39 · MAI AP</text>
   </string>
   <string id="st_ammo_lz_76239_mai_desc">
-    <text>7,62&#215;39 · MAI AP. Индекс урона за выстрел 50, пробитие 92 из 100. Ступень поставки 5 из 5.</text>
+    <text>7,62&#215;39 · MAI AP. Предельное пробитие. Индекс за выстрел 50, пробитие 92 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_pp">
     <text>7,62&#215;39 · PP</text>
   </string>
   <string id="st_ammo_lz_76239_pp_desc">
-    <text>7,62&#215;39 · PP. Индекс урона за выстрел 60, пробитие 62 из 100. Ступень поставки 3 из 5.</text>
+    <text>7,62&#215;39 · PP. Бронебойный. Индекс за выстрел 60, пробитие 62 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_sp">
     <text>7,62&#215;39 · SP</text>
   </string>
   <string id="st_ammo_lz_76239_sp_desc">
-    <text>7,62&#215;39 · SP. Индекс урона за выстрел 79, пробитие 22 из 100. Ступень поставки 1 из 5.</text>
+    <text>7,62&#215;39 · SP. Повышенный урон. Индекс за выстрел 79, пробитие 22 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_t45">
-    <text>7,62&#215;39 · T-45M1</text>
+    <text>7,62&#215;39 · T-45M1 [Т]</text>
   </string>
   <string id="st_ammo_lz_76239_t45_desc">
-    <text>7,62&#215;39 · T-45M1. Индекс урона за выстрел 65, пробитие 39 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;39 · T-45M1 [Т]. Усиленное пробитие. Трассирующий. Индекс за выстрел 65, пробитие 39 из 100.</text>
   </string>
   <string id="st_ammo_lz_76239_us">
     <text>7,62&#215;39 · US</text>
   </string>
   <string id="st_ammo_lz_76239_us_desc">
-    <text>7,62&#215;39 · US. Индекс урона за выстрел 63, пробитие 33 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;39 · US. Универсальный. Индекс за выстрел 63, пробитие 33 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_993">
     <text>7,62&#215;51 · M993</text>
   </string>
   <string id="st_ammo_lz_76251_993_desc">
-    <text>7,62&#215;51 · M993. Индекс урона за выстрел 60, пробитие 97 из 100. Ступень поставки 5 из 5.</text>
+    <text>7,62&#215;51 · M993. Предельное пробитие. Индекс за выстрел 60, пробитие 97 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_a1">
     <text>7,62&#215;51 · M80A1</text>
   </string>
   <string id="st_ammo_lz_76251_a1_desc">
-    <text>7,62&#215;51 · M80A1. Индекс урона за выстрел 71, пробитие 73 из 100. Ступень поставки 4 из 5.</text>
+    <text>7,62&#215;51 · M80A1. Бронебойный. Индекс за выстрел 71, пробитие 73 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_bcp">
     <text>7,62&#215;51 · BCP FMJ</text>
   </string>
   <string id="st_ammo_lz_76251_bcp_desc">
-    <text>7,62&#215;51 · BCP FMJ. Индекс урона за выстрел 84, пробитие 43 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;51 · BCP FMJ. Усиленное пробитие. Индекс за выстрел 84, пробитие 43 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_m62">
-    <text>7,62&#215;51 · M62 Tracer</text>
+    <text>7,62&#215;51 · M62 Tracer [Т]</text>
   </string>
   <string id="st_ammo_lz_76251_m62_desc">
-    <text>7,62&#215;51 · M62 Tracer. Индекс урона за выстрел 75, пробитие 66 из 100. Ступень поставки 3 из 5.</text>
+    <text>7,62&#215;51 · M62 Tracer [Т]. Бронебойный. Трассирующий. Индекс за выстрел 75, пробитие 66 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_nosler">
     <text>7,62&#215;51 · Ultra Nosler</text>
   </string>
   <string id="st_ammo_lz_76251_nosler_desc">
-    <text>7,62&#215;51 · Ultra Nosler. Индекс урона за выстрел 98, пробитие 17 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;51 · Ultra Nosler. Повышенный урон. Индекс за выстрел 98, пробитие 17 из 100.</text>
   </string>
   <string id="st_ammo_lz_76251_sp">
     <text>7,62&#215;51 · TCW SP</text>
   </string>
   <string id="st_ammo_lz_76251_sp_desc">
-    <text>7,62&#215;51 · TCW SP. Индекс урона за выстрел 92, пробитие 28 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;51 · TCW SP. Универсальный. Индекс за выстрел 92, пробитие 28 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_bs">
     <text>7,62&#215;54R · BS</text>
   </string>
   <string id="st_ammo_lz_76254_bs_desc">
-    <text>7,62&#215;54R · BS. Индекс урона за выстрел 63, пробитие 97 из 100. Ступень поставки 5 из 5.</text>
+    <text>7,62&#215;54R · BS. Предельное пробитие. Индекс за выстрел 63, пробитие 97 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_bt">
-    <text>7,62&#215;54R · BT</text>
+    <text>7,62&#215;54R · BT [Т]</text>
   </string>
   <string id="st_ammo_lz_76254_bt_desc">
-    <text>7,62&#215;54R · BT. Индекс урона за выстрел 74, пробитие 75 из 100. Ступень поставки 4 из 5.</text>
+    <text>7,62&#215;54R · BT [Т]. Бронебойный. Трассирующий. Индекс за выстрел 74, пробитие 75 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_fmj">
     <text>7,62&#215;54R · FMJ</text>
   </string>
   <string id="st_ammo_lz_76254_fmj_desc">
-    <text>7,62&#215;54R · FMJ. Индекс урона за выстрел 89, пробитие 40 из 100. Ступень поставки 1 из 5.</text>
+    <text>7,62&#215;54R · FMJ. Усиленное пробитие. Индекс за выстрел 89, пробитие 40 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_hp">
     <text>7,62&#215;54R · HP BT</text>
   </string>
   <string id="st_ammo_lz_76254_hp_desc">
-    <text>7,62&#215;54R · HP BT. Индекс урона за выстрел 100, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;54R · HP BT. Повышенный урон. Индекс за выстрел 100, пробитие 21 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_lps">
     <text>7,62&#215;54R · LPS</text>
   </string>
   <string id="st_ammo_lz_76254_lps_desc">
-    <text>7,62&#215;54R · LPS. Индекс урона за выстрел 84, пробитие 51 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;54R · LPS. Против средней брони. Индекс за выстрел 84, пробитие 51 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_snb">
     <text>7,62&#215;54R · SNB</text>
   </string>
   <string id="st_ammo_lz_76254_snb_desc">
-    <text>7,62&#215;54R · SNB. Индекс урона за выстрел 69, пробитие 87 из 100. Ступень поставки 4 из 5.</text>
+    <text>7,62&#215;54R · SNB. Против тяжёлой брони. Индекс за выстрел 69, пробитие 87 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_sp">
     <text>7,62&#215;54R · SP BT</text>
   </string>
   <string id="st_ammo_lz_76254_sp_desc">
-    <text>7,62&#215;54R · SP BT. Индекс урона за выстрел 94, пробитие 30 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;54R · SP BT. Универсальный. Индекс за выстрел 94, пробитие 30 из 100.</text>
   </string>
   <string id="st_ammo_lz_76254_t">
-    <text>7,62&#215;54R · T-46M</text>
+    <text>7,62&#215;54R · T-46M [Т]</text>
   </string>
   <string id="st_ammo_lz_76254_t_desc">
-    <text>7,62&#215;54R · T-46M. Индекс урона за выстрел 82, пробитие 49 из 100. Ступень поставки 2 из 5.</text>
+    <text>7,62&#215;54R · T-46M [Т]. Усиленное пробитие. Трассирующий. Индекс за выстрел 82, пробитие 49 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_bzt">
     <text>9&#215;18 · BZhT</text>
   </string>
   <string id="st_ammo_lz_918_bzt_desc">
-    <text>9&#215;18 · BZhT. Индекс урона за выстрел 35, пробитие 31 из 100. Ступень поставки 3 из 5.</text>
+    <text>9&#215;18 · BZhT. Универсальный. Индекс за выстрел 35, пробитие 31 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_pbm">
     <text>9&#215;18 · PBM</text>
   </string>
   <string id="st_ammo_lz_918_pbm_desc">
-    <text>9&#215;18 · PBM. Индекс урона за выстрел 33, пробитие 43 из 100. Ступень поставки 4 из 5.</text>
+    <text>9&#215;18 · PBM. Усиленное пробитие. Индекс за выстрел 33, пробитие 43 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_ppt">
-    <text>9&#215;18 · PPT</text>
+    <text>9&#215;18 · PPT [Т]</text>
   </string>
   <string id="st_ammo_lz_918_ppt_desc">
-    <text>9&#215;18 · PPT. Индекс урона за выстрел 43, пробитие 12 из 100. Ступень поставки 1 из 5.</text>
+    <text>9&#215;18 · PPT [Т]. По мягким целям. Трассирующий. Индекс за выстрел 43, пробитие 12 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_pst">
     <text>9&#215;18 · Pst</text>
   </string>
   <string id="st_ammo_lz_918_pst_desc">
-    <text>9&#215;18 · Pst. Индекс урона за выстрел 40, пробитие 18 из 100. Ступень поставки 1 из 5.</text>
+    <text>9&#215;18 · Pst. Повышенный урон. Индекс за выстрел 40, пробитие 18 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_sp7">
     <text>9&#215;18 · SP7</text>
   </string>
   <string id="st_ammo_lz_918_sp7_desc">
-    <text>9&#215;18 · SP7. Индекс урона за выстрел 68, пробитие 5 из 100. Ступень поставки 2 из 5.</text>
+    <text>9&#215;18 · SP7. По мягким целям. Индекс за выстрел 68, пробитие 5 из 100.</text>
   </string>
   <string id="st_ammo_lz_918_sp8">
     <text>9&#215;18 · SP8</text>
   </string>
   <string id="st_ammo_lz_918_sp8_desc">
-    <text>9&#215;18 · SP8. Индекс урона за выстрел 62, пробитие 7 из 100. Ступень поставки 2 из 5.</text>
+    <text>9&#215;18 · SP8. По мягким целям. Индекс за выстрел 62, пробитие 7 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_ap63">
     <text>9&#215;19 · AP 6.3</text>
   </string>
   <string id="st_ammo_lz_919_ap63_desc">
-    <text>9&#215;19 · AP 6.3. Индекс урона за выстрел 40, пробитие 46 из 100. Ступень поставки 3 из 5.</text>
+    <text>9&#215;19 · AP 6.3. Усиленное пробитие. Индекс за выстрел 40, пробитие 46 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_cci">
     <text>9&#215;19 · Luger CCI</text>
   </string>
   <string id="st_ammo_lz_919_cci_desc">
-    <text>9&#215;19 · Luger CCI. Индекс урона за выстрел 59, пробитие 15 из 100. Ступень поставки 2 из 5.</text>
+    <text>9&#215;19 · Luger CCI. Повышенный урон. Индекс за выстрел 59, пробитие 15 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_gt">
-    <text>9&#215;19 · Green Tracer</text>
+    <text>9&#215;19 · Green Tracer [Т]</text>
   </string>
   <string id="st_ammo_lz_919_gt_desc">
-    <text>9&#215;19 · Green Tracer. Индекс урона за выстрел 48, пробитие 21 из 100. Ступень поставки 2 из 5.</text>
+    <text>9&#215;19 · Green Tracer [Т]. Повышенный урон. Трассирующий. Индекс за выстрел 48, пробитие 21 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_pbp">
     <text>9&#215;19 · PBP</text>
   </string>
   <string id="st_ammo_lz_919_pbp_desc">
-    <text>9&#215;19 · PBP. Индекс урона за выстрел 37, пробитие 60 из 100. Ступень поставки 4 из 5.</text>
+    <text>9&#215;19 · PBP. Против средней брони. Индекс за выстрел 37, пробитие 60 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_pst">
     <text>9&#215;19 · Pst</text>
   </string>
   <string id="st_ammo_lz_919_pst_desc">
-    <text>9&#215;19 · Pst. Индекс урона за выстрел 45, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+    <text>9&#215;19 · Pst. Универсальный. Индекс за выстрел 45, пробитие 26 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_qm">
     <text>9&#215;19 · QuakeMaker</text>
   </string>
   <string id="st_ammo_lz_919_qm_desc">
-    <text>9&#215;19 · QuakeMaker. Индекс урона за выстрел 73, пробитие 7 из 100. Ступень поставки 2 из 5.</text>
+    <text>9&#215;19 · QuakeMaker. По мягким целям. Индекс за выстрел 73, пробитие 7 из 100.</text>
   </string>
   <string id="st_ammo_lz_919_rip">
     <text>9&#215;19 · RIP</text>
   </string>
   <string id="st_ammo_lz_919_rip_desc">
-    <text>9&#215;19 · RIP. Индекс урона за выстрел 79, пробитие 3 из 100. Ступень поставки 3 из 5.</text>
+    <text>9&#215;19 · RIP. По мягким целям. Индекс за выстрел 79, пробитие 3 из 100.</text>
   </string>
   <string id="st_ammo_lz_939_bp">
     <text>9&#215;39 · BP</text>
   </string>
   <string id="st_ammo_lz_939_bp_desc">
-    <text>9&#215;39 · BP. Индекс урона за выстрел 54, пробитие 83 из 100. Ступень поставки 5 из 5.</text>
+    <text>9&#215;39 · BP. Против тяжёлой брони. Индекс за выстрел 54, пробитие 83 из 100.</text>
   </string>
   <string id="st_ammo_lz_939_fmj">
     <text>9&#215;39 · FMJ</text>
   </string>
   <string id="st_ammo_lz_939_fmj_desc">
-    <text>9&#215;39 · FMJ. Индекс урона за выстрел 72, пробитие 26 из 100. Ступень поставки 1 из 5.</text>
+    <text>9&#215;39 · FMJ. Универсальный. Индекс за выстрел 72, пробитие 26 из 100.</text>
   </string>
   <string id="st_ammo_lz_939_pab9">
     <text>9&#215;39 · PAB-9</text>
   </string>
   <string id="st_ammo_lz_939_pab9_desc">
-    <text>9&#215;39 · PAB-9. Индекс урона за выстрел 58, пробитие 70 из 100. Ступень поставки 4 из 5.</text>
+    <text>9&#215;39 · PAB-9. Бронебойный. Индекс за выстрел 58, пробитие 70 из 100.</text>
   </string>
   <string id="st_ammo_lz_939_spp">
     <text>9&#215;39 · SPP</text>
   </string>
   <string id="st_ammo_lz_939_spp_desc">
-    <text>9&#215;39 · SPP. Индекс урона за выстрел 65, пробитие 52 из 100. Ступень поставки 3 из 5.</text>
+    <text>9&#215;39 · SPP. Против средней брони. Индекс за выстрел 65, пробитие 52 из 100.</text>
   </string>
   <string id="st_ammo_lz_g12_ap">
     <text>12-й калибр · AP-20</text>
   </string>
   <string id="st_ammo_lz_g12_ap_desc">
-    <text>12-й калибр · AP-20. Индекс урона за выстрел 71, пробитие 63 из 100. Ступень поставки 4 из 5.</text>
+    <text>12-й калибр · AP-20. Бронебойная пуля. Индекс за выстрел 93.72, пробитие 63 из 100.</text>
   </string>
   <string id="st_ammo_lz_g12_ex">
     <text>12-й калибр · 6.5 Express</text>
   </string>
   <string id="st_ammo_lz_g12_ex_desc">
-    <text>12-й калибр · 6.5 Express. Индекс урона за выстрел 90, пробитие 8 из 100. Ступень поставки 2 из 5.</text>
+    <text>12-й калибр · 6.5 Express. Дробь и картечь. Индекс за выстрел 148.5, пробитие 8 из 100. Полное попадание всех 9 элементов.</text>
   </string>
   <string id="st_ammo_lz_g12_fl">
     <text>12-й калибр · Flechette</text>
   </string>
   <string id="st_ammo_lz_g12_fl_desc">
-    <text>12-й калибр · Flechette. Индекс урона за выстрел 68, пробитие 51 из 100. Ступень поставки 3 из 5.</text>
+    <text>12-й калибр · Flechette. Стрелки. Индекс за выстрел 112.2, пробитие 51 из 100. Полное попадание всех 8 элементов.</text>
   </string>
   <string id="st_ammo_lz_g12_mag">
     <text>12-й калибр · 8.5 Magnum</text>
   </string>
   <string id="st_ammo_lz_g12_mag_desc">
-    <text>12-й калибр · 8.5 Magnum. Индекс урона за выстрел 99, пробитие 10 из 100. Ступень поставки 2 из 5.</text>
+    <text>12-й калибр · 8.5 Magnum. Дробь и картечь. Индекс за выстрел 163.35, пробитие 10 из 100. Полное попадание всех 8 элементов.</text>
   </string>
   <string id="st_ammo_lz_g12_pir">
     <text>12-й калибр · Piranha</text>
   </string>
   <string id="st_ammo_lz_g12_pir_desc">
-    <text>12-й калибр · Piranha. Индекс урона за выстрел 74, пробитие 39 из 100. Ступень поставки 3 из 5.</text>
+    <text>12-й калибр · Piranha. Стрелки. Индекс за выстрел 122.1, пробитие 39 из 100. Полное попадание всех 10 элементов.</text>
   </string>
   <string id="st_ammo_lz_g12_po">
     <text>12-й калибр · Poleva-6u</text>
   </string>
   <string id="st_ammo_lz_g12_po_desc">
-    <text>12-й калибр · Poleva-6u. Индекс урона за выстрел 78, пробитие 40 из 100. Ступень поставки 2 из 5.</text>
+    <text>12-й калибр · Poleva-6u. Пуля. Индекс за выстрел 102.96, пробитие 40 из 100.</text>
   </string>
   <string id="st_lz_family_ak">
     <text>АК</text>

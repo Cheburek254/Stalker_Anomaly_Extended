@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живая Зона · Баллистика 0.17</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111713;color:#edf0e3;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1140px,94%);margin:26px auto 60px}header,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #465447;padding-bottom:16px;color:#c5d5ac;letter-spacing:1px;font-size:13px}
+header b{margin-right:auto}a{color:#d2dfb6}h1{font-size:clamp(28px,5vw,46px);margin:26px 0 0;letter-spacing:-1px}
+p{color:#b4c0ad;margin:8px 0 18px}section{border:1px solid #3c493d;background:#1a231e;border-radius:12px;padding:18px}
+select,input,button{color:inherit;background:#111713;border:1px solid #506052;border-radius:6px;padding:9px;font:inherit;max-width:100%}
+select,input[type=range]{width:100%;margin-top:5px;accent-color:#c8df94}button{cursor:pointer;padding:7px 12px}
+button:hover,button.active{background:#c8df94;color:#192114}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd08a}
+.line{gap:7px;margin:9px 0 16px}.grid,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px}
+label,small,th{font-size:14px;color:#b8c5b6}label{min-width:0}select{color:#f3f5e9}input[type=checkbox]{accent-color:#c8df94}
+.cards{margin:16px 0}.cards div{border-top:2px solid #c8df94;background:#212d22;padding:12px 17px}
+.cards div+div{border-color:#edb06b}strong{display:block;color:#d4eda2;font-size:22px}.cards div+div strong,.trace{color:#ffc180}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid #364137;padding:10px 12px}th{font-weight:500}td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+tbody tr:hover{background:#202b23}td:nth-child(3){color:#d4eda2;min-width:130px;font-weight:bold}td:last-child{color:#ffc180}
+i{display:block;height:4px;margin-top:3px;background:#a5c779;border-radius:2px}details{margin-top:22px}summary{cursor:pointer}
+[hidden]{display:none!important}#meta{margin-bottom:0;font-size:14px}#empty{color:#ffc180}
+</style>
+<main><header><b>ЖИВАЯ ЗОНА　/　0.17</b><a href="ammo.html">Калибры</a><a href="fittings.html">Оружейная</a></header>
+<h1>Патрон и цель</h1><p>Сравни урон за выстрел и за 100 ₽. Метка <span class="trace">[Т]</span> означает видимый след в настройках патрона.</p>
+<section>
+<div class="line" id="guns"></div>
+<div class="grid">
+<label>Оружие или смена калибра<select id="gun"></select></label>
+<label>Тип цели<select id="mode"><option value="monsters">Мутант</option><option value="suits">Костюм или шлем</option><option value="npc">Профиль NPC</option><option value="classes">Эталонный класс</option></select></label>
+<label>Цель<select id="target"></select></label>
+<label id="part">Зона<select id="zone"><option value="chest">Грудь</option><option value="head">Голова</option><option value="neck">Шея</option><option value="arm">Предплечье</option><option value="leg">Голень</option></select></label>
+</div>
+<div class="line" id="species"></div>
+<div class="grid">
+<label id="wear">Состояние <output id="condV"></output><input id="cond" type="range" min="0" max="100" value="100"></label>
+<label>Остаток скорости <output id="speedV"></output><input id="speed" type="range" min="25" max="100" value="100"></label>
+<label id="spread">Попало дроби <output id="fractionV"></output><input id="fraction" type="range" min="0" max="100" value="100" step="5"></label>
+<label>Сортировка<select id="sort"><option value="damage">По урону</option><option value="value">По выгоде</option><option value="ap">По пробитию</option><option value="price">Сначала дешёвые</option></select></label>
+</div><label><input id="trace" type="checkbox"> Только трассирующие</label>
+<p id="meta"></p></section>
+<div class="cards" role="status"><div><small>За выстрел</small><strong id="lead"></strong></div><div><small>За 100 ₽</small><strong id="eco"></strong></div></div>
+<p id="empty" hidden>Трассирующих в этом списке нет. Сними фильтр или выбери другое оружие.</p>
+<div class="scroll"><table><thead><tr><th>Патрон</th><th>Назначение</th><th>Урон</th><th>Пробитие</th><th>Попало</th><th id="loss">Износ, п. п.</th><th>Цена, ₽</th><th>За 100 ₽</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>Индексы сравнивай в пределах одной цели. Цены взяты из конфигурации за один патрон до торговых наценок. Расчёт не предсказывает число попаданий до убийства.</p>
+<details><summary>Что входит в расчёт</summary>
+<p>Один выстрел с базовой мощностью 0,5. Скорость меняет исходный урон. Пробитие взято до прохождения препятствий. Для дроби число попаданий округляется до ближайшего целого. Каждая попавшая дробина учитывает износ от предыдущих.</p>
+<p>У мутантов учитываются шкура и чувствительность к пулям. Для игрока показан один предмет без улучшений. На неприкрытом участке урон проходит полностью. Для NPC берётся заданная защита без ранга и износа. Эталонные классы служат ориентиром.</p>
+<p>Движок дополнительно учитывает точку попадания, ранения и состояние цели. Поведение специальных способностей, укрытий и эффектов трассеров предстоит проверить в игре.</p></details></main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:2})
+const all={...data.guns,...data.upgrades},choices={monsters:'bloodsucker_normal',npc:'stalker_exo',suits:'stalker_outfit',classes:'4'}
+const labels={wpn_ak74:'АК-74',wpn_pm:'ПМ',wpn_saiga12s:'Сайга',wpn_svd:'СВД',wpn_m4:'М4',wpn_vintorez:'Винторез'}
+function buttons(box,pairs,action){
+ for(const [k,v] of Object.entries(pairs)){
+  const b=document.createElement('button');b.textContent=v;b.value=k;b.onclick=()=>action(k);$(box).append(b)
+ }
+}
+function targets(){
+ const mode=$('mode').value,t=$('target')
+ t.replaceChildren()
+ const list=Object.entries(data[mode]).map(([k,v])=>[k,mode==='classes'?data.levels[k]:v.title?v.title+' · '+k:k])
+ if(mode!=='classes')list.sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+ for(const [k,v] of list)t.add(new Option(v,k))
+ t.value=choices[mode];selectTarget()
+}
+function selectTarget(){
+ const m=$('mode').value,k=$('target').value
+ choices[m]=k
+ $('zone').value=m==='suits'&&data.suits[k].helmet?'head':'chest'
+ draw()
+}
+function calculate(r,mode,t,zone,condition,speed,fraction){
+ const count=r.pellets===1?1:Math.round(r.pellets*fraction),raw=r.power*speed/r.pellets
+ let damage=0,left=condition
+ if(mode==='monsters'){
+  const pass=t.skin>0&&r.ap>t.skin?Math.max(t.floor,1-t.skin/r.ap):t.floor
+  damage=count*raw*pass*t.immunity
+ }else{
+  const [ba,scale,min]=mode==='classes'?t:[t.zones[zone],t.scale,t.floor]
+  for(let i=0;i<count;i++){
+   const armor=ba*left
+   const pass=ba<=0?1:r.ap<=armor?min:Math.min(1,Math.max(min,(r.ap-armor)/(r.ap*scale)))
+   damage+=raw*pass
+   if(ba>0&&mode==='suits')left=Math.max(0,left-raw*t.wear/100)
+  }
+ }
+ return {...r,count,damage,value:damage*100/r.price,loss:(condition-left)*100}
+}
+function draw(){
+ const mode=$('mode').value,k=$('target').value,t=data[mode][k],gun=$('gun').value,zone=$('zone').value
+ const list=all[gun].filter(s=>s!=='ammo_12x70_buck_self').map(s=>data.rounds[s]),gear=mode==='suits',beast=mode==='monsters'
+ $('wear').hidden=$('loss').hidden=!gear
+ $('part').hidden=!(gear||mode==='npc');$('species').hidden=!beast
+ $('spread').hidden=!list.some(r=>r.pellets>1)
+ for(const box of ['guns','species'])for(const b of $(box).children)b.className=b.value===(box==='guns'?gun:k)?'active':''
+ for(const id of ['cond','speed','fraction'])$(id+'V').textContent=$(id).value+'%'
+ $('meta').textContent=list[0].family+'　·　'+(beast?t.title+'　·　шкура '+fmt(t.skin*100)+'　·　чувствительность ×'+fmt(t.immunity):
+   mode==='classes'?'Эталон '+data.levels[k]:'Класс предмета / профиля '+data.levels[t.tier]+'　·　защита участка '+fmt(t.zones[zone]*100*(gear?$('cond').value/100:1)))
+ const rows=list.filter(r=>!$('trace').checked||r.tracer).map(r=>calculate(r,mode,t,zone,gear?$('cond').value/100:1,$('speed').value/100,$('fraction').value/100))
+ const field=$('sort').value
+ rows.sort((a,b)=>field==='price'?a.price-b.price:b[field]-a[field])
+ $('empty').hidden=!!rows.length
+ function best(key,out){
+  const max=Math.max(0,...rows.map(r=>r[key]))
+  $(out).textContent=max?rows.filter(r=>r[key]===max).map(r=>r.name).join(' / ')+' · '+fmt(max):'—'
+  return max
+ }
+ const top=best('damage','lead');best('value','eco')
+ $('rows').replaceChildren()
+ for(const r of rows){
+  const tr=document.createElement('tr')
+  for(const s of [r.name+(r.tracer?' [Т]':''),r.role,fmt(r.damage),fmt(r.ap*100),r.count+' / '+r.pellets,...(gear?[fmt(r.loss)]:[]),fmt(r.price),fmt(r.value)]){
+   const td=document.createElement('td');td.textContent=s;tr.append(td)
+  }
+  if(r.tracer)tr.children[0].className='trace'
+  const bar=document.createElement('i');bar.style.width=(top?100*r.damage/top:0)+'%';tr.children[2].append(bar)
+  $('rows').append(tr)
+ }
+}
+for(const [k,v] of Object.entries(all))$('gun').add(new Option((labels[k]?labels[k]+' · ':'')+k+' / '+data.rounds[v[0]].family,k))
+buttons('guns',labels,k=>{$('gun').value=k;draw()})
+buttons('species',Object.fromEntries(['dog_normal','bloodsucker_normal','flesh_01a_normal','boar_normal','chimera_normal','gigant_normal'].map(k=>[k,data.monsters[k].title])),k=>{$('target').value=k;selectTarget()})
+$('gun').value='wpn_ak74';$('mode').onchange=targets;$('target').onchange=selectTarget
+for(const id of ['gun','trace','zone','sort'])$(id).onchange=draw
+for(const id of ['speed','cond','fraction'])$(id).oninput=draw
+targets()
+</script></html>

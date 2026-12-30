@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="st_lz_prot_body">
+    <text>Корпус</text>
+  </string>
+  <string id="st_lz_prot_head">
+    <text>Голова</text>
+  </string>
+  <string id="st_lz_prot_wear">
+    <text>Состояние</text>
+  </string>
+  <string id="st_lz_prot_unrated">
+    <text>Без класса</text>
+  </string>
+  <string id="st_lz_prot_base">
+    <text>Базовая защита</text>
+  </string>
+  <string id="st_lz_prot_condition">
+    <text>Защита с износом</text>
+  </string>
+</string_table>

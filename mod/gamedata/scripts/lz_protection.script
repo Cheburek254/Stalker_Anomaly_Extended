@@ -1,0 +1,22 @@
+-- Inspection only. Hit processing, bone coverage and wear stay in MT.
+local tier_names={"I","II","III","IV","V","VI"}
+
+local function text(k)
+    return game.translate_string("st_lz_prot_"..k)
+end
+function inspect(obj)
+    if not obj then return false end
+    local sec=obj:section()
+    local tier=ini_sys:r_float_ex(sec,"lz_protection_tier")
+    if not tier then return false end
+    local condition=math.max(0,math.min(1,obj:condition()))
+    local body=ini_sys:r_float_ex(sec,"lz_protection_body") or 0
+    local head=ini_sys:r_float_ex(sec,"lz_protection_head") or 0
+    local name=tier_names[tier] or text("unrated")
+    local function stat(k,base)
+        return text(k).." "..string.format("%.1f > %.1f",100*base,100*base*condition)
+    end
+    local label=text("base").." "..name.."  /  "..text("wear").." "..math.floor(condition*100+0.5).."%"
+    actor_menu.set_msg(1,label.."  /  "..stat("body",body).."  /  "..stat("head",head),6)
+    return true
+end
