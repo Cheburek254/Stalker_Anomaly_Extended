@@ -1,0 +1,149 @@
+-- MT dynamic tab. Distant inventory pages are read-only snapshots.
+local tab,window
+local function tr(k) return lz_shelter.tr(k) end
+local function pos(w,x,y,width,height)
+    w:SetWndPos(vector2():set(x,y))
+    w:SetWndSize(vector2():set(width,height))
+    return w
+end
+class "UILZHome" (CUIScriptWnd)
+function UILZHome:__init() super()
+    self:SetWndRect(Frect():set(0,0,1024,768))
+    local frame=CScriptXmlInit()
+    frame:ParseFile("pda_contacts.xml")
+    pos(frame:InitFrame("frame1",self),32,66,748,80)
+    pos(frame:InitFrame("frame2",self),32,152,748,490)
+    local xml=utils_ui.get_utils_xml()
+    self.rows,self.buttons,self.actions={},{},{}
+    for i=1,15 do
+        self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),49,i==1 and 76 or 162+(i-2)*28,710,24)
+        local y=i<=5 and 108 or i<=10 and 561 or 598
+        local key="lz_house_"..i
+        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),48+((i-1)%5)*144,y,136,28)
+        self.buttons[i]=btn
+        self:Register(btn,key)
+        local idx=i
+        self.actions[i]=function() self:Action(idx) end
+        self:AddCallback(key,ui_events.BUTTON_CLICKED,self.actions[i],self)
+    end
+    self.index,self.page=1,1
+end
+function UILZHome:__finalize()
+end
+local function line(w,i,text,accent)
+    w.rows[i]:SetTextColor(accent and GetARGB(255,239,192,109) or GetARGB(255,215,223,221))
+    w.rows[i]:SetText(text or "")
+end
+local function button(w,i,key)
+    w.buttons[i]:Show(key~=nil)
+    if key then w.buttons[i]:TextControl():SetText(tr(key)) end
+end
+function UILZHome:Refresh(msg)
+    for n=1,15 do line(self,n);button(self,n) end
+    local i=self.index
+    local s,r=lz_home.sites[i],lz_home.get(i)
+    local here=lz_home.here()
+    local hour=lz_shelter.hour()
+    line(self,1,i.." / 6     "..tr("title"..i).."     "..tr("day").." "..math.floor(hour/24),true)
+    button(self,1,"prev");button(self,2,"next");button(self,3,"update")
+    local smart=lz_shelter.smart(i)
+    local detail=tr("away")
+    if s.map==level.name() and smart then
+        local p,t=db.actor:position(),smart.position
+        detail=math.floor(p:distance_to(t)).." "..tr("metres")..string.format("    X %+d    Z %+d",t.x-p.x,t.z-p.z)
+    end
+    line(self,2,tr("job"..i).."     /     "..detail,true)
+    if not r or not r.owned then
+        line(self,3,tr("hunt"..i).."    "..(r and r.hits or 0).." / "..s.need)
+        line(self,4,tr("alt"))
+        line(self,5,tr("zone"))
+        line(self,6,tr("corners"))
+        line(self,7,tr("bind_tip"))
+        line(self,8,tr("repair"..i).."   "..s.price.." RUB")
+        line(self,9,tr("cash").."   "..db.actor:money().." RUB")
+        if not r then
+            line(self,11,math.floor(hour/24)<(s.day or 0) and tr("early") or tr("start_tip"),true)
+            button(self,6,"start")
+        else
+            button(self,6,"a")
+            if r.a then button(self,7,"b") end
+            if r.rect then
+                button(self,8,"inspect")
+                line(self,10,tr("room")..string.format("   %.1f x %.1f",r.rect.w,r.rect.h))
+                line(self,11,lz_shelter.box(i) and tr("bound") or tr("private"))
+                if r.watch then line(self,12,tr("wait").."  "..math.max(0,math.ceil(r.watch+6-hour)).." "..tr("hours")) end
+                if lz_home.surveyed(i,hour) then line(self,12,tr("clear"),true) end
+                if r.box then button(self,9,"repair") end
+            else line(self,11,r.a and tr("first") or tr("accepted"),true) end
+        end
+    else
+        local local_view=lz_shelter.scan(i)
+        local report=r.report
+        line(self,3,(here==i and tr("inside") or tr("key")).."   /   "..tr("bench"),true)
+        line(self,4,tr("bed").." "..(r.bed and tr("ready") or lz_home.cost.bed.." RUB").."     "..tr("rack")..
+            " "..(r.rack and tr("ready") or lz_home.cost.rack.." RUB"))
+        line(self,5,tr("controls"))
+        if not r.bed then button(self,6,"bed") end
+        if not r.rack then button(self,7,"rack") end
+        if report then
+            line(self,6,(local_view and tr("live") or tr("cached")).."    "..tr("age").." "..math.max(0,math.floor(hour-report.hour))..
+                " "..tr("hours").."    "..report.total.." "..tr("items").."    "..report.mass.." kg",true)
+            local names={}
+            for sec in pairs(report.rows) do names[#names+1]=sec end
+            table.sort(names)
+            local pages=math.max(1,math.ceil(#names/7))
+            self.page=math.max(1,math.min(pages,self.page))
+            for n=1,7 do
+                local k=names[(self.page-1)*7+n]
+                if k then
+                    local v=report.rows[k]
+                    local name=ini_sys:section_exist(k) and ui_item.get_sec_name(k) or k
+                    line(self,n+6,v.count.." x "..name..(v.ammo and "    ["..v.ammo.." "..tr("ammo").."]" or ""))
+                end
+            end
+            line(self,14,tr("page").." "..self.page.." / "..pages)
+            if self.page>1 then button(self,4,"back") end
+            if self.page<pages then button(self,5,"forward") end
+        else line(self,6,tr("missing")) end
+    end
+    if self.pending then
+        for n=1,15 do button(self,n) end
+        button(self,14,"cancel");button(self,15,"confirm")
+        msg=tr(self.pending.action).."   /   "..tr("pay").." "..self.pending.price.." RUB?"
+    end
+    line(self,15,msg,true)
+end
+function UILZHome:Action(n)
+    local i=self.index
+    local r=lz_home.get(i)
+    local ok,reason
+    if self.pending then
+        local q=self.pending
+        self.pending=nil
+        if n==15 and q.id==i and r and r.box and q.box==r.box.id then
+            ok,reason=lz_shelter.purchase(i,q.action,q.price)
+        end
+    elseif n<=2 then self.index=(i-1+(n==1 and -1 or 1))%#lz_home.sites+1;self.page=1
+    elseif n==4 then self.page=self.page-1
+    elseif n==5 then self.page=self.page+1
+    elseif not r and n==6 then ok,reason=lz_home.start(i,lz_wallet.get_day())
+    elseif r and not r.owned and (n==6 or n==7) then ok,reason=lz_shelter.mark(i,n==6)
+    elseif n==8 then ok,reason=lz_shelter.inspect(i)
+    elseif r and r.box and (n==9 or n==6 or n==7) then
+        local a=n==9 and "repair" or n==6 and "bed" or "rack"
+        local price,why=lz_home.quote(i,a,level.name(),db.actor:position(),lz_shelter.hour(),lz_shelter.box(i),false)
+        if price then self.pending={action=a,price=price,id=i,box=r.box.id} else reason=why end
+    end
+    self:Refresh(reason and tr(reason))
+end
+function get_ui()
+    window=window or UILZHome()
+    window.pending=nil
+    window:Refresh()
+    return window
+end
+function on_game_start()
+    if not tab and pda_dynamic_tabs and pda_dynamic_tabs.register then
+        tab=pda_dynamic_tabs.register("st_lz_home_tab",get_ui,"eptTasks")
+    end
+end

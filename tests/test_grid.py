@@ -271,6 +271,22 @@ class Grid(unittest.TestCase):
             assert(r.current().layers.bonus==0 and cap==10)
         """)
 
+    def test_mixed_faction_max_capacity_reload(self):
+        self.garments()
+        self.lua("""
+            pack=obj(11,"equ_tourist_pack")
+            for id,key in ipairs({"bastion","patrol","march","oath"}) do
+                ruck[id]=obj(id,"lz_cloth_"..key)
+                assert(wear(id))
+            end
+            for j=1,2 do
+                local save={}
+                hooks.save_state(save)
+                hooks.load_state(save)
+                assert(r.current().layers.bonus==12 and cap==22 and walk==26)
+            end
+        """)
+
     def test_no_pack_first_purchase_and_swap(self):
         self.garments()
         self.lua("""

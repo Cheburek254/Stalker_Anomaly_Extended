@@ -322,7 +322,7 @@ function install(ui)
                 local ok,why=lz_pack.drop()
                 if ok then self:Close() else lz_ruck.tell(why) end
                 return true
-            elseif dik==k.DIK_J then return action(self,"sort")
+            elseif dik==k.DIK_J and not self.holding_ctrl then return action(self,"sort")
             elseif dik==k.DIK_H or dik==k.DIK_L or dik==k.DIK_R or dik==k.DIK_X then
                 local _,_,obj=cc:GetCell_Focused()
                 if dik==k.DIK_H then

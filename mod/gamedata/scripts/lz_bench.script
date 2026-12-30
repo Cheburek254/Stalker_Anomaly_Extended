@@ -24,6 +24,7 @@ function bind(box)
 end
 
 function at_base()
+    if lz_home and lz_home.here() then return true end
     local id=alife_storage_manager.get_state().lz_personal_base
     return id and se_load_var(id,nil,"lz_base") and personal(level.object_by_id(id))
 end
@@ -226,7 +227,7 @@ function install()
     if not hooked and ui and ui.OnKeyboard then
         local original=ui.OnKeyboard
         ui.OnKeyboard=function(self,dik,event)
-            if event==ui_events.WINDOW_KEY_RELEASED then
+            if event==ui_events.WINDOW_KEY_RELEASED and not self.holding_ctrl then
                 if self.mode=="loot" and dik==DIK_keys.DIK_HOME then
                     bind(self:GetPartner())
                     return true

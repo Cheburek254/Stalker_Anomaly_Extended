@@ -1,0 +1,229 @@
+-- Only room bounds, ownership and read-only stock reports are serialized.
+-- The engine is the sole owner of items and their per-instance data.
+sites={
+    {id="esc_smart_terrain_5_2",map="l01_escape",targets={"tushkano"},need=2,price=6500},
+    {id="mar_smart_terrain_4_5",map="k00_marsh",targets={"tushkano"},need=3,price=9000},
+    {id="esc_smart_terrain_6_6",map="l01_escape",targets={"bloodsucker","psysucker","snork","lurker","psy_dog","karlik","poltergeist","controller","burer"},need=1,price=14500,day=28},
+    {id="ros_smart_monster5",map="l06_rostok",need=2,price=18000},
+    {id="jup_b200_tushkan_smart_terrain",map="jupiter",targets={"tushkano"},need=3,price=26000},
+    {id="zat_b33",map="zaton",targets={"snork"},need=2,price=22000}
+}
+cost={bed=3500,rack=5500}
+local rooms={}
+local function point(p)
+    return {x=p.x,y=p.y,z=p.z}
+end
+local function number(n) return type(n)=="number" and n==n and math.abs(n)<100000 end
+local function valid(p)
+    return type(p)=="table" and number(p.x) and number(p.y) and number(p.z)
+end
+local function distance(a,b)
+    return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2)
+end
+function bounds(a,b)
+    if not valid(a) or not valid(b) then return end
+    local x,z=math.abs(a.x-b.x),math.abs(a.z-b.z)
+    if x<2 or x>9 or z<2 or z>9 or x*z>54 or math.abs(a.y-b.y)>.75 then return end
+    return {x=math.min(a.x,b.x),z=math.min(a.z,b.z),y=(a.y+b.y)/2,w=x,h=z}
+end
+function contains(rect,p)
+    return rect and p and p.x>=rect.x and p.x<=rect.x+rect.w and p.z>=rect.z
+        and p.z<=rect.z+rect.h and p.y>=rect.y-.9 and p.y<=rect.y+1.65 or false
+end
+function get(i) return rooms[i] end
+function inside(map,pos,include_pending)
+    for i,s in ipairs(sites) do
+        local r=rooms[i]
+        if r and (r.owned or include_pending) and s.map==map and contains(r.rect,pos) then return i end
+    end
+end
+function here()
+    if db.actor and level.present() then return inside(level.name(),db.actor:position()) end
+end
+function start(i,day)
+    local s=sites[i]
+    if not s or rooms[i] then return false,"changed" end
+    if day<(s.day or 0) then return false,"early" end
+    rooms[i]={hits=0,seen={}}
+    return true,"accepted"
+end
+function near(i,map,p,smart)
+    return sites[i] and sites[i].map==map and p and valid(point(p)) and smart
+        and smart.position and distance(p,smart.position)<=65
+end
+function mark(i,map,p,smart,reset)
+    local r=rooms[i]
+    if not r or r.owned then return false,"changed" end
+    if not near(i,map,p,smart) then return false,"area" end
+    if reset or not r.a then
+        r.a=point(p)
+        r.b,r.rect,r.watch,r.checked,r.box=nil,nil,nil,nil,nil
+        return true,"first"
+    end
+    if not near(i,map,r.a,smart) then return false,"area" end
+    local rect=bounds(r.a,point(p))
+    if not rect then return false,"dimensions" end
+    for j,v in pairs(rooms) do
+        local b=v.rect
+        if j~=i and sites[i].map==sites[j].map and b and math.abs(b.y-rect.y)<2.6
+            and b.x<=rect.x+rect.w and b.x+b.w>=rect.x and b.z<=rect.z+rect.h and b.z+b.h>=rect.z then
+            return false,"overlap"
+        end
+    end
+    r.b,r.rect,r.watch,r.checked,r.box=point(p),rect,nil,nil,nil
+    return true,"marked"
+end
+function kill(i,map,pos,smart,id,sec)
+    local r,s=rooms[i],sites[i]
+    if not r or r.owned or r.hits>=s.need or not near(i,map,pos,smart) then return false end
+    if r.seen[id] or sec:find("phantom") or sec:find("fake") then return false end
+    local ok=not s.targets
+    for _,k in ipairs(s.targets or {}) do if sec:find(k,1,true) then ok=true end end
+    if not ok then return false end
+    r.seen[id]=true
+    r.hits=r.hits+1
+    return true
+end
+function surveyed(i,hour)
+    local r=rooms[i]
+    return r and (r.hits>=sites[i].need or (r.checked and r.watch and hour>=r.watch+6))
+end
+function inspect(i,map,p,hour,hostile)
+    local r=rooms[i]
+    if not r or r.owned or map~=sites[i].map or not contains(r.rect,p) then return false,"outside" end
+    if hostile then r.watch,r.checked=nil,nil;return false,"danger" end
+    r.watch=r.watch or hour
+    if hour>=r.watch+6 then r.checked=true end
+    if surveyed(i,hour) then return true,"clear" end
+    return true,"watch"
+end
+function box_owner(id)
+    for i,r in pairs(rooms) do if r.box and r.box.id==id then return i end end
+end
+function attach(i,map,p,id,sec,name,pos)
+    local r=rooms[i]
+    if not r or r.owned or not id or not name or sec~="inv_backpack" or map~=sites[i].map
+        or not contains(r.rect,p) or not contains(r.rect,pos) or distance(p,pos)>4 then return false,"private" end
+    local other=box_owner(id)
+    if other and other~=i then return false,"taken" end
+    r.box={id=id,name=name}
+    return true,"bound"
+end
+function matches(i,box)
+    local r=rooms[i]
+    return r and r.box and box and box:id()==r.box.id and box:name()==r.box.name
+        and box:section()=="inv_backpack" and contains(r.rect,box:position())
+end
+function replace(i,map,p,o)
+    local r=rooms[i]
+    if not r or not r.owned or not r.box or not o or map~=sites[i].map or not contains(r.rect,p)
+        or o:section()~="inv_backpack" or not contains(r.rect,o:position()) or distance(p,o:position())>4
+        or box_owner(o:id()) then return false,"private" end
+    local old=alife_object(r.box.id)
+    if old and old:name()==r.box.name then return false,"taken" end
+    r.box={id=o:id(),name=o:name()}
+    r.report=nil
+    return true,"bound"
+end
+function quote(i,action,map,p,hour,box,hostile)
+    local r=rooms[i]
+    if not r or map~=sites[i].map or not contains(r.rect,p) then return nil,"outside" end
+    if not matches(i,box) then return nil,"private" end
+    if action=="repair" and not r.owned then
+        if hostile then return nil,"danger" end
+        if not surveyed(i,hour) then return nil,"hunt" end
+        return sites[i].price
+    elseif r.owned and cost[action] and not r[action] then return cost[action] end
+    return nil,"changed"
+end
+function purchase(i,action,map,p,hour,box,hostile,amount,payer)
+    if hostile and action=="repair" and rooms[i] and not rooms[i].owned then
+        rooms[i].watch,rooms[i].checked=nil,nil
+    end
+    local price,why=quote(i,action,map,p,hour,box,hostile)
+    if not price or price~=amount then return false,why or "changed" end
+    local r=rooms[i]
+    local before=payer:money()
+    if before<price then return false,"funds" end
+    payer:give_money(-price)
+    local after=payer:money()
+    if before-after~=price then
+        if before~=after then payer:give_money(before-after) end
+        return false,"changed"
+    end
+    if action=="repair" then
+        r.owned=true
+        r.seen={}
+        return true,"key"
+    end
+    r[action]=true
+    return true,"installed"
+end
+function scan(i,map,box,hour)
+    local r=rooms[i]
+    if not r or not r.owned or sites[i].map~=map or not matches(i,box) then return false end
+    local report={hour=hour,total=0,mass=0,rows={}}
+    local seen={}
+    box:iterate_inventory_box(function(_,o)
+        if seen[o:id()] then return end
+        seen[o:id()]=true
+        local k=o:section()
+        local row=report.rows[k] or {count=0}
+        row.count=row.count+1
+        if IsAmmo(o) then row.ammo=(row.ammo or 0)+o:ammo_get_count() end
+        report.rows[k]=row
+        report.total=report.total+1
+        report.mass=report.mass+o:weight()
+    end,nil)
+    report.mass=math.floor(report.mass*100+.5)/100
+    r.report=report
+    return true
+end
+local function copy(t)
+    local out={}
+    for k,v in pairs(t) do out[k]=type(v)=="table" and copy(v) or v end
+    return out
+end
+function save(data)
+    local by_id={}
+    for i,r in pairs(rooms) do by_id[sites[i].id]=copy(r) end
+    data.lz_homes={version=1,entries=by_id}
+end
+local function valid_report(report)
+    if type(report)~="table" or type(report.rows)~="table" or not number(report.hour)
+        or not number(report.mass) or not number(report.total) then return false end
+    local total=0
+    for k,row in pairs(report.rows) do
+        if type(k)~="string" or type(row)~="table" or not number(row.count) or row.count<1
+            or (row.ammo~=nil and not number(row.ammo)) then return false end
+        total=total+row.count
+    end
+    return total==report.total
+end
+function load_state(data)
+    rooms={}
+    local pack=data and data.lz_homes
+    if type(pack)~="table" or pack.version~=1 or type(pack.entries)~="table" then return end
+    for i,s in ipairs(sites) do
+        local raw=pack.entries[s.id]
+        if type(raw)=="table" then
+            local r=copy(raw)
+            r.rect=bounds(r.a,r.b)
+            if not valid(r.a) then r.a=nil end
+            if type(r.box)~="table" or not number(r.box.id) or type(r.box.name)~="string" or box_owner(r.box.id) then r.box=nil end
+            r.owned=r.owned==true and r.rect~=nil and r.box~=nil
+            r.hits=number(r.hits) and math.max(0,math.min(s.need,r.hits)) or 0
+            r.seen=type(r.seen)=="table" and r.seen or {}
+            r.watch=number(r.watch) and r.watch or nil
+            r.checked=r.checked==true and r.watch~=nil
+            r.bed=r.owned and r.bed==true
+            r.rack=r.owned and r.rack==true
+            if not r.owned or not valid_report(r.report) then r.report=nil end
+            rooms[i]=r
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save)
+    RegisterScriptCallback("load_state",load_state)
+end

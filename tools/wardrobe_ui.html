@@ -23,7 +23,7 @@ for(const [id,a] of Object.entries(db.suits).sort((a,b)=>a[1][0].localeCompare(b
 $('suit').value='army_outfit'
 for(const [sel,type] of Object.entries(slots)){
  $(sel).add(new Option('Без предмета',''))
- for(const row of db.items)if(row[1]===type)$(sel).add(new Option(row[2],row[0]))
+ for(const row of db.items)if(row[1]===type)$(sel).add(new Option(row[2]+(db.source[row[0]]?' · '+db.source[row[0]].split(' · ')[0]:''),row[0]))
 }
 $('jacket').value='courier';$('trousers').value='tech';$('feet').value='shoes';$('hands').value='cotton'
 let previous={}
@@ -39,6 +39,7 @@ function outfit(){
    bonus+=add;mass+=kg;cost+=price
    if(type in pockets)pockets[type]=bag
    status[sel].detail=format(price)+' ₽ · '+format(kg)+' кг · +'+format(add)+' кг'
+   status[sel].detail+=' · '+(db.source[key]||'Общий ассортимент')
   }
  }
  for(const [part,code] of Object.entries(pockets)){

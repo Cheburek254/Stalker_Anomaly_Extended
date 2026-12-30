@@ -3,6 +3,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 import argparse
 import json
+import csv
 from economy import ROOT, parse, lookup
 
 # section suffix, slot, name, price, mass, weight allowance, pocket, supply level
@@ -22,8 +23,20 @@ ITEMS=[
 PARENTS={'upper':'underwear','lower':'underwear','feet':'boots','hands':'gloves'}
 MERCHANTS={'stalker_sidorovich':2,'stalker_owl':4,'duty':4,'military':4,'mercenary':4,'freedom':4,'csky_spore':3}
 
+SPECIAL={}
+SOURCE={}
+with (ROOT/'data/clothes.csv').open(encoding='utf-8-sig',newline='') as stream:
+    for r in csv.DictReader(stream,delimiter=';'):
+        key=r['key']
+        SOURCE[key]=r['seller']
+        SPECIAL.setdefault(r['shop'],[]).append((key,r['slot'],r['name'],int(r['price']),
+            float(r['mass']),float(r['bonus']),r['pocket'],int(r['rank'])))
+ALL=ITEMS+[r for rows in SPECIAL.values() for r in rows]
+assert len({r[0] for r in ALL})==len(ALL)
+
 def stock(shop,rank):
-    return [f'lz_cloth_{key} = 1, '+('0.8' if tier==1 else '0.5' if tier<4 else '0.25')
+    return [f'lz_cloth_{key} = 1, 0.45' for key,*_,tier in SPECIAL.get(shop,[]) if rank==tier]+[
+            f'lz_cloth_{key} = 1, '+('0.8' if tier==1 else '0.5' if tier<4 else '0.25')
             for key,_,_,_,_,_,_,tier in ITEMS if rank==tier and tier<=MERCHANTS.get(shop,0)]
 
 def classify(k,source):
@@ -45,7 +58,7 @@ def generate(game):
     cfg={}
     for path in (root/'items').glob('*.ltx'):cfg.update(parse(path))
     for k in PARENTS.values():assert k in cfg,k
-    out=['; Living Zone 0.18 / wearable clothing and integrated pockets.']
+    out=['; Living Zone 0.19 / wearable clothing and integrated pockets.']
     text=ET.Element('string_table')
     def string(key,value):
         ET.SubElement(ET.SubElement(text,'string',id='st_'+key),'text').text=value
@@ -56,10 +69,11 @@ def generate(game):
             clothes_info='H — надеть или снять одежду. Все вещи останутся при вас.').items():
         string('lz_grid_'+key,label)
     slots={'upper':'Верх','lower':'Брюки','feet':'Обувь','hands':'Перчатки'}
-    for key,slot,name,price,mass,carry,pocket,tier in ITEMS:
+    for key,slot,name,price,mass,carry,pocket,tier in ALL:
         sec='lz_cloth_'+key
         string(sec,name)
         extra='' if pocket=='0x0' else ' Дополнительный карман '+pocket.replace('x',' × ')+'.'
+        if key in SOURCE:extra+=' Поставщик — '+SOURCE[key]+'.'
         string(sec+'_desc',slots[slot]+'. Лимит веса +'+str(carry).replace('.',',')+' кг.'+extra+
                ' Наведите курсор и нажмите H. Цельный костюм исключает отдельную одежду.')
         out+=['',f'[{sec}]:{PARENTS[slot]}',f'inv_name = st_{sec}',f'inv_name_short = st_{sec}',
@@ -90,7 +104,7 @@ def wardrobe(game):
     original=(ROOT/'docs/field-kit.html').read_text('utf8')
     top=original.split('<h2 id="ideas">')[0]
     js=original.split('<script>')[-1].split('</script>')[0]
-    top=top.split('<header>')[0]+'''<header><small>ЖИВАЯ ЗОНА　 /　 0.18</small>
+    top=top.split('<header>')[0]+'''<header><small>ЖИВАЯ ЗОНА　 /　 0.19</small>
     <nav><a href="ballistics.html">Баллистика</a><a href="fittings.html">Оружейная</a></nav></header>
     <h1>Одежда и карманы</h1><p>Собери комплект и проверь, куда помещается добыча. Выбери «Зарю» или «СЕВУ», чтобы увидеть встроенные карманы. В макете персонаж уже носит броню.</p>
     '''+top[top.index('<!-- wardrobe -->'):]
@@ -98,7 +112,7 @@ def wardrobe(game):
     html,pockets=html.split('<!-- pockets -->')
     top=top.replace('<!-- wardrobe -->',html).replace('<!-- pockets -->',pockets)
     top=top.replace('<option value="7,6">','<option value="6,6">6 × 6</option><option value="7,7">7 × 7</option><option value="7,6">')
-    data=json.dumps(dict(items=ITEMS,suits=suits),ensure_ascii=False).replace('<',r'\u003c')
+    data=json.dumps(dict(items=ALL,suits=suits,source=SOURCE),ensure_ascii=False).replace('<',r'\u003c')
     return top+'<script>\n'+js+'\n'+logic.replace('/*DATA*/',data)
 
 if __name__=='__main__':

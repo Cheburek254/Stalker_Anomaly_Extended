@@ -12,6 +12,10 @@ const nodes={},document={getElementById(id){return nodes[id]??=new Element()},cr
 const context=vm.createContext({document,Option:function(t,v){this.value=v}})
 vm.runInContext(script,context)
 assert.equal(nodes.suit.children.length,161)
+assert.equal(['jacket','trousers','feet','hands'].reduce((n,k)=>n+nodes[k].children.length-1,0),39)
+nodes.jacket.value='contract';nodes.jacket.onchange()
+assert(nodes.jacketDetail.textContent.includes('Душман'))
+nodes.jacket.value='courier';nodes.jacket.onchange()
 assert(nodes.cost.textContent.includes('11 яч.'))
 function suit(v){nodes.suit.value=v;nodes.suit.onchange()}
 vm.runInContext("selected=items.find(i=>i.icon==='pistol');rot=false;place({to:'upper',x:0,y:0})",context)
@@ -34,4 +38,4 @@ for(const opt of nodes.suit.children){
  suit(opt.value)
  assert(!/undefined|NaN/.test(nodes.cost.textContent))
 }
-console.log('Wardrobe OK: 161 outfits, individual slots, occupied pockets and swaps')
+console.log('Wardrobe OK: 161 outfits, 39 garments, vendors, occupied pockets and swaps')

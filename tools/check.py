@@ -38,7 +38,7 @@ def main():
                     raise ValueError((p,key))
                 labels.add(key)
     if not {'st_lz_finance','st_lz_ak_cover','st_lz_bench_base','st_lz_prot_body','st_lz_grid_pack',
-            'st_lz_grid_wear','st_lz_cloth_cargo'} <= labels:
+            'st_lz_grid_wear','st_lz_cloth_cargo','st_lz_home_tab','st_lz_cloth_contract'} <= labels:
         raise ValueError('Missing labels')
     hooks=set()
     for p in scripts:

@@ -218,6 +218,19 @@ def generate(game, scripts=None):
             if entries:rows+=['',f'![supplies_{n}]',*entries]
         files['items/trade/mod_trade_'+dealer+'_lz_arsenal.ltx']=pack(rows)
     assert distributed==set(new)
+    for dealer in sorted(clothes.SPECIAL.keys()-VENDORS.keys()):
+        path='items/trade/trade_'+dealer
+        t=parse(game/('configs/'+path+'.ltx'))
+        rows=[]
+        for n in SUPPLY:
+            entries=clothes.stock(dealer,n)
+            if not entries:continue
+            group='supplies_generic' if dealer=='stalker_butcher' else 'supplies_'+str(n)
+            assert group in t
+            rows+=['',f'![{group}]',*entries]
+        assert 'trade_generic_sell' in t
+        rows+=['','![trade_generic_sell]',*[f'lz_cloth_{row[0]} = 1.3, 1.15' for row in clothes.SPECIAL[dealer]]]
+        files['items/trade/mod_trade_'+dealer+'_lz_arsenal.ltx']=pack(rows)
     return files
 
 if __name__=='__main__':

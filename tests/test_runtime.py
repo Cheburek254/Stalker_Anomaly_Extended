@@ -52,6 +52,7 @@ class Runtime(unittest.TestCase):
             pda_dynamic_tabs={register=function(caption,fn,after)
                 assert(after=="eptTasks")
                 if caption=="st_lz_armory" then return "ept_dynamic_2" end
+                if caption=="st_lz_home_tab" then return "ept_dynamic_3" end
                 assert(caption=="st_lz_finance")
                 return "ept_dynamic_1"
             end}

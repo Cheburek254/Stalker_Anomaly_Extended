@@ -1,0 +1,213 @@
+local installed=false
+local next_scan=0
+function tr(key) return game.translate_string("st_lz_home_"..key) end
+local function tell(key) actor_menu.set_msg(1,tr(key),5) end
+function hour()
+    return math.max(0,game.get_game_time():diffSec(level.get_start_time())/3600)
+end
+function smart(i)
+    return SIMBOARD and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names[lz_home.sites[i].id]
+end
+function box(i)
+    local r=lz_home.get(i)
+    if not r or not r.box or level.name()~=lz_home.sites[i].map then return end
+    local o=level.object_by_id(r.box.id)
+    local st=alife_storage_manager.get_state().player_created_stashes
+    if st and st[r.box.id] and lz_home.matches(i,o) then return o end
+end
+function scan(i)
+    if not i or lz_home.here()~=i then return false end
+    return lz_home.scan(i,level.name(),box(i),hour())
+end
+local function hostile(i)
+    local r=lz_home.get(i)
+    if not r or not r.rect then return true end
+    local b=r.rect
+    local found=false
+    level.iterate_nearest(vector():set(b.x+b.w/2,b.y,b.z+b.h/2),10,function(o)
+        if o:id()~=db.actor:id() and (IsMonster(o) or IsStalker(o)) and o:alive()
+            and (IsMonster(o) or o:relation(db.actor)==game_object.enemy) then
+            found=true
+            return true
+        end
+        return false
+    end)
+    return found
+end
+function mark(i,reset) return lz_home.mark(i,level.name(),db.actor:position(),smart(i),reset) end
+function inspect(i)
+    return lz_home.inspect(i,level.name(),db.actor:position(),hour(),hostile(i))
+end
+function purchase(i,action,price)
+    local ok,reason=lz_home.purchase(i,action,level.name(),db.actor:position(),hour(),box(i),
+        action=="repair" and hostile(i),price,db.actor)
+    if ok then scan(i) end
+    return ok,reason
+end
+function bind(o)
+    local p=db.actor:position()
+    local i=lz_home.inside(level.name(),p,true)
+    local st=alife_storage_manager.get_state().player_created_stashes
+    if not i or not o or not st or not st[o:id()] or not alife_object(o:id()) then return tell("private") end
+    if lz_home.get(i).owned then
+        local ok,why=lz_home.replace(i,level.name(),p,o)
+        tell(why)
+        if ok then scan(i) end
+        return ok
+    end
+    local ok,why=lz_home.attach(i,level.name(),p,o:id(),o:section(),o:name(),o:position())
+    tell(why)
+    return ok
+end
+function deposit(ui)
+    local i=lz_home.here()
+    local r=i and lz_home.get(i)
+    local o=ui:GetPartner()
+    if not r or not r.rack or not o or not lz_home.matches(i,o) or not box(i) then return tell("rack_tip") end
+    local g=lz_ruck.current()
+    local count=0
+    for _,id in ipairs(g.ids) do
+        local p=g.pos[id]
+        if p and p.z=="pack" and not p.pin and not SYS_GetParam(1,p.sec,"quest_item") then
+            local it=level.object_by_id(id)
+            if it and it:section()==p.sec and ui.CC.actor_bag:GetCell_ID(id) and ui:Cond_Move(it,"actor_bag") then
+                ui:Action_Move(it,"actor_bag")
+                count=count+1
+            end
+        end
+    end
+    actor_menu.set_msg(1,tr("moved").." "..count,4)
+    ui.update_info=true
+end
+local function use_room(ui,sleep)
+    local i=lz_home.here()
+    local r=i and lz_home.get(i)
+    if not i or not box(i) then return tell("outside") end
+    if sleep and not r.bed then return tell("bed_tip") end
+    ui:Close()
+    CreateTimeEvent(0,"lz_room_use",.3,function()
+        if lz_home.here()==i and box(i) then
+            if sleep then ui_sleep_dialog.sleep() else ui_inventory.start("loot",box(i)) end
+        end
+        return true
+    end)
+end
+local function remove(data)
+    local i=lz_home.box_owner(data.stash_id)
+    if i and lz_home.get(i).owned and box(i) then
+        data.cancel=true
+        scan(i)
+    end
+end
+local function died(victim,who)
+    if not who or not db.actor or who:id()~=db.actor:id() then return end
+    for i,s in ipairs(lz_home.sites) do
+        if s.map==level.name() and lz_home.kill(i,s.map,victim:position(),smart(i),victim:id(),victim:section()) then
+            local r=lz_home.get(i)
+            actor_menu.set_msg(1,tr("title"..i).."   "..r.hits.." / "..s.need,4)
+            return
+        end
+    end
+end
+local function actor_hit(hit,bone,flags)
+    if lz_home.here() then flags.ret_value=false;hit.power=0 end
+end
+local function other_hit(obj,hit,bone,flags)
+    if hit.draftsman and db.actor and hit.draftsman:id()==db.actor:id() and lz_home.here() then
+        flags.ret_value=false;hit.power=0
+    end
+end
+-- Wait for the binder to initialize before trying accessible navigation vertices.
+-- Leave scripted creatures alone and never delete or kill a squad.
+function evict(o)
+    if not o or not o:alive() or get_object_story_id(o:id()) then return false end
+    local p=o:position()
+    local i=lz_home.inside(level.name(),p)
+    if not i then return false end
+    for step=0,7 do
+        local angle=step*math.pi/4
+        local dir=vector():set(math.cos(angle),0,math.sin(angle))
+        local v=level.vertex_in_direction(o:level_vertex_id(),dir,12)
+        if v and v<4294967295 and o:accessible(v) then
+            local dest=level.vertex_position(v)
+            if not lz_home.inside(level.name(),dest) and math.abs(dest.y-p.y)<2 then
+                o:set_npc_position(dest)
+                return true
+            end
+        end
+    end
+    return false
+end
+local function spawned(o)
+    if not level.present() or not lz_home.inside(level.name(),o:position()) then return end
+    local id,sec=o:id(),o:section()
+    CreateTimeEvent(0,"lz_room_"..id,.2,function()
+        local live=level.object_by_id(id)
+        if live and live:section()==sec then evict(live) end
+        return true
+    end)
+end
+local function update()
+    local now=time_global()
+    if now<next_scan then return end
+    next_scan=now+1200
+    local i=lz_home.here()
+    if not i then return end
+    local visitors={}
+    level.iterate_nearest(db.actor:position(),13,function(o)
+        if IsMonster(o) and o:alive() and lz_home.inside(level.name(),o:position())==i then
+            visitors[#visitors+1]=o
+        end
+        return false
+    end)
+    for _,o in ipairs(visitors) do evict(o) end
+end
+local function patch_cover(namespace)
+    local original=namespace.GetEvent or GetEvent
+    namespace.GetEvent=function(k,...)
+        if k=="current_safe_cover" and lz_home.here() then return true end
+        return original(k,...)
+    end
+end
+local function install()
+    next_scan=0
+    if installed then return end
+    installed=true
+    patch_cover(surge_manager)
+    patch_cover(psi_storm_manager)
+    patch_cover(ui_sleep_dialog)
+    local ui=ui_inventory.UIInventory
+    local key,refresh=ui.OnKeyboard,ui.UpdateInventories
+    ui.OnKeyboard=function(self,dik,event)
+        if event==ui_events.WINDOW_KEY_RELEASED and not self.item_in_hold and self.holding_ctrl then
+            if self.mode=="loot" and dik==DIK_keys.DIK_HOME then bind(self:GetPartner());return true end
+            if self.mode=="loot" and dik==DIK_keys.DIK_J then deposit(self);return true end
+            if self.mode=="inventory" and (dik==DIK_keys.DIK_HOME or dik==DIK_keys.DIK_END) then
+                use_room(self,dik==DIK_keys.DIK_END)
+                return true
+            end
+        end
+        return key(self,dik,event)
+    end
+    ui.UpdateInventories=function(self,...)
+        local result=refresh(self,...)
+        if self.mode=="loot" then
+            local o=self:GetPartner()
+            if o then scan(lz_home.box_owner(o:id())) end
+        end
+        return result
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",install)
+    RegisterScriptCallback("actor_on_update",update)
+    RegisterScriptCallback("actor_on_stash_remove",remove)
+    RegisterScriptCallback("actor_on_before_hit",actor_hit)
+    RegisterScriptCallback("actor_on_weapon_before_fire",function(flags)
+        if lz_home.here() then flags.ret_value=false end
+    end)
+    RegisterScriptCallback("npc_on_before_hit",other_hit)
+    RegisterScriptCallback("monster_on_before_hit",other_hit)
+    RegisterScriptCallback("monster_on_net_spawn",spawned)
+    RegisterScriptCallback("monster_on_death_callback",died)
+end

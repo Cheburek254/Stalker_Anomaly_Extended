@@ -106,7 +106,7 @@ function on_game_start()
         worn=t and t.version==1 and type(t.wear)=="table" and copy(t.wear) or {}
         local info=t and t.version==1 and t.weight
         last=type(info)=="table" and type(info.base)=="number" and type(info.cap)=="number"
-            and type(info.bonus)=="number" and info.bonus>0 and info.bonus<=11 and info or nil
+            and type(info.bonus)=="number" and info.bonus>0 and info.bonus<=12 and info or nil
     end)
     for _,event in ipairs({"actor_on_first_update","actor_item_to_slot","actor_item_to_ruck","actor_on_item_drop"}) do
         RegisterScriptCallback(event,schedule)
