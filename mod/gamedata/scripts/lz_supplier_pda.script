@@ -1,0 +1,62 @@
+local tags={raw="Сырьё",herbs="Травы",fuel="Топливо",parts="Детали",binder="Связующее"}
+local outcomes={returned="Возвращена",lost="Потеряна",delivered="Доставлена"}
+local actions={[4]="join",[5]="buy",[6]="sell",[7]="official",[8]="shadow"}
+local function display(n)return n and n.." RUB" or "нет" end
+function draw(w,line,button,msg)
+    local x=w.production.supply
+    local v=lz_base.supplier(w.index,x.index)
+    button(w,1,"supply_return")
+    if not v then line(w,1,lz_shelter.tr("outside"));return end
+    line(w,1,"СНАБЖЕНИЕ    /    "..lz_shelter.tr("title"..w.index),true)
+    line(w,2,"Чёрный рынок    /    "..(v.member and "Свой человек" or v.contact and "Вступление 1 200 RUB" or "Здесь нет связного"),true)
+    line(w,3,tags[v.k].."    /    На складе    "..v.own.."    /    У посредника    "..v.stock.." из 12")
+    line(w,4,"Купить    "..display(v.ask).."   /   Продать    "..display(v.bid).."   /   В кассе    "..v.till.." RUB")
+    line(w,5,"Подозрение    "..v.heat.." / 4    /    "..(v.wait>0 and ("Закрыто ещё "..v.wait.." ч") or v.blocked and "Дорога перекрыта" or "Открыто"))
+    line(w,6,"Поставки с Большой земли    /    Доступно    "..v.foreign.." ед.",true)
+    line(w,7,"По заявке штаба    6 ед. за 24 ч. Нужен шлюз. Платит штаб.")
+    line(w,8,"Контрабанда    4 ед. за 12 ч. Вложение 3 000 RUB. Риск потери 25%.")
+    line(w,9,"При успехе 5 300 RUB поступят в кассу базы. Заберите выручку.")
+    line(w,10,"Груз пополняет рынок. Первыми поступят дефицитные материалы.")
+    if v.eta then
+        line(w,11,(v.channel=="official" and "Заявка штаба" or "Контрабанда").."    /    "..(v.eta>0 and "Осталось "..v.eta.." ч" or "Груз задержан"),true)
+    else
+        line(w,11,"Последняя партия    "..(outcomes[v.last] or "-").."    /    Пауза    "..v.retry.." ч    /    На разгрузке    "..v.waiting)
+    end
+    line(w,12,"Мастерская расходует местные детали и топливо в первую очередь.")
+    if x.pending then
+        button(w,14,"cancel");button(w,15,"confirm")
+        local op=x.pending.op
+        local prompt=op=="supply_shadow" and "Вложить 3 000 RUB с риском полной потери?" or
+            op=="supply_official" and "Запросить 6 ед. за счёт штаба за 2 520 RUB?" or
+            op=="supply_join" and "Заплатить 1 200 RUB за вход?" or
+            tags[v.k].."    /    Изменение наличных    "..x.pending.delta.." RUB?"
+        line(w,15,prompt,true)
+        return
+    end
+    button(w,2,"supply_prev");button(w,3,"supply_next");button(w,9,"update")
+    if v.wait==0 then
+        if not v.blocked then
+            if not v.member and v.contact then button(w,4,"supply_join") end
+            if v.ask then button(w,5,"supply_buy") end
+            if v.bid and v.own>0 then button(w,6,"supply_sell") end
+            if not v.eta then button(w,7,"supply_hq") end
+        end
+        if v.member and v.contact and not v.eta then button(w,8,"supply_risk") end
+    end
+    line(w,15,msg,true)
+end
+function action(w,n)
+    local p=w.production
+    local x=p.supply
+    local msg
+    if n==1 then p.supply=nil
+    elseif x.pending then
+        if n==15 then msg=lz_base.confirm(x.pending) and "Готово." or "Условия изменились. Обновите заявку." end
+        x.pending=nil
+    elseif n==2 or n==3 then x.index=(x.index-1+(n==2 and -1 or 1))%#lz_supplier.goods+1
+    elseif actions[n] then
+        x.pending=lz_base.quote(w.index,1,x.index,"supply_"..actions[n])
+        if not x.pending then msg="Проверьте связь, деньги, место на рынке и незакрытые поставки." end
+    end
+    w:Refresh(msg)
+end

@@ -45,13 +45,13 @@ function order(s,side,channel,role)
     c.ordered=c.ordered+q.n
     return true
 end
-function resolve(s,side)
+function resolve(s,side,cut)
     local d=s.industry
     local c=d.plants[side]
     local q=c.ship
     if not q or s.hour<q.eta then return end
     local f=s.teams[side]
-    local blocked=q.channel=="official" and c.gate and not lz_factions.transit_open(s,side,c.gate)
+    local blocked=q.channel=="official" and (cut or (c.gate and not lz_factions.transit_open(s,side,c.gate)))
     if blocked and s.hour<q.eta+24 then
         q.waiting=true
         return
@@ -78,7 +78,7 @@ function resolve(s,side)
             q.outcome="delivered"
         end
     end
-    if q.role~="hq" then d.player.busy=nil end
+    if q.role~="hq" and not q.passive then d.player.busy=nil end
     q.escrow,q.stake,q.finished=0,0,s.hour
     c.last,c.ship=q,nil
     return q.outcome

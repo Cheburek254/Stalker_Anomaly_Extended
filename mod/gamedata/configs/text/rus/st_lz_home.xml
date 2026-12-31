@@ -523,4 +523,13 @@
   <string id="st_lz_home_vit_hint_needs"><text>Внешний режим отключает возврат сытости, воды и отдыха.</text></string>
   <string id="st_lz_home_vit_hint_animation"><text>Внешний режим сохраняет таймеры лечения и разделки сборки.</text></string>
   <string id="st_lz_home_vit_keep"><text>Текущие болезни сохраняются. Настройки входят в сохранение.</text></string>
+  <string id="st_lz_home_supply"><text>Снабжение</text></string>
+  <string id="st_lz_home_supply_return"><text>Производство</text></string>
+  <string id="st_lz_home_supply_prev"><text>&lt; Материал</text></string>
+  <string id="st_lz_home_supply_next"><text>Материал &gt;</text></string>
+  <string id="st_lz_home_supply_join"><text>Вступить</text></string>
+  <string id="st_lz_home_supply_buy"><text>Купить</text></string>
+  <string id="st_lz_home_supply_sell"><text>Продать</text></string>
+  <string id="st_lz_home_supply_hq"><text>Запрос штаба</text></string>
+  <string id="st_lz_home_supply_risk"><text>Контрабанда</text></string>
 </string_table>

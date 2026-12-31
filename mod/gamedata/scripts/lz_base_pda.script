@@ -11,6 +11,7 @@ local function site(w)
 end
 function draw(w,line,button,msg)
     local p=w.production
+    if p.supply then return lz_supplier_pda.draw(w,line,button,msg) end
     if not p.dest then site(w) end
     local v=lz_base.view(w.index,p.k,p.dest,ops[p.op]=="upgrade")
     button(w,1,"prod_back")
@@ -42,17 +43,19 @@ function draw(w,line,button,msg)
         line(w,15,tr("delta").." "..p.pending.delta.." RUB",true)
     else
         button(w,2,"prod_item");button(w,3,"prod_next");button(w,4,"prod_target");button(w,5,"prod_go")
-        button(w,6,"prod_prev")
+        button(w,6,"prod_prev");button(w,7,"supply")
         line(w,15,msg,true)
     end
 end
 function action(w,n)
     local p=w.production
     local text
+    if p.supply then return lz_supplier_pda.action(w,n) end
     if n==1 then w.production=nil
     elseif p.pending then
         if n==15 then text=tr(lz_base.confirm(p.pending) and "ok" or "failed") end
         p.pending=nil
+    elseif n==7 then p.supply={index=1}
     elseif n==2 then p.k=p.k%8+1
     elseif n==3 then p.op=p.op%#ops+1
     elseif n==6 then p.op=(p.op-2)%#ops+1
