@@ -54,6 +54,11 @@ local function next_smart(board,q)
     local assigned=lz_dispatch.target(q,from,now)
     local ready=lz_population and lz_population.ready(q) or 100
     if not assigned and ready<25 then return end
+    local chase,signature,size
+    if not assigned and lz_family then
+        chase,signature,size=lz_family.route(q,from,ready)
+        assigned=chase
+    end
     for _,path in ipairs(lz_roads.paths) do
         for i,k in ipairs(path) do
             if from==k then
@@ -79,6 +84,10 @@ local function next_smart(board,q)
         end
     end
     if best then
+        if chase then
+            lz_family.assign(q,signature,size)
+            request=nil
+        end
         if request then request.responder=q.id end
         q.lz_previous=from
         q.lz_hops=(q.lz_hops or 0)+1

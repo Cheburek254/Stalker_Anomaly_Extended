@@ -50,7 +50,7 @@ function order(s,inside_home)
     for _,kind in ipairs(kinds) do
         local c=s.cases and s.cases[kind]
         if c and c.received.reminder and c.received.final then
-            local ready=math.max(c.since+168,c.received.final+48)
+            local ready=math.max(c.since+168,c.received.final+48,c.grace or 0)
             if s.clock>=ready and (not pick or ready<pick.ready) then
                 local count,scouts=strength(c.amount)
                 pick={id=c.id,kind=kind,ready=ready,amount=c.amount,count=count,

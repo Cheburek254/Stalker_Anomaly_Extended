@@ -1,0 +1,45 @@
+local tags={reminder="Напоминание",negotiation="Переговоры",final="Последнее предупреждение"}
+local names={family="Расписка",loan="Кредит"}
+function message(row)
+    return names[row.kind].."   /   "..tags[row.msg].."   /   "..row.amount.." RUB"
+end
+function draw(w,line,button,s,x,p,messages)
+    local k=x.case or "family"
+    local c=s.cases and s.cases[k]
+    local a=s.hunt
+    button(w,5,"История");button(w,6,k=="family" and "Кредит" or "Расписка")
+    line(w,1,"ВЗЫСКАНИЕ    /    "..names[k],true)
+    if c then
+        line(w,2,"Просрочка    "..c.amount.." RUB     /     "..(s.clock-c.since).." ч",true)
+        line(w,3,k=="family" and p.hunters or "Служба взыскания банка")
+        if c.received.final then
+            local wait=math.max(c.since+168,c.received.final+48,c.grace or 0)-s.clock
+            if wait>0 then line(w,4,"До передачи заказа    "..wait.." ч")
+            elseif a and a.kind==k then
+                local action=a.action=="wait_outside" and "Внутри дома безопасно" or
+                    a.action=="negotiate" and "Переговоры" or a.squad and "Поиск на дорогах" or "Ожидают сведений"
+                line(w,4,action.."     /     Запрошено бойцов    "..a.requested,true)
+                if a.squad then line(w,5,"В группе    "..a.size.."     /     "..game.translate_string("st_"..a.side)) end
+            else line(w,4,"Уже ведётся другое дело.") end
+        else
+            line(w,4,"До последнего предупреждения заказ не передадут.")
+        end
+        if c.grace then
+            line(w,6,"Переговоры использованы. График взносов сохранён.")
+        elseif c.received.reminder and s.clock-c.since>=72 then
+            local q,why=lz_family.offer("grace",k,x.channel)
+            line(w,6,"Внести 10% просрочки и отложить взыскание на 48 ч.")
+            line(w,7,"В счёт долга    "..math.ceil(c.amount*.1).." RUB    /    "..(x.channel=="bank" and "счёт" or "наличные"))
+            button(w,8,"Источник")
+            if q then button(w,10,"Договор");x.offer=q else line(w,8,messages[why]) end
+        end
+    else line(w,2,"Нет открытой просрочки по этому договору.") end
+    local mail=s.mail or {}
+    line(w,9,"Сообщения КПК    /    "..#mail,true)
+    x.offset=math.min(x.offset or 0,math.max(0,#mail-1))
+    for i=1,4 do
+        local r=mail[#mail-x.offset-i+1]
+        if r then line(w,i+9,"Д"..math.floor(r.h/24).."    "..message(r)) end
+    end
+    if #mail>4 then button(w,7,"Архив") end
+end

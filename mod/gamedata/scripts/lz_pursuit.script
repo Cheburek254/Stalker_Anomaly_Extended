@@ -1,0 +1,124 @@
+-- One ledger, one assignment. Only a documented sighting can change a route.
+local adj={}
+local function prepare()
+if next(adj) then return end
+for _,path in ipairs(lz_roads.paths) do
+    for i=2,#path do
+        local a,b=path[i-1],path[i]
+        adj[a],adj[b]=adj[a] or {},adj[b] or {}
+        table.insert(adj[a],b)
+        table.insert(adj[b],a)
+    end
+end
+end
+function path(from,to,side)
+    prepare()
+    if not adj[from] or not adj[to] or from==to or not lz_roads.access(from,side) then return end
+    local seen={[from]=true}
+    local queue={{from,nil,0}}
+    local i=1
+    while queue[i] do
+        local v=queue[i]
+        i=i+1
+        for _,k in ipairs(adj[v[1]]) do
+            if not seen[k] and lz_roads.access(k,side) then
+                local first=v[2] or k
+                if k==to then return first,v[3]+1 end
+                seen[k]=true
+                queue[#queue+1]={k,first,v[3]+1}
+            end
+        end
+    end
+end
+local kinds={"family","loan"}
+function mail(s,link)
+    if not link or (s.last_warning or -12)+12>s.clock then return end
+    for _,k in ipairs(kinds) do
+        local msg,id=lz_collectors.notice(s,k)
+        if msg and lz_collectors.delivered(s,k,id,msg) then
+            if msg=="final" and s.cases[k].grace then
+                s.cases[k].grace=math.max(s.cases[k].grace,s.clock+96)
+            end
+            local row={kind=k,id=id,msg=msg,h=s.now,amount=s.cases[k].amount}
+            s.mail=s.mail or {}
+            table.insert(s.mail,row)
+            if #s.mail>16 then table.remove(s.mail,1) end
+            s.last_warning=s.clock
+            return row
+        end
+    end
+end
+function reconcile(s,inside)
+    local o=lz_collectors.order(s,inside)
+    if not o then s.hunt=nil;return end
+    local a=s.hunt
+    if not a or a.id~=o.id then
+        a={id=o.id,kind=o.kind}
+        s.hunt=a
+    end
+    a.action,a.requested,a.scouts=o.action,o.count,o.max_scouts
+    if a.trail and s.now-a.seen>=12+6*a.scouts then a.trail,a.seen=nil,nil end
+    if a.squad and (s.now>=a.expires or not a.trail or o.action=="negotiate") then
+        a.squad,a.side,a.size,a.signature=nil,nil,nil,nil
+    end
+    return a
+end
+function sighting(s,point)
+    prepare()
+    local a=s.hunt
+    if not a or a.action~="search" or not adj[point] then return end
+    a.trail,a.seen=point,s.now
+    return true
+end
+-- No reading the player's position in route selection. The target is a road post.
+function choose(s,id,signature,side,size,from,hostile,ready)
+    local a=s.hunt
+    if not a or a.action~="search" or not a.trail or not hostile or ready<40 or size<2 then return end
+    if a.squad and (id~=a.squad or signature~=a.signature or side~=a.side) then return end
+    if size>0 and size>a.requested+1 then return end
+    local next_step,steps=path(from,a.trail,side)
+    if not next_step or steps>a.requested then return end
+    return next_step
+end
+function assign(s,id,signature,side,size)
+    local a=s.hunt
+    if not a or a.squad and a.squad~=id then return end
+    a.squad,a.signature,a.side,a.size=id,signature,side,size
+    a.expires=s.now+12+6*a.scouts
+    return true
+end
+function witness(s)
+    local a=s.hunt
+    if not a or a.action~="search" or not SIMBOARD or not SIMBOARD.smarts_by_names then return end
+    if s.checked==s.now then return end
+    s.checked=s.now
+    local actor=db.actor
+    if not actor or not actor:alive() then return end
+    local loc=level.name()
+    local closest,distance
+    for name,p in pairs(lz_roads.points) do
+        local o=p.map==loc and SIMBOARD.smarts_by_names[name]
+        if o and o.position then
+            local d=actor:position():distance_to(o.position)
+            if d<=65 and (not distance or d<distance) and lz_patrol.report(name).owner then
+                closest,distance=name,d
+            end
+        end
+    end
+    if closest then sighting(s,closest) end
+end
+function candidate(s,q,from,ready)
+    if not s.hunt or not s.hunt.trail or s.hunt.action~="search"
+        or not q.squad_members or not get_actor_true_community then return end
+    local side=q.player_id
+    local actor=get_actor_true_community()
+    if not actor or side==actor or relation_registry.community_relation(side,actor)>-1000 then return end
+    local ids={}
+    for member in q:squad_members() do
+        if get_object_story_id(member.id) then return end
+        ids[#ids+1]=member.id
+    end
+    table.sort(ids)
+    local sig=q:section_name()..":"..table.concat(ids,",")
+    return choose(s,q.id,sig,side,#ids,from,true,ready),sig,#ids
+end

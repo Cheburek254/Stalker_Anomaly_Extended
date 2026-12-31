@@ -47,8 +47,18 @@ local function install()
         return result
     end
 end
+local function monitor()
+    if not s or not s.cases then return end
+    if next(s.cases) then
+        local row=lz_pursuit.mail(s,lz_comms.status().zone or lz_cashier.nearby())
+        if row and actor_menu and actor_menu.set_msg then
+            actor_menu.set_msg(1,lz_claims_pda.message(row),7)
+        end
+    end
+    lz_pursuit.reconcile(s,lz_home.here())
+end
 function view()
-    if advance() then return lz_health.clone(s) end
+    if advance() then monitor();return lz_health.clone(s) end
 end
 function next_due(book,kind)
     local f=book[kind]
@@ -123,6 +133,7 @@ function confirm(t)
     busy=false
     if not ok then return false,"changed" end
     s,epoch=trial,epoch+1
+    lz_pursuit.reconcile(s,lz_home.here())
     return true,q.op=="proof" and "revised" or q.op=="issue" and "issued" or "paid"
 end
 local function death(npc)
@@ -139,6 +150,15 @@ local function tick()
     if stamp>now and stamp-now<=3500 then return end
     stamp=now+3500
     advance()
+    monitor()
+    if s.hunt then lz_pursuit.witness(s) end
+end
+function route(q,from,ready)
+    if not s or not s.hunt or lz_home.here() then return end
+    return lz_pursuit.candidate(s,q,from,ready)
+end
+function assign(q,sig,size)
+    if s and s.hunt then lz_pursuit.assign(s,q.id,sig,q.player_id,size) end
 end
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update",function()

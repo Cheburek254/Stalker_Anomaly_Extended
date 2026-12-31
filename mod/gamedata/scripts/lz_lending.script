@@ -44,7 +44,11 @@ function remaining(s)
     return d.total-d.paid+fine,fine
 end
 function terms(s,op,n,channel)
-    if op=="issue" then
+    if op=="grace" then
+        local c=s.cases and s.cases[n]
+        if not c or not c.received.reminder or c.grace or s.clock-c.since<72 then return nil,"changed" end
+        return {amount=math.ceil(c.amount*.1),target=n,case=c.id,channel=channel}
+    elseif op=="issue" then
         local limit,weeks,trust,fame,liquid=limits(s)
         if limit==0 or not s.open then return nil,"limit" end
         local amount=({5000,15000,50000,100000,math.floor(limit/1000)*500,limit})[n]
@@ -69,7 +73,14 @@ function terms(s,op,n,channel)
     return nil,"changed"
 end
 function apply(s,q)
-    if q.op=="issue" then
+    if q.op=="grace" then
+        local delta=lz_credit.apply(s,s.next_id,"pay",q.target,q.amount,q.amount)
+        local c=s.cases[q.target]
+        if c and c.id==q.case and delta then
+            c.grace=math.max(c.since+168,s.clock,(c.received.final or 0)+48)+48
+        end
+        return delta
+    elseif q.op=="issue" then
         return lz_credit.apply(s,s.next_id,"issue",q.amount,q.trust,q.fame,q.liquid)
     elseif q.op=="proof" then
         return lz_credit.apply(s,s.next_id,"proof",q.proof)

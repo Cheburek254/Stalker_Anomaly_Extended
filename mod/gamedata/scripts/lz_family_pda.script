@@ -11,7 +11,7 @@ local function story(w,line,button,s,x,p)
     line(w,2,p.creditor.."     /     "..p.channel)
     for i,v in ipairs(p.intro) do line(w,i+2,v) end
     line(w,7,"Сумма    "..total.." RUB     /     Оплачено заданий    "..s.jobs,true)
-    button(w,8,"Кредит")
+    button(w,8,"Кредит");button(w,10,"Взыскание")
     if f then button(w,9,"Улика") end
     if not s.choice then
         line(w,8,"График начинается после двух оплаченных заданий и выбора истории.")
@@ -57,7 +57,8 @@ function draw(w,line,button,msg)
     local s=lz_family.view()
     local p=s and lz_origins.get(s.origin)
     if not p then line(w,2,messages.origin);return end
-    if x.page>=3 then lz_lending_pda.draw(w,line,button,s,x,p,messages)
+    if x.page==5 then lz_claims_pda.draw(w,line,button,s,x,p,messages)
+    elseif x.page>=3 then lz_lending_pda.draw(w,line,button,s,x,p,messages)
     elseif x.page==2 and s.family then payments(w,line,button,s,x)
     else story(w,line,button,s,x,p) end
     if x.pending then
@@ -82,6 +83,11 @@ function action(w,n)
         end
         x.pending=nil
     elseif n==5 then x.page=x.page==1 and 2 or 1
+    elseif x.page==1 and n==10 then x.page,x.offset=5,0
+    elseif x.page==5 and n==6 then x.case=x.case=="loan" and "family" or "loan"
+    elseif x.page==5 and n==7 then
+        x.offset=x.offset+4
+        if x.offset>=#(lz_family.view().mail or {}) then x.offset=0 end
     elseif x.page==1 and n==8 then x.page,x.n=3,6
     elseif x.page==1 and n==9 then x.page=4
     elseif x.page==1 and (n==6 or n==7) then x.pending=lz_family.offer(n==6 and "start" or "free")
