@@ -484,4 +484,23 @@
   <string id="st_lz_home_pop_kit_courier"><text>Грузовой рюкзак</text></string>
   <string id="st_lz_home_pop_kit_medic"><text>Сумка медика</text></string>
   <string id="st_lz_home_pop_kit_mechanic"><text>Набор инструментов</text></string>
+  <string id="st_lz_home_vit_chill"><text>Переохлаждение</text></string>
+  <string id="st_lz_home_vit_airways"><text>Респираторная инфекция</text></string>
+  <string id="st_lz_home_vit_dust"><text>Воздействие промышленной пыли</text></string>
+  <string id="st_lz_home_vit_enteric"><text>Кишечная инфекция</text></string>
+  <string id="st_lz_home_vit_help_chill"><text>Выпейте чай или поспите от трёх часов.</text></string>
+  <string id="st_lz_home_vit_help_airways"><text>Поспите в убежище от пяти часов или обратитесь к врачу.</text></string>
+  <string id="st_lz_home_vit_help_dust"><text>Выйдите из пыли и наденьте исправную маску или отоспитесь дома.</text></string>
+  <string id="st_lz_home_vit_help_enteric"><text>Выпейте чистую воду или обратитесь к врачу.</text></string>
+  <string id="st_lz_home_vit_exposure"><text>Среда</text></string>
+  <string id="st_lz_home_vit_risk"><text>Последний риск</text></string>
+  <string id="st_lz_home_vit_dirty"><text>После разделки выпейте чистую воду перед едой.</text></string>
+  <string id="st_lz_home_vit_wet"><text>Промокание</text></string>
+  <string id="st_lz_home_vit_dose"><text>Пыль</text></string>
+  <string id="st_lz_home_vit_safe_food"><text>Следов разделки нет.</text></string>
+  <string id="st_lz_home_vit_weather"><text>Сильный дождь и сухие промзоны увеличивают нагрузку.</text></string>
+  <string id="st_lz_home_vit_shelter"><text>В укрытии нагрузка снижается. Дома можно привести себя в порядок.</text></string>
+  <string id="st_lz_home_vit_filter"><text>Маска или закрытый костюм уменьшают пыль с учётом износа.</text></string>
+  <string id="st_lz_home_vit_clean"><text>Перед едой помогают вода, фляга и чай.</text></string>
+  <string id="st_lz_home_vit_safe_rest"><text>Сон от пяти часов в убежище помогает при кашле и пыли.</text></string>
 </string_table>

@@ -57,7 +57,7 @@ end
 local function slept(hours)
     local bonus=lz_health.sleep(state(),hours,safe())
     last.rest=(last.rest or 0)+bonus
-    last.pos,last.power=nil,nil
+    last.pos,last.power,last.env=nil,nil,nil
 end
 local function hit(o,amount)
     if not amount or amount<=0 or safe() then return end
@@ -133,6 +133,7 @@ local function update()
     stamp=now+750
     state()
     update_needs(a)
+    lz_exposure.tick(t,last,a,safe())
     wounds(a)
     last.blood=t.blood
     movement(a)

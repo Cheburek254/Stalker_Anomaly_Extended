@@ -72,7 +72,10 @@ local function harvesting()
     cls.Loot=function(w,...)
         local id,n=w.id,count(w)
         local r=loot(w,...)
-        if id and count(w)<n then lz_vitals.earn("harvest",4,id) end
+        if id and count(w)<n then
+            lz_vitals.earn("harvest",4,id)
+            lz_exposure.dirty(lz_vitals.state())
+        end
         return r
     end
 end

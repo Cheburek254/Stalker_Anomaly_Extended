@@ -1,6 +1,10 @@
 -- Living Zone 0.24. Game minutes, normalized reserves. The engine owns
 -- hunger, thirst and sleep. Never integrate a second set of survival clocks.
 local cases={
+    chill={delay=20,hours=12,price=750,drag=10},
+    airways={delay=180,hours=36,price=1900,drag=15},
+    enteric={delay=120,hours=28,price=1600,drag=14},
+    dust={delay=60,hours=20,price=1300,drag=12},
     gut={delay=90,hours=24,price=1250,drag=12},
     wound={delay=240,hours=42,price=2800,drag=20},
     fatigue={delay=30,hours=18,price=900,drag=15},
@@ -50,6 +54,7 @@ function expose(t,k,prob)
     local day=math.floor(t.now/1440)
     if not c or t.ill or t.now<t.immune or t.rolls[k]==day then return false end
     t.rolls[k]=day
+    t.risk={kind=k,at=t.now}
     if random(t)>=prob then return false end
     t.count=t.count+1
     t.ill={id=t.count,kind=k,onset=t.now+c.delay,finish=t.now+c.delay+c.hours*60}
@@ -96,7 +101,7 @@ function trauma(t,bleeding)
     end
     return false
 end
-local function care(t,kind,hours)
+function care(t,kind,hours)
     local a=t.ill
     if not a or a.kind~=kind or t.now<a.onset or a.care then return false end
     a.care=true
@@ -105,6 +110,7 @@ local function care(t,kind,hours)
 end
 function sleep(t,hours,safe)
     if type(hours)~="number" or hours<=0 or hours>24 then return 0 end
+    lz_exposure.rest(t,hours,safe)
     if hours>=5 then learn(t,"health",safe and 10 or 7,"sleep") end
     if hours>=6 then care(t,"fatigue",2) end
     if safe and t.ill and t.ill.care then
@@ -129,6 +135,8 @@ function consume(t,sec,food,water)
     if used then learn(t,"aid",6,math.floor(t.now/90)) end
     if staple[sec] or ration[sec] then t.grain=t.now+360 end
     if protein[sec] or ration[sec] or sec:match("^meat_") then t.protein=t.now+360 end
+    lz_exposure.meal(t,food>0 and not kind,clean[sec])
+    if sec=="tea" then care(t,"chill",4) end
     if clean[sec] then t.clean=t.now+360 end
     if risky(sec) then
         t.side=t.now+math.ceil(scale(t,"metabolism","side_time",90))

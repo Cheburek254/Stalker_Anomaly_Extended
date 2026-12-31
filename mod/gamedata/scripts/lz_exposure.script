@@ -1,0 +1,64 @@
+-- Sample only continuous outdoor time. Save dose, never position or handles.
+local industrial={l06_rostok=true,l02_garbage=true,k02_trucks_cemetery=true,
+    l12_stancia=true,l12_stancia_2=true,l08_yantar=true}
+local masks={helm_resp=true,helm_respirator=true,helm_respirator_old=true,helm_respirator_gp5=true,
+    helm_m40=true,helm_ppm88=true,helm_protective=true,helm_m50=true,helm_metro=true}
+function environment(a,safe)
+    local loc=level.name()
+    local cover=safe or (GetEvent and GetEvent("current_safe_cover"))
+    local rain=not cover and level.rain_factor and level.rain_factor() or 0
+    local body=a.item_in_slot and a:item_in_slot(7)
+    local head=a.item_in_slot and a:item_in_slot(12)
+    local mode=body and SYS_GetParam and SYS_GetParam(0,body:section(),"lz_layers")
+    local full=mode=="full"
+    local strength=body and body:condition() or 0
+    local seal=head and masks[head:section()] and head:condition() or 0
+    return {map=loc,safe=safe,wet=rain>=.4,dust=not cover and industrial[loc] and rain<.2,
+        coat=strength*(full and 1 or mode=="coat" and .8 or .35),
+        mask=math.max(seal,full and strength or 0)}
+end
+function dirty(t)
+    t.dirty=t.now+90
+end
+function meal(t,food,clean)
+    if clean then
+        t.dirty=nil
+        lz_health.care(t,"enteric",9)
+    elseif food and (t.dirty or 0)>t.now then
+        lz_health.expose(t,"enteric",.035)
+    end
+end
+function rest(t,hours,safe)
+    if hours<1 then return end
+    t.wet,t.dose=0,0
+    if safe then t.dirty=nil end
+    if hours>=3 then lz_health.care(t,"chill",3) end
+    if hours>=5 and safe then
+        lz_health.care(t,"airways",8)
+        lz_health.care(t,"dust",5)
+    end
+end
+function sample(t,e,minutes)
+    if minutes<=0 or minutes>5 then return end
+    local m=minutes
+    local rain=e.wet and not e.safe
+    local dust=e.dust and not e.safe
+    t.wet=math.max(0,math.min(180,(t.wet or 0)+m*(rain and (1-.85*e.coat) or (e.safe and -5 or -2))))
+    t.dose=math.max(0,math.min(240,(t.dose or 0)+m*(dust and (1-e.mask) or -2)))
+    if e.safe then
+        t.dirty=nil
+    elseif rain and t.wet>=75 then
+        lz_health.expose(t,"chill",.055)
+        if t.wet>=150 and t.rest<.35 then lz_health.expose(t,"airways",.06) end
+    elseif dust and t.dose>=120 then
+        lz_health.expose(t,"dust",.045)
+    end
+    if e.mask>=.75 and t.dose<=30 then lz_health.care(t,"dust",8) end
+end
+function tick(t,last,a,safe)
+    if last.check==t.now then return end
+    local dt=t.now-(last.check or t.now)
+    local e=environment(a,safe)
+    if last.env and last.env.map==e.map and last.env.safe==e.safe then sample(t,e,dt) end
+    last.env,last.check=e,t.now
+end

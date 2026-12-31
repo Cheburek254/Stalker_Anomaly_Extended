@@ -5,7 +5,22 @@ function draw(w,line,button,msg)
     local t=lz_vitals.state()
     button(w,13,"prod_back")
     button(w,3,"update")
-    if x.index then
+    if x.exposure then
+        button(w,5,"vit_tab")
+        line(w,1,tr("exposure"),true)
+        line(w,2,tr("wet").."    "..pct((t.wet or 0)/180).."         "..tr("dose").."    "..pct((t.dose or 0)/240))
+        line(w,3,tr("weather"))
+        line(w,4,tr("filter"))
+        line(w,5,tr("shelter"))
+        line(w,6,tr("safe_rest"))
+        local dirty=(t.dirty or 0)>t.now
+        line(w,8,tr(dirty and "dirty" or "safe_food"),dirty)
+        line(w,9,tr("clean"))
+        if t.risk then
+            line(w,11,tr("risk").."     "..tr(t.risk.kind),true)
+            line(w,12,"- "..(t.now-t.risk.at).." "..tr("min"))
+        end
+    elseif x.index then
         local k=lz_skills.order[x.index]
         local n,xp=lz_vitals.rank(k)
         xp=xp or t.training.xp[k] or 0
@@ -46,6 +61,8 @@ function draw(w,line,button,msg)
             msg=tr("pay").." "..x.pending.price.." RUB?"
         else
             button(w,4,"vit_skills")
+            button(w,5,"vit_exposure")
+            if (t.dirty or 0)>t.now then line(w,14,tr("dirty"),true) end
             x.quote=lz_vitals.offer()
             if x.quote then
                 line(w,12,x.quote.name.."   /   "..x.quote.price.." RUB",true)
@@ -66,6 +83,7 @@ function action(w,n)
         end
         x.pending=nil
     elseif n==13 then w.vitals=nil
+    elseif n==5 and not x.index then x.exposure=not x.exposure
     elseif n==4 then
         if x.index then x.index=nil else x.index=1 end
     elseif n==6 and not x.index then x.pending=x.quote
