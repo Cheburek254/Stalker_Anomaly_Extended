@@ -5,6 +5,7 @@ function draw(w,line,button,msg)
     local t=lz_vitals.state()
     button(w,13,"prod_back")
     button(w,3,"update")
+    if x.compat then return lz_compat.draw(w,line,button) end
     if x.exposure then
         button(w,5,"vit_tab")
         line(w,1,tr("exposure"),true)
@@ -65,6 +66,7 @@ function draw(w,line,button,msg)
         else
             button(w,4,"vit_skills")
             button(w,5,"vit_exposure")
+            button(w,8,"vit_compat")
             if (t.dirty or 0)>t.now then line(w,14,tr("dirty"),true) end
             x.home=lz_vitals.home_offer()
             if x.home then
@@ -94,6 +96,10 @@ function action(w,n)
         end
         x.pending=nil
     elseif n==13 then w.vitals=nil
+    elseif x.compat then
+        if n==4 then x.compat=nil
+        elseif n>=6 and n<=8 then lz_compat.switch(n-5) end
+    elseif n==8 and not x.index and not x.exposure then x.compat=true
     elseif n==5 and not x.index then x.exposure=not x.exposure
     elseif n==4 then
         if x.index then x.index=nil else x.index=1 end

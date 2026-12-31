@@ -512,4 +512,15 @@
   <string id="st_lz_home_vit_antirad"><text>Антирад</text></string>
   <string id="st_lz_home_vit_spend"><text>Потратить 1 ед. со склада</text></string>
   <string id="st_lz_home_vit_treated"><text>Медпункт начал лечение. Срок указан в состоянии персонажа.</text></string>
+  <string id="st_lz_home_vit_compat"><text>Дополнения</text></string>
+  <string id="st_lz_home_vit_owner"><text>Нажмите кнопку раздела, чтобы передать эффект внешней сборке.</text></string>
+  <string id="st_lz_home_vit_conf_injury"><text>Травмы</text></string>
+  <string id="st_lz_home_vit_conf_needs"><text>Потребности</text></string>
+  <string id="st_lz_home_vit_conf_animation"><text>Анимации</text></string>
+  <string id="st_lz_home_vit_internal"><text>Живая Зона</text></string>
+  <string id="st_lz_home_vit_external"><text>Внешняя сборка</text></string>
+  <string id="st_lz_home_vit_hint_injury"><text>Внешний режим отключает новые переломы и вмешательство в раны.</text></string>
+  <string id="st_lz_home_vit_hint_needs"><text>Внешний режим отключает возврат сытости, воды и отдыха.</text></string>
+  <string id="st_lz_home_vit_hint_animation"><text>Внешний режим сохраняет таймеры лечения и разделки сборки.</text></string>
+  <string id="st_lz_home_vit_keep"><text>Текущие болезни сохраняются. Настройки входят в сохранение.</text></string>
 </string_table>

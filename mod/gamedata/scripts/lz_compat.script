@@ -1,0 +1,34 @@
+-- Owner switches are per save. Keep existing cases and their recovery clocks.
+local external={}
+local keys={"injury","needs","animation"}
+local function snapshot(s)
+    local result={}
+    for _,k in ipairs(keys) do
+        if type(s)=="table" and s[k]==true then result[k]=true end
+    end
+    return result
+end
+function active(k)return not external[k]end
+function switch(i)
+    local k=keys[i]
+    if not k then return end
+    external[k]=not external[k]
+    lz_vitals.rebase(k)
+    return true
+end
+function draw(w,line,button)
+    local function tr(k)return lz_shelter.tr("vit_"..k)end
+    line(w,1,tr("compat"),true)
+    line(w,2,tr("owner"))
+    for i,k in ipairs(keys) do
+        button(w,i+5,"vit_conf_"..k)
+        line(w,i*3+1,tr("conf_"..k).."     /     "..tr(active(k) and "internal" or "external"),true)
+        line(w,i*3+2,tr("hint_"..k))
+    end
+    line(w,13,tr("keep"))
+    button(w,4,"vit_tab")
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(d)d.lz_compat=snapshot(external) end)
+    RegisterScriptCallback("load_state",function(d)external=snapshot(d.lz_compat) end)
+end

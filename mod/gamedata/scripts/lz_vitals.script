@@ -18,6 +18,15 @@ local function reset(d)
     t=d.lz_vitals and lz_health.clone(d.lz_vitals) or nil
     last,stamp,revision={},0,revision+1
 end
+function rebase(k)
+    if k=="injury" then
+        last.hit,last.blood=nil,nil
+        if t then t.open=nil end
+    elseif k=="needs" then
+        last.food,last.water,last.meal,last.drink,last.rest=nil,nil,nil,nil,nil
+    end
+    revision=revision+1
+end
 local function safe() return not not lz_home.here() end
 local function water() return actor_status_thirst and actor_status_thirst.get_water_deprivation end
 local function sleep_debt() return actor_status_sleep and actor_status_sleep.get_sleep_deprivation end
@@ -29,6 +38,7 @@ local function sample(a)
 end
 local function update_needs(a)
     sample(a)
+    if not lz_compat.active("needs") then return end
     local hungry=math.max(0,(last.food or t.food)-t.food)
     local thirsty=math.max(0,(last.water or t.water)-t.water)
     local f=(last.meal or 0)+hungry-scale("health","hunger",hungry)
@@ -46,27 +56,27 @@ local function used(o,sec)
     local food=ini_sys:r_float_ex(sec,"eat_satiety") or 0
     local drink=-(ini_sys:r_float_ex(sec,"eat_thirstiness") or 0)/10
     local f,w=lz_health.consume(t,sec,food,drink)
-    last.meal,last.drink=(last.meal or 0)+f,(last.drink or 0)+w
+    if lz_compat.active("needs") then last.meal,last.drink=(last.meal or 0)+f,(last.drink or 0)+w end
     -- Do not refund negative effects of meds or alcohol as passive decay.
     last.food,last.water=nil,nil
-    if t.blood>0 and lz_health.medicine(sec)=="wrap" then
+    if lz_compat.active("injury") and t.blood>0 and lz_health.medicine(sec)=="wrap" then
         local fraction=1-scale("vitality","treated_loss",1)
         if fraction>0 then db.actor.bleeding=fraction end
     end
 end
 local function slept(hours)
     local bonus=lz_health.sleep(state(),hours,safe())
-    last.rest=(last.rest or 0)+bonus
+    if lz_compat.active("needs") then last.rest=(last.rest or 0)+bonus end
     last.pos,last.power,last.env=nil,nil,nil
 end
 local function hit(o,amount,direction,who,bone)
-    if not amount or amount<=0 or safe() then return end
+    if not lz_compat.active("injury") or not amount or amount<=0 or safe() then return end
     state()
     lz_health.impact(t,amount,bone)
     last.hit=true
 end
 local function wounds(a)
-    if not last.hit then return end
+    if not lz_compat.active("injury") or not last.hit then return end
     local initial=last.blood==0
     local spared=lz_health.trauma(t,t.blood>(last.blood or 0))
     if spared and initial then

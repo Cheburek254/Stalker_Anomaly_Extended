@@ -24,6 +24,7 @@ local function guides()
     end)
 end
 function retime(actions,factor)
+    if type(actions)~="table" or type(factor)~="number" or factor<=0 then return end
     local times={}
     for ms in pairs(actions) do
         if type(ms)~="number" or ms<0 then return end
@@ -44,6 +45,7 @@ local function effects()
     if type(queue)~="table" then return end
     fx=true
     actor_effects.play_item_fx=function(name,...)
+        if not lz_compat.active("animation") then return play(name,...) end
         local k=lz_health.medicine(name)
         local cut=type(name)=="string" and name:match("^mutant_looting")
         if not (k or cut) then return play(name,...) end
@@ -66,7 +68,11 @@ local function harvesting()
     loot=cls.Loot
     local function count(w)
         local n=0
-        for _,v in pairs(w.loot or {}) do n=n+v.count end
+        if type(w.loot)~="table" then return 0 end
+        for _,v in pairs(w.loot) do
+            if type(v)~="table" or type(v.count)~="number" then return 0 end
+            n=n+v.count
+        end
         return n
     end
     cls.Loot=function(w,...)
@@ -105,6 +111,7 @@ local function repairs()
         return degrade(o,n,...)
     end
     cls.OnRepair=function(w,...)
+        if not (w.CC and w.CC[1] and w.CC[1].GetCell_Selected) then return repair(w,...) end
         local main=w.CC[1]:GetCell_Selected(true)
         kit,key=w.obj,main and main:id()
         local ok,r=pcall(repair,w,...)
