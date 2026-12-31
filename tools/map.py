@@ -22,6 +22,7 @@ header=h.split('<body>')[0].replace('Карта разработки','Убеж�
 body=convert('homes',guide)
 (target/'homes.html').write_text(header+'<body><main>'+body+'</main></body></html>','utf8')
 plan=plan.replace('](homes-19.md)','](homes.html)').replace('](campaign-20.md)','](campaign20.html)')
+plan=plan.replace('](cargo-28.md)','](cargo28.html)')
 plan=plan.replace('](special-27.md)','](special27.html)')
 plan=plan.replace('](network-26.md)','](network26.html)')
 plan=plan.replace('](people-25.md)','](people25.html)')

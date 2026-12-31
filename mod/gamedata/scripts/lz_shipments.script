@@ -1,0 +1,161 @@
+-- Seven local counters broker RUB consignments. Only loose backpack cargo.
+local s
+local epoch,stamp,busy=0,0,false
+local function clock()return math.floor(lz_shelter.hour())end
+local function book()
+    if not s then s=lz_consign.new();s.removed={} end
+    return s
+end
+local function eligible(o)
+    local sec=o:section()
+    if not lz_consign.category(sec) or IsItem("quest",sec,o) then return end
+    local item=o:cast_InventoryItem()
+    if not item or item:IsQuestItem() then return end
+    local p=o:parent()
+    if not p or p:id()~=db.actor:id() or o:condition()<.35 then return end
+    local id=o:id()
+    if book().removed[id] then return end
+    return {sec=sec,id=id,cost=o:cost(),condition=o:condition()}
+end
+function list()
+    local t={}
+    db.actor:iterate_ruck(function(_,o)
+        local entry=eligible(o)
+        if entry then t[#t+1]=entry end
+    end,nil)
+    table.sort(t,function(a,b)return a.sec<b.sec or a.sec==b.sec and a.id<b.id end)
+    return t
+end
+local function find(id)
+    for _,x in ipairs(list()) do if x.id==id then return x end end
+end
+local function guard()
+    for _,p in ipairs(lz_population.contacts()) do
+        if p.trust>=10 and p.energy>=40 and p.wound<25 and p.role=="guard" then return p.uid end
+    end
+end
+local function conditions(x,h)
+    local region=level.name()
+    local day=math.floor(h/24)
+    return {h=h,region=region,risk=lz_patrol.status(region),guard=guard(),
+        factor=lz_market.regional(region,day,x.sec),demand=1+.07*math.sin(day*.61+#x.sec),
+        charm=lz_core.charm(),logistics=lz_vitals.rank("logistics")}
+end
+function offer(id,mode,insured)
+    local x=find(id)
+    if not x then return nil,"missing" end
+    x.mode,x.insured=mode,insured
+    local h=clock()
+    local q=lz_consign.preview(book(),x,conditions(x,h))
+    if not q then return nil,"full" end
+    q.epoch,q.ticket=epoch,lz_core.ticket()
+    local r=lz_cashier.nearby()
+    if not r then return q,"far" end
+    q.desk=r.id
+    if q.now>lz_bank.available(r.id,"RUB",math.floor(h/24),lz_comms.status().bank) then return q,"till" end
+    if db.actor:money()+q.now<0 then return q,"funds" end
+    return q
+end
+local function equal(t,q)
+    if not t or not q or not lz_core.current(t.ticket) then return false end
+    for k,v in pairs(q) do if k~="ticket" and t[k]~=v then return false end end
+    return true
+end
+local function change(a,n)
+    local before=a:money()
+    if before+n<0 or before+n>2147483647 then return false end
+    if n==0 then return true end
+    a:give_money(n)
+    local after=a:money()
+    if after==before+n then return true end
+    if after~=before then a:give_money(before-after) end
+    return false
+end
+function sign(t)
+    if not t or busy or t.epoch~=epoch then return false,"changed" end
+    local q,why=offer(t.identity,t.mode,t.insured)
+    if why or not equal(t,q) then return false,why or "changed" end
+    local o=level.object_by_id(q.identity)
+    if not o or o:section()~=q.sec or not eligible(o) then return false,"changed" end
+    local test=lz_health.clone(s)
+    local now,sale=lz_consign.start(test,q,db.actor:money(),math.random(0,99))
+    if not now or now~=q.now then return false,"changed" end
+    busy=true
+    if not change(db.actor,now) then busy=false;return false,"funds" end
+    local ok,removed=pcall(alife_release,o)
+    if not ok or not removed then
+        change(db.actor,-now)
+        busy=false
+        return false,"failed"
+    end
+    test.removed[q.identity]=q.sec
+    s,epoch,busy=test,epoch+1,false
+    lz_bank.change(q.desk,"RUB",-now)
+    lz_core.shipment(math.floor(q.hour/24),q.desk,q.seq,q.sec,now,sale,q.mode)
+    return true,"accepted"
+end
+local function tick()
+    if not s then return end
+    local h=clock()
+    for id,sec in pairs(s.removed) do
+        local obj=alife_object(id)
+        if not obj or obj:section_name()~=sec then s.removed[id]=nil end
+    end
+    for _,id in ipairs(lz_consign.open(s)) do
+        local d=s.contracts[id]
+        if h>=d.eta and not d.due then
+            local event=lz_consign.update(s,id,h,lz_patrol.status(d.region)>=30)
+            if event then
+                epoch=epoch+1
+                if actor_menu and actor_menu.set_msg then
+                    actor_menu.set_msg(1,"#"..id.."   "..lz_shipping_pda.message(event),5)
+                end
+            end
+        end
+    end
+end
+function board()
+    tick()
+    local w=book()
+    return lz_health.clone(w),lz_consign.open(w)
+end
+function receipt(id)
+    tick()
+    local d=book().contracts[id]
+    if not d or not d.due then return nil,"changed" end
+    local r=lz_cashier.nearby()
+    if not r then return nil,"far" end
+    local h=clock()
+    local n=math.min(d.due,lz_bank.available(r.id,"RUB",math.floor(h/24),lz_comms.status().bank))
+    if n<1 then return nil,"till" end
+    return {id=id,rev=d.revision,h=h,amount=n,sec=d.sec,desk=r.id,epoch=epoch,ticket=lz_core.ticket()}
+end
+function collect(t)
+    if not t or busy or t.epoch~=epoch then return false,"changed" end
+    local q,why=receipt(t.id)
+    if not equal(t,q) then return false,why or "changed" end
+    local test=lz_health.clone(s)
+    local cash=lz_consign.pay(test,q.id,q.rev,q.h,q.amount)
+    if not cash then return false,"changed" end
+    if not change(db.actor,q.amount) then return false,"funds" end
+    s,epoch=test,epoch+1
+    lz_bank.change(q.desk,"RUB",-q.amount)
+    lz_core.shipment(math.floor(q.h/24),q.desk,q.id,q.sec,q.amount,cash,cash>0 and "payout" or "insurance")
+    if cash>0 then lz_vitals.earn("logistics",6,"cargo"..q.id) end
+    return true,"paid"
+end
+local function update()
+    if not s or not level.present() or not (next(s.removed) or next(s.contracts)) then return end
+    local now=time_global()
+    if now<stamp and stamp-now<=3500 then return end
+    stamp=now+3500
+    tick()
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(d)d.lz_consignment=s and lz_health.clone(s) end)
+    RegisterScriptCallback("load_state",function(d)
+        s=d.lz_consignment and lz_health.clone(d.lz_consignment) or nil
+        epoch,stamp,busy=epoch+1,0,false
+    end)
+    RegisterScriptCallback("actor_on_update",update)
+end

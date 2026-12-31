@@ -43,6 +43,29 @@ local function commit(day,kind,label,count,delta,npc)
     return true
 end
 
+-- A bounded sales history survives the 32 visible receipt limit.
+local function sold(day,amount)
+    if amount<=0 then return end
+    state.sales=state.sales or {}
+    local k=tostring(day)
+    state.sales[k]=(state.sales[k] or 0)+amount
+    for d in pairs(state.sales) do
+        if tonumber(d)<state.day-41 then state.sales[d]=nil end
+    end
+end
+function proceeds(day,days)
+    local total=0
+    for d,amount in pairs(state.sales or {}) do
+        if tonumber(d)<=day and tonumber(d)>day-days then total=total+amount end
+    end
+    return total
+end
+function shipment(day,desk,id,sec,delta,sale,reason)
+    commit(day,"cargo",sec,1,delta,desk)
+    local r=state.receipts[#state.receipts]
+    r.manifest,r.outcome,r.sale=id,reason,sale
+    sold(day,sale)
+end
 -- Observe native trade only. Never transfer items or money here.
 function settled(t,day,cart,actor_delta,npc_delta)
     if not current(t) or actor_delta==0 or actor_delta~=-npc_delta then return false end
@@ -54,7 +77,9 @@ function settled(t,day,cart,actor_delta,npc_delta)
         state.charisma=state.charisma or {}
         lz_skills.purchase(state.charisma,day,cart.npc,-actor_delta)
     end
-    return commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
+    local ok=commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
+    if ok and not cart.buy and type(cart.npc)=="number" then sold(day,actor_delta) end
+    return ok
 end
 
 function exchange(t,day,code,units,delta)
@@ -189,5 +214,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.27 core ready")
+    printf("[Living Zone] 0.28 core ready")
 end

@@ -1,0 +1,104 @@
+local modes={"instant","advance","wait"}
+local titles={"Продать сейчас","Аванс и доплата","Ждать всю сумму"}
+local status={enroute="В пути",delayed="Задержка",lost="Груз потерян",sold="Продано",
+    compensated="Страховая выплата",deliver="Груз доставлен",delay="Караван задержан",
+    claim="Доступна страховка",accepted="Предмет принят. Квитанция в журнале.",
+    paid="Выплата получена.",missing="Предмет недоступен.",failed="Передача не состоялась.",
+    far="Для операции подойдите к одному из семи кассиров на 4 м.",
+    full="До шести активных отправлений. Проверьте раздел «В пути».",
+    till="Кассе не хватает наличных. Попробуйте другую точку выдачи."}
+function message(k)return status[k] or lz_shelter.tr(k)end
+function new()return {page=1,i=1,mode=1,insured=false} end
+local function name(sec)return ui_item.get_sec_name(sec)end
+local function order(w,line,button,x)
+    local list=lz_shipments.list()
+    x.count=#list
+    x.i=math.max(1,math.min(x.i,#list))
+    line(w,1,"КАРАВАНЫ     /     В рюкзаке подходящих предметов    "..#list,true)
+    local item=list[x.i]
+    if not item then
+        line(w,3,"Положите в рюкзак свободный артефакт или трофей мутанта.")
+        line(w,4,"Не принимаются сюжетные вещи, контейнеры, мясо и предметы хуже 35%.")
+        line(w,6,"На месте платят сразу. Караван может потерять груз целиком.")
+        return
+    end
+    line(w,2,x.i.." / "..#list.."    "..name(item.sec).."    "..math.floor(item.condition*100+.5).."%    #"..item.id,true)
+    line(w,3,titles[x.mode].."     /     Полис    "..(x.insured and "да" or "нет"))
+    button(w,6,"Вещь <");button(w,7,"Вещь >");button(w,8,"Способ")
+    if x.mode~=1 then button(w,9,"Полис") end
+    local q,why=lz_shipments.offer(item.id,modes[x.mode],x.insured)
+    if q then
+        line(w,4,"Выкуп здесь    "..q.here.." RUB     /     У покупателя    "..q.there.." RUB")
+        line(w,5,"Сейчас    "..q.now.." RUB     /     После доставки    "..q.later.." RUB",true)
+        line(w,6,"Итого при успехе    "..q.net.." RUB     /     Разница    "..string.format("%+d",q.net-q.here).." RUB")
+        if x.mode~=1 then
+            line(w,7,"До прибытия    "..(q.eta-q.hour).." ч     Риск    "..q.risk.."%"..(q.guard and "     Помощь знакомого" or ""))
+            line(w,8,"Полис    "..q.fee.." RUB     /     Компенсация    "..q.cover.." RUB")
+            line(w,9,"При потере останется    "..(q.now+q.cover).." RUB с учётом полиса.")
+            line(w,10,"Страховщик платит через сутки после ожидаемой доставки.")
+        end
+        line(w,11,"После подтверждения предмет навсегда покинет рюкзак.")
+        if not why then button(w,10,"Передать");x.offer=q end
+    end
+    if why then line(w,12,message(why),true) end
+end
+local function overview(w,line,button,x)
+    local s,ids=lz_shipments.board()
+    x.count=#ids
+    x.i=math.max(1,math.min(#ids,x.i))
+    local id=ids[x.i]
+    local d=s.contracts[id]
+    line(w,1,"ПЕРЕВОЗКИ    /    Открыто    "..#ids.." из 6",true)
+    if d then
+        line(w,2,"№"..id.."    "..name(d.sec).."     /     "..message(d.status),true)
+        line(w,3,game.translate_string(d.region).."     /     Получатель    "..(d.buyer=="lab" and "учёные" or "охотники"))
+        local h=math.floor(lz_shelter.hour())
+        line(w,4,"Аванс    "..d.advance.." RUB     Взнос    "..d.fee.." RUB     Страховка    "..d.cover.." RUB")
+        if d.due then
+            line(w,5,"К выдаче    "..d.due.." RUB. Выплаты доступны у семи кассиров.",true)
+            local q,why=lz_shipments.receipt(id)
+            if q then button(w,10,"Забрать");x.offer=q
+            else line(w,6,message(why)) end
+        elseif d.status=="lost" then line(w,5,"До компенсации    "..math.max(0,d.eta+24-h).." ч")
+        elseif d.status=="delayed" then line(w,5,"До окончательного решения    "..math.max(0,d.eta+48-h).." ч")
+        else line(w,5,"До ожидаемого прибытия    "..math.max(0,d.eta-h).." ч") end
+        if #ids>1 then button(w,6,"Груз <");button(w,7,"Груз >") end
+    else line(w,2,"Активных отправлений пока нет.") end
+    line(w,8,"Закрытые сделки    /    сумма после комиссии и страхового взноса",true)
+    for i=1,4 do
+        local r=s.log[#s.log-i+1]
+        if r then line(w,8+i,"№"..r.id.."   "..name(r.sec).."   /   "..message(r.result).."   "..r.net.." RUB") end
+    end
+end
+function draw(w,line,button,msg)
+    local x=w.shipping
+    x.offer=nil
+    button(w,5,x.page==1 and "В пути" or "Отправить")
+    if x.page==1 then order(w,line,button,x) else overview(w,line,button,x) end
+    if x.pending then
+        for n=5,10 do button(w,n,nil) end
+        button(w,9,"Отмена");button(w,10,"Подтвердить")
+        local t=x.pending
+        msg=t.amount and ("Получить "..t.amount.." RUB?") or
+            ("Передать "..name(t.sec).."?   Сейчас "..string.format("%+d",t.now).." RUB")
+    end
+    if msg then line(w,13,msg,true) end
+end
+function action(w,n)
+    local x=w.shipping
+    local msg
+    if x.pending then
+        if n==10 then
+            local ok,k
+            if x.pending.amount then ok,k=lz_shipments.collect(x.pending)
+            else ok,k=lz_shipments.sign(x.pending) end
+            msg=message(k)
+        end
+        x.pending=nil
+    elseif n==5 then x.page,x.i=3-x.page,1
+    elseif (n==6 or n==7) and x.count>0 then x.i=(x.i-1+(n==6 and -1 or 1))%x.count+1
+    elseif n==8 then x.mode=x.mode%3+1;if x.mode==1 then x.insured=false end
+    elseif n==9 and x.mode~=1 then x.insured=not x.insured
+    elseif n==10 then x.pending=x.offer end
+    w:Refresh(msg)
+end

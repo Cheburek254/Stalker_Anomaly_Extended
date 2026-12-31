@@ -1,0 +1,106 @@
+-- A cargo receipt refers to a manifest, never to a future object with the
+-- same engine id. Live ownership is required only at signature.
+local function set(t)
+    local result={}
+    for _,k in ipairs(t) do result[k]=true end
+    return result
+end
+local artifacts=set({"itcher","pin","cristall","fireball","blood","mincer_meat","bracelet","baloon",
+    "electra_sparkler","sponge","ring","electra_flash","cristall_flower","lobster_eyes","electra_moonlight",
+    "black_spray","medusa","vyvert","empty","full_empty","night_star","gravi","gold_fish","dummy_glassbeads",
+    "eye","fire","dummy_battery","dummy_dummy","ice","soul","fuzz_kolobok","glass"})
+local parts=set({"krovosos_jaw","boar_leg","chimera_kogot","chimera_claw","dog_tail","flesh_eye",
+    "psevdodog_tail","snork_leg","snork_mask","tushkano_head","pseudogigant_hand","pseudogigant_eye",
+    "controller_glass","controller_hand","burer_hand","cat_tail","fracture_hand","zombi_hand","crow_beak",
+    "lurker_tail","lurker_eye","psysucker_hand"})
+function category(sec)
+    if artifacts[sec:match("^af_(.+)$")] then return "artifact" end
+    if parts[sec:match("^mutant_part_(.+)$")] then return "part" end
+end
+function new()
+    local s=lz_cargo.new()
+    s.log={}
+    return s
+end
+function open(s)
+    local r={}
+    for id in pairs(s.contracts) do r[#r+1]=id end
+    table.sort(r)
+    return r
+end
+function options(sec,cost,condition,local_factor,demand)
+    local kind=category(sec)
+    if not kind or type(cost)~="number" or cost<=0 or type(condition)~="number" or condition<.35
+        or condition>1 or not local_factor or not demand then return end
+    local c=cost*condition
+    local here=math.floor(c*math.min(.43,.34*local_factor))
+    local there=math.floor(c*math.min(.74,(kind=="artifact" and .68 or .64)*demand))
+    if here<1 or there<=here then return end
+    return here,there
+end
+function preview(s,x,env)
+    if not x or #open(s)>=6 or type(x.insured)~="boolean" then return end
+    local kind=category(x.sec)
+    local here,there=options(x.sec,x.cost,x.condition,env.factor,env.demand)
+    if not here then return end
+    local terms=lz_cargo.quote(x.mode,here,there,x.insured,env.charm)
+    if not terms then return end
+    local service=x.mode~="instant"
+    local risk=service and math.max(3,math.min(55,10+env.risk-(env.guard and 5 or 0))) or 0
+    local duration=lz_skills.value("logistics","freight_time",env.logistics,kind=="artifact" and 48 or 24)
+    return {mode=x.mode,here=here,there=there,insured=x.insured,now=terms.now,later=terms.later,
+        cover=terms.cover,fee=terms.fee,net=terms.net,seq=s.next_id,item="manifest_"..s.next_id,
+        sec=x.sec,identity=x.id,condition=x.condition,buyer=kind=="artifact" and "lab" or "hunter",
+        currency="RUB",squad=env.guard and "patrol_"..env.guard or "freight",guard=env.guard,
+        risk=risk,eta=env.h+(service and math.ceil(duration) or 0),hour=env.h,rank=env.charm,region=env.region}
+end
+local function archive(s,d,id,outcome,h)
+    local log=s.log
+    log[#log+1]={id=id,sec=d.sec,result=outcome,hour=h,net=d.now+(d.remitted or 0)}
+    if #log>12 then table.remove(log,1) end
+    s.reserved[d.item],s.contracts[id]=nil,nil
+end
+function start(s,q,funds,roll)
+    if not q or q.seq~=s.next_id or #open(s)>=6 or not roll or roll<0 or roll>=100 then return end
+    s.charisma=q.rank
+    local now,sale=lz_cargo.sign(s,q.seq,q,funds)
+    if not now then return end
+    local d=s.contracts[q.seq]
+    d.sec,d.region,d.risk,d.roll,d.guard=q.sec,q.region,q.risk,roll,q.guard
+    d.remitted=0
+    if d.status=="sold" then archive(s,d,q.seq,"sold",q.hour) end
+    return now,sale
+end
+-- Route updates create a payable, never change the actor wallet.
+function update(s,id,h,blocked)
+    local d=s.contracts[id]
+    if not d or h<d.eta or d.due then return end
+    if d.status=="enroute" or d.status=="delayed" then
+        local event
+        if blocked and h<d.eta+48 then
+            if d.status=="delayed" then return end
+            event="delay"
+        elseif blocked or d.roll<d.risk then event="lost"
+        else event="deliver" end
+        local value,sale=lz_cargo.resolve(s,id,d.revision,h,event,0)
+        if not value then return end
+        if event=="deliver" then d.due,d.sale=value,sale
+        elseif event=="lost" and d.cover==0 then archive(s,d,id,"lost",h);return "lost" end
+        if event~="lost" then return event end
+    end
+    if d.status=="lost" and d.cover>0 and h>=d.eta+24 then
+        local value=lz_cargo.resolve(s,id,d.revision,h,"claim",0)
+        if value then d.due,d.sale=value,0;return "claim" end
+    end
+end
+function pay(s,id,rev,h,amount)
+    local d=s.contracts[id]
+    if not d or d.revision~=rev or not d.due or not amount or amount<=0 or amount>d.due
+        or amount~=math.floor(amount) or h<d.last then return end
+    d.remitted,d.due,d.revision=d.remitted+amount,d.due-amount,d.revision+1
+    -- Count only settled sales. Recognize an advance on first successful
+    -- payout after delivery. Insurance and advances on lost goods are excluded.
+    local income=d.sale>0 and (amount+(d.remitted==amount and d.advance or 0)) or 0
+    if d.due==0 then archive(s,d,id,d.status,h) end
+    return income
+end
