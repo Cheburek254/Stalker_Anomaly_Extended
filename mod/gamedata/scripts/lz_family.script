@@ -72,11 +72,22 @@ end
 function offer(op,n,channel)
     if not advance() then return nil,"origin" end
     local amount=values(op,n)
-    if not amount then return nil,"changed" end
+    local terms,why
+    if not amount then
+        terms,why=lz_lending.terms(s,op,n,channel)
+        if not terms then return nil,why end
+        channel,amount=terms.channel,terms.amount
+    end
     local q={epoch=epoch,seq=s.next_id,ticket=lz_core.ticket(),hour=s.now,op=op,n=n,
         origin=s.origin,channel=channel,amount=amount}
-    if amount==0 then return q end
-    if amount>s.family.total-s.family.paid then return nil,"excess" end
+    for k,v in pairs(terms or {}) do q[k]=v end
+    if amount==0 and op~="proof" then return q end
+    if op=="family" and amount>s.family.total-s.family.paid then return nil,"excess" end
+    if op=="issue" or op=="proof" then
+        if not lz_comms.status().bank then return nil,"offline" end
+        if lz_core.balance("RUB")+amount>2147483647 then return nil,"excess" end
+        return q
+    end
     if channel=="cash" then
         local desk=lz_cashier.nearby()
         if not desk then return nil,"desk" end
@@ -99,15 +110,20 @@ function confirm(t)
         epoch=epoch+1
         return true,"chosen"
     end
+    if q.op=="scan" then
+        s.evidence=q.hour
+        epoch=epoch+1
+        return true,"scanned"
+    end
     local trial=lz_health.clone(s)
-    local delta=lz_credit.apply(trial,trial.next_id,"pay",q.op,q.amount,q.amount)
+    local delta=lz_lending.apply(trial,q)
     if not delta then return false,"changed" end
     busy=true
-    local ok=lz_core.contract(q.ticket,q.hour,q.op,q.channel,q.desk,delta)
+    local ok=delta==0 or lz_core.contract(q.ticket,q.hour,q.op,q.channel,q.desk,delta)
     busy=false
     if not ok then return false,"changed" end
     s,epoch=trial,epoch+1
-    return true,"paid"
+    return true,q.op=="proof" and "revised" or q.op=="issue" and "issued" or "paid"
 end
 local function death(npc)
     if not npc or not get_object_story_id then return end

@@ -1,0 +1,67 @@
+local function evidence(w,line,button,s,x,p,messages)
+    local f=s.family
+    local loc,name=lz_lending.point(s.origin)
+    line(w,1,"ПРОВЕРКА РАСПИСКИ    /    "..p.title,true)
+    for i,v in ipairs(p.proof) do line(w,i+1,v) end
+    line(w,6,game.translate_string(loc).."   /   "..game.translate_string("st_"..name.."_name"),true)
+    if f.proof then
+        line(w,8,"Улика принята. Долг уменьшен на "..(f.original-f.total).." RUB.",true)
+        line(w,9,"Сумма после пересмотра    "..f.total.." RUB")
+        return
+    end
+    if #f.dues==0 then line(w,8,"Дождитесь начала графика платежей.");return end
+    local q,why=lz_family.offer(s.evidence and "proof" or "scan")
+    if s.evidence then
+        line(w,7,"Копия сохранена в КПК. Передайте её при связи с банком.")
+        line(w,8,"Новая сумма    "..(f.original*.75).." RUB")
+        if q then line(w,9,"К возврату на счёт    "..q.amount.." RUB",true) end
+    else
+        local d=lz_lending.distance(s.origin)
+        line(w,7,"На месте запишите копию в пределах 55 м от точки.")
+        if d then line(w,8,"До точки    "..math.ceil(d).." м",true) end
+    end
+    if q then x.offer=q;button(w,10,s.evidence and "Передать" or "Записать")
+    else line(w,10,messages[why]) end
+end
+local function loan(w,line,button,s,x,messages)
+    local m=lz_lending
+    local limit,weeks,trust,fame=m.limits(s)
+    local d=s.loan
+    line(w,1,"БАНК    /    Счёт    "..lz_core.balance("RUB").." RUB   /   Наличные    "..db.actor:money().." RUB",true)
+    line(w,2,"Доверие    "..trust.." / 100     Известность    "..fame.." / 100     Заказы    "..s.jobs)
+    line(w,3,"Подтверждённый доход в неделю    "..lz_credit.income(s).." RUB")
+    line(w,4,"В расчёте полные награды, половина продаж, минус расходы.")
+    if not d then
+        line(w,5,"Лимит    "..limit.." RUB     /     Срок    "..weeks.." нед.",true)
+        if limit==0 then
+            line(w,7,"Нужно выбрать историю, выполнить два заказа и набрать 20 доверия.")
+            line(w,8,"Сначала погасите просрочку. Банк резервирует семейные взносы.")
+            line(w,9,"С первой полной недели лимит зависит от подтверждённого дохода.")
+            return
+        end
+        local n=({5000,15000,50000,100000,math.floor(limit/1000)*500,limit})[x.n]
+        line(w,6,"Получить на счёт    "..n.." RUB     /     Вернуть    "..(n*108/100).." RUB",true)
+        line(w,7,"Надбавка за весь срок    8%     /     Первый платёж    "..math.floor(n*1.08/weeks).." RUB")
+        line(w,8,"Просрочка    1% в сутки от невнесённой части, до 20% суммы займа.")
+    else
+        local total,fine=m.remaining(s)
+        local due,h=lz_family.next_due(s,"loan")
+        line(w,5,"Выдано    "..d.principal.." RUB    /    Остаток    "..total.." RUB     /     Пеня    "..fine,true)
+        line(w,6,"Просрочено по графику    "..lz_credit.arrears(s,"loan").." RUB")
+        if due then line(w,7,"Взнос    "..due.." RUB     /     "..(h>0 and ("через "..h.." ч") or ("просрочка "..-h.." ч"))) end
+        local amount=({1000,5000,10000,50000,due or fine,total})[x.n]
+        line(w,8,"Оплатить    "..amount.." RUB    /    "..(x.channel=="bank" and "со счёта" or "наличными"),true)
+        button(w,8,"Источник")
+    end
+    button(w,6,"Сумма <");button(w,7,"Сумма >")
+    local q,why=lz_family.offer(d and "loan" or "issue",x.n,x.channel)
+    if q then x.offer=q;button(w,10,d and "Внести" or "Получить")
+    else line(w,10,messages[why],true) end
+    line(w,11,"Зачтено с начала игры    /    Награды    "..s.totals.job.." RUB")
+    line(w,12,"Продажи    "..s.totals.loot.." RUB     /     Расходы    "..s.totals.expense.." RUB")
+end
+function draw(w,line,button,s,x,p,messages)
+    button(w,5,"История")
+    if x.page==3 then loan(w,line,button,s,x,messages)
+    else evidence(w,line,button,s,x,p,messages) end
+end

@@ -1,0 +1,80 @@
+-- The lender has its own credit line. Cash desks never mint cash on issue.
+local points={
+    stalker={"l02_garbage","gar_smart_terrain_3_5"},
+    csky={"k00_marsh","mar_smart_terrain_5_8"},
+    dolg={"l05_bar","bar_dolg_bunker"},
+    freedom={"l07_military","mil_smart_terrain_4_3"},
+    ecolog={"l08_yantar","yan_smart_terrain_2_5"},
+    killer={"l09_deadcity","cit_killers_2"},
+    army={"l03_agroprom","agr_smart_terrain_4_6"},
+    bandit={"l04_darkvalley","val_smart_terrain_1_2"},
+    monolith={"l11_pripyat","pri_smart_snork_lair2"},
+    renegade={"k00_marsh","mar_smart_terrain_3_3"},
+    greh={"l10_red_forest","red_smart_terrain_3_2"},
+    isg={"jupiter","jup_b205_smart_terrain"}
+}
+function point(origin)
+    local p=points[origin]
+    if p then return p[1],p[2] end
+end
+function distance(origin)
+    local map,name=point(origin)
+    if map~=level.name() or not SIMBOARD or not SIMBOARD.smarts_by_names then return end
+    local site=SIMBOARD.smarts_by_names[name]
+    if site and site.position then return db.actor:position():distance_to(site.position) end
+end
+function rating(s,rep,rank)
+    local trust=math.floor(25+rep/50+math.min(15,s.jobs/3)+math.min(10,(s.repaid or 0)*2))
+    local fame=math.floor(rank/280)
+    return math.max(0,math.min(100,trust)),math.max(0,math.min(100,fame))
+end
+function limits(s)
+    local a=db.actor
+    local trust,fame=rating(s,a.character_reputation and a:character_reputation() or 0,
+        a.character_rank and a:character_rank() or 0)
+    local liquid=math.max(0,750000-(s.loan and s.loan.principal or 0))
+    local amount,weeks=lz_credit.quote(s,trust,fame,liquid)
+    if not s.choice then amount=0 end
+    return amount,weeks,trust,fame,liquid
+end
+function remaining(s)
+    local d=s.loan
+    if not d then return 0,0 end
+    local fine=math.floor(d.fine100/100)-d.fine_paid
+    return d.total-d.paid+fine,fine
+end
+function terms(s,op,n,channel)
+    if op=="issue" then
+        local limit,weeks,trust,fame,liquid=limits(s)
+        if limit==0 or not s.open then return nil,"limit" end
+        local amount=({5000,15000,50000,100000,math.floor(limit/1000)*500,limit})[n]
+        if not amount or amount==0 or amount>limit then return nil,"limit" end
+        return {amount=amount,weeks=weeks,trust=trust,fame=fame,liquid=liquid,channel="bank"}
+    elseif op=="loan" and s.loan then
+        local left,fine=remaining(s)
+        local due=lz_family.next_due(s,"loan") or 0
+        local amount=({1000,5000,10000,50000,due>0 and due or fine,left})[n]
+        if not amount or amount>left or amount<=0 then return nil,"excess" end
+        return {amount=amount,channel=channel}
+    elseif (op=="scan" or op=="proof") and s.family and #s.family.dues>0 and not s.family.proof then
+        if not s.evidence and op=="scan" then
+            local d=distance(s.origin)
+            if not d or d>55 then return nil,"far" end
+            return {amount=0}
+        elseif s.evidence and op=="proof" then
+            local refund=math.max(0,s.family.paid-s.family.original*3/4)
+            return {amount=refund,channel="bank",proof=s.origin=="stalker" and "archive" or "proof_"..s.origin}
+        end
+    end
+    return nil,"changed"
+end
+function apply(s,q)
+    if q.op=="issue" then
+        return lz_credit.apply(s,s.next_id,"issue",q.amount,q.trust,q.fame,q.liquid)
+    elseif q.op=="proof" then
+        return lz_credit.apply(s,s.next_id,"proof",q.proof)
+    end
+    local delta=lz_credit.apply(s,s.next_id,"pay",q.op,q.amount,q.amount)
+    if delta and q.op=="loan" and not s.loan then s.repaid=(s.repaid or 0)+1 end
+    return delta
+end
