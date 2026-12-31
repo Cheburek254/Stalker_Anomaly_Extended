@@ -61,6 +61,7 @@ function UILZFinance:Refresh(msg)
     button(self,12,self.special and "> Заказы" or "Заказы")
     button(self,13,self.shipping and "> Грузы" or "Грузы")
     button(self,14,self.family and "> Долг" or "Долг")
+    if self.shelves then return lz_stock_pda.draw(self,line,button) end
     if self.family then return lz_family_pda.draw(self,line,button,msg) end
     if self.shipping then return lz_shipping_pda.draw(self,line,button,msg) end
     if self.special then return lz_special_pda.draw(self,line,button,msg) end
@@ -148,6 +149,7 @@ function UILZFinance:Refresh(msg)
         line(self,14,"В окне торговли V меняет валюту. Для оплаты со счёта нужна связь.")
         if self.offset>0 then button(self,5,"Назад") end
         if self.offset+10<n then button(self,6,"Далее") end
+        button(self,7,"Остатки")
     end
     if self.pending then
         local q=self.pending
@@ -168,7 +170,7 @@ end
 
 function UILZFinance:Action(i)
     local msg
-    if i<=4 or i>=11 then self.family=nil end
+    if i<=4 or i>=11 then self.family,self.shelves=nil,nil end
     if i==14 then
         self.pending,self.page,self.net,self.special,self.shipping,self.family=nil,8,nil,nil,nil,lz_family_pda.new()
     elseif i==13 then
@@ -194,6 +196,8 @@ function UILZFinance:Action(i)
                 msg=lz_cashier.confirm(q) and "Операция проведена. Чек в журнале." or "Отказ. Проверьте сумму, комиссию и доступность кассы."
             else msg=lz_wallet.settle(q,tab) end
         end
+    elseif self.shelves then return lz_stock_pda.action(self,i)
+    elseif self.page==4 and i==7 then self.shelves={i=1,start=0}
     elseif self.page>=3 then
         self.offset=math.max(0,self.offset+(i==5 and -10 or 10))
     elseif i<=6 then

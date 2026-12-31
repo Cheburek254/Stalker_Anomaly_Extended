@@ -51,6 +51,7 @@ local function adjust(kind,obj,profile,cost,ret)
         end
         if limit and limit[s] then m=m*limit[s] end
     end
+    if profile.lz_shop and lz_stock then m=m*lz_stock.factor(profile.lz_shop,s,profile.mode) end
     local total=cost*m
     if profile.mode==2 then
         local factor=lz_patrol and lz_patrol.factor(loc,s) or 1

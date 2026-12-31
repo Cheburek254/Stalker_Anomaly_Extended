@@ -1,0 +1,84 @@
+-- Only record real visits. Never create items or poll distant inventories.
+local book={}
+local staples={bandage=true,water_drink=true,bread=true}
+local watch={"bandage","medkit","medkit_army","medkit_scientic","antirad","drug_coagulant",
+    "water_drink","mineral_water","bread","conserva","tushonka","sausage","energy_drink",
+    "medkit_ai1","ammo_9x18_fmj","ammo_9x19_fmj","ammo_5.45x39_fmj","ammo_5.45x39_ap",
+    "ammo_5.56x45_fmj","ammo_7.62x39_fmj","ammo_7.62x54_7h1","ammo_12x70_buck","ammo_12x76_zhekan"}
+function sections() return watch end
+function target(s)
+    if type(s)~="string" then return end
+    local qty,chance=s:match("^%s*(%d+)%s*,?%s*([%d%.]*)%s*$")
+    qty,chance=tonumber(qty),tonumber(chance) or (chance=="" and 1 or nil)
+    if qty and qty>0 and chance and chance>0 and chance<=1 then
+        return math.max(1,math.floor(qty*chance+.5))
+    end
+end
+local function sample(old,n,goal,h)
+    local since=h
+    if n*5<goal*3 and old and old.goal==goal and old.n*5<goal*3 then
+        since=math.min(old.since,h)
+    end
+    return {n=n,goal=goal,since=since}
+end
+function visit(npc,profile)
+    if not (npc and profile and profile.cfg and trade_manager and get_object_story_id) then return end
+    local key=get_object_story_id(npc:id())
+    if not (key and lz_payment.list(key)) then return end
+    local tier=trade_manager.get_trade_profile(npc:id(),"current_buy_supplies")
+    if not tier then return end
+    local cfg=trade_manager.get_trade_cfg(profile.cfg)
+    if not cfg then return end
+    local expected,counts={},{}
+    for _,sec in ipairs(watch) do
+        local n=target(cfg:r_string_ex(tier,sec))
+        if n then expected[sec]=n;counts[sec]=0 end
+    end
+    if not next(expected) then book[key]=nil;return end
+    npc:iterate_inventory(function(_,o)
+        local sec=o:section()
+        if counts[sec] then counts[sec]=counts[sec]+1 end
+    end,nil)
+    local h=lz_shelter.hour()
+    local old=book[key]
+    local row={hour=h,items={}}
+    for sec,goal in pairs(expected) do
+        row.items[sec]=sample(old and old.items[sec],counts[sec],goal,h)
+    end
+    book[key]=row
+    return key
+end
+function snapshot(key) return book[key] end
+function factor(key,sec,mode)
+    local row=book[key]
+    local t=row and row.items[sec]
+    if not t then return 1 end
+    local ratio=t.n/t.goal
+    if mode==1 then return 1-math.min(.18,math.max(0,ratio-1)*.12) end
+    if ratio>=1 then return 1 end
+    local pressure=ratio<.6 and math.min(.2,.05*math.floor((row.hour-t.since)/6)) or 0
+    return 1+math.min(staples[sec] and .1 or .4,.22*(1-ratio)+pressure)
+end
+function traded(cart)
+    local row=book[cart.shop]
+    if not row or not cart.lines then return end
+    local h=math.max(row.hour,lz_shelter.hour())
+    for sec,qty in pairs(cart.lines) do
+        local t=row.items[sec]
+        if t then
+            local n=math.max(0,t.n+(cart.buy and -qty or qty))
+            row.items[sec]=sample(t,n,t.goal,h)
+        end
+    end
+    row.hour=h
+end
+local function clone(obj)
+    if type(obj)~="table" then return obj end
+    local result={}
+    for k,v in pairs(obj) do result[k]=clone(v) end
+    return result
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(data) data.lz_stock=clone(book) end)
+    RegisterScriptCallback("load_state",function(data) book=clone(data.lz_stock or {}) end)
+end

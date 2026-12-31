@@ -40,6 +40,17 @@ local function install()
             local bid=cc.actor_trade and cc.actor_trade.trade_profile
             if bid and bid.mode==1 then
                 local rank=lz_core.charm()
+                if lz_stock and self.GetPartner then
+                    local ok,key=pcall(lz_stock.visit,self:GetPartner(),bid)
+                    if ok and key then
+                        for _,name in ipairs({"actor_trade","actor_trade_bag","actor_equ","actor_belt","npc_trade","npc_trade_bag"}) do
+                            local bag=cc[name]
+                            if bag and bag.trade_profile and bag.trade_profile.cfg==bid.cfg then
+                                bag.trade_profile.lz_shop=key
+                            end
+                        end
+                    elseif not ok then printf("[Living Zone] stock skipped: %s",tostring(key)) end
+                end
                 if lz_population and self.GetPartner then
                     rank=lz_population.bargain(self:GetPartner(),rank)
                 end

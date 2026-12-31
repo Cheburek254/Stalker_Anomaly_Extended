@@ -1,0 +1,53 @@
+-- Local notebook, available even without a signal.
+local function seen()
+    local rows={}
+    for i=1,lz_traders.count() do
+        local r=lz_traders.at(i)
+        local data=lz_stock.snapshot(r.id)
+        if data then rows[#rows+1]={key=r.id,name=r.name,data=data} end
+    end
+    table.sort(rows,function(a,b)
+        if a.data.hour==b.data.hour then return a.key<b.key end
+        return a.data.hour>b.data.hour
+    end)
+    return rows
+end
+function draw(w,line,button)
+    local x=w.shelves
+    local rows=seen()
+    button(w,10,"К списку")
+    if #rows==0 then
+        line(w,2,"ОСТАТКИ   /   Откройте торговлю, чтобы записать наличие припасов.",true)
+        return
+    end
+    x.i=(x.i-1)%#rows+1
+    local r=rows[x.i]
+    local age=math.max(0,math.floor(lz_shelter.hour()-r.data.hour))
+    line(w,2,r.name.."   /   "..x.i.." из "..#rows.."   /   Запись сделана "..age.." ч назад",true)
+    line(w,3,"Товар    /    упаковок и норма    /    наценка при покупке    /    уценка при сдаче")
+    local count=0
+    for _,sec in ipairs(lz_stock.sections()) do
+        local t=r.data.items[sec]
+        if t then
+            count=count+1
+            if count>x.start and count<=x.start+10 then
+                local ask=math.floor(100*(lz_stock.factor(r.key,sec,2)-1)+.5)
+                local bid=math.floor(100*(1-lz_stock.factor(r.key,sec,1))+.5)
+                local label=ui_item and ui_item.get_sec_name(sec) or sec
+                line(w,3+count-x.start,label.."    "..t.n.." / "..t.goal.."    +"..ask.."%    -"..bid.."%",t.n==0)
+            end
+        end
+    end
+    line(w,14,"Только влияние запаса. Цены и наличие уточняйте при встрече.")
+    if #rows>1 then button(w,5,"< Торговец");button(w,6,"Торговец >") end
+    if x.start>0 then button(w,7,"< Товары") end
+    if count>x.start+10 then button(w,8,"Товары >") end
+end
+function action(w,i)
+    local x=w.shelves
+    if i==5 or i==6 then x.i=x.i+(i==5 and -1 or 1);x.start=0
+    elseif i==7 then x.start=math.max(0,x.start-10)
+    elseif i==8 then x.start=x.start+10
+    elseif i==10 then w.shelves=nil end
+    w:Refresh()
+end

@@ -81,6 +81,7 @@ function settled(t,day,cart,actor_delta,npc_delta)
     end
     local ok=commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
     if ok and type(cart.npc)=="number" then
+        if cart.shop and lz_stock then lz_stock.traded(cart) end
         local value=cart.recognized or math.abs(actor_delta)
         if not cart.buy then sold(day,value) end
         if lz_family then lz_family.record(cart.buy and "expense" or "loot",value) end
@@ -305,5 +306,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.35.1 core ready")
+    printf("[Living Zone] 0.35.2 core ready")
 end
