@@ -72,5 +72,9 @@ def main():
     if arg.package:
         version=json.loads((R/'data/dependencies.json').read_text('utf8'))['prototype']
         with zipfile.ZipFile(target/f'LivingZone-{version}-MO2.zip','w',zipfile.ZIP_DEFLATED)as z:
-            for p in files:z.write(p,p.relative_to(MOD))
+            for p in sorted(files):
+                info=zipfile.ZipInfo(p.relative_to(MOD).as_posix(),(2026,1,1,0,0,0))
+                info.create_system=3
+                info.external_attr=0o100644 << 16
+                z.writestr(info,p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
 if __name__=='__main__':main()
