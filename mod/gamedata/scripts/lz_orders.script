@@ -1,0 +1,97 @@
+-- Fixed-price special orders. Payment unit is one USD/EUR note or one ETH lot.
+routes={"pickup","bar","cordon"}
+budgets={25000,40000,55000,70000,100000,150000,200000,300000}
+local route_fee={pickup=0,bar=8,cordon=14}
+local travel={pickup=0,bar=48,cordon=72}
+function new() return {seq=1,used={},log={}} end
+local function candidate(r,x,env)
+    if env.locked[r.id] then return end
+    local fast=x.express and 15 or 0
+    local price=math.ceil(r.price*(100+fast+route_fee[x.route])/100)
+    local total=math.ceil(price/env.unit)
+    local deposit=math.ceil(total*(x.source==1 and .40 or .25))
+    local premium=x.insured and lz_skills.charge(math.ceil(deposit/5),"insurance",env.charm) or 0
+    local units=total+premium
+    local equivalent=math.ceil(units*env.unit)
+    if x.source==2 and (x.code=="ETH" and not env.crypto or equivalent>budgets[x.budget]) then return end
+    local search=math.max(24,(x.source==1 and 48 or 96)-(x.express and 48 or 0))
+    local extra=math.ceil(lz_skills.value("logistics","freight_time",env.logistics,travel[x.route]))
+    local risk=x.route=="pickup" and 0 or math.min(40,(x.route=="bar" and 6 or 10)+math.floor(env.risk/2))
+    return {item=r.id,sec=r.sec,source=x.source,route=x.route,total=total,price=equivalent,
+        deposit=deposit,premium=premium,balance=total-deposit,code=x.code,risk=risk,insured=x.insured,
+        express=x.express,created=env.h,eta=env.h+search+extra,dispatch=env.h+search,status="search",rev=1}
+end
+function quote(s,x,env)
+    local requested=x and lz_special_catalog.items[x.item]
+    if not requested or s.active or not route_fee[x.route] or (x.source~=1 and x.source~=2)
+        or type(x.insured)~="boolean" or type(x.express)~="boolean" or not budgets[x.budget]
+        or not (x.code=="USD" or x.code=="EUR" or x.code=="ETH" and x.source==2 and env.crypto)
+        or not env.unit or env.unit<=0 or (x.route=="pickup" and x.insured) then return end
+    if x.source==2 and requested.id>12 then return end
+    if not s.used[x.item] then
+        local exact=candidate(requested,x,env)
+        if exact then return exact end
+    end
+    if x.source==1 then return end
+    -- A replacement is only an offer. The exact item id is checked again on payment.
+    local best
+    for _,r in ipairs(lz_special_catalog.items) do
+        if not s.used[r.id] and r.category==requested.category and r.id~=x.item then
+            local q=candidate(r,x,env)
+            if q and (not best or q.price>best.price) then best=q end
+        end
+    end
+    return best
+end
+function accept(s,q,roll)
+    if not q or s.active or s.used[q.item] or not roll or roll<0 or roll>=100 then return false end
+    local a=lz_health.clone(q)
+    a.roll,a.id=roll,s.seq
+    s.seq,s.active=s.seq+1,a
+    return true
+end
+local function status(a,key)
+    a.status,a.rev=key,a.rev+1
+end
+function advance(s,h,blocked)
+    local a=s.active
+    if not a or h<a.created then return end
+    if a.status=="search" and h>=a.dispatch then status(a,"transit") end
+    if a.status~="transit" and a.status~="delay" or h<a.eta then return end
+    if blocked and a.route~="pickup" and h<a.eta+48 then
+        if a.status~="delay" then status(a,"delay") end
+        return
+    end
+    if blocked and a.route~="pickup" or a.roll<a.risk then
+        status(a,"lost")
+        a.claim=math.max(a.eta+24,h)
+    else
+        local delayed=a.status=="delay"
+        status(a,"ready")
+        a.arrived=delayed and h or a.eta
+    end
+end
+function storage(a,h)
+    if not a or a.status~="ready" or h<=a.arrived+72 then return 0 end
+    return math.min(math.ceil(a.total*.1),math.ceil((h-a.arrived-72)/24)*math.ceil(a.total*.01))
+end
+function reroute(a,h,to)
+    if not a or a.status~="ready" or a.forward or not travel[to] or to=="pickup" or to==a.route then return false end
+    a.balance=a.balance+storage(a,h)+math.ceil(a.total*.08)
+    a.route,a.forward,a.eta,a.risk=to,true,h+48,0
+    status(a,"transit")
+    return true
+end
+function close(s,outcome,h)
+    local a=s.active
+    if not a then return false end
+    if outcome=="issued" and a.status=="ready" then s.used[a.item]=true
+    elseif outcome=="paid" and a.status=="lost" and a.insured and h>=a.claim then
+    elseif outcome=="writeoff" and a.status=="lost" and not a.insured then
+    elseif outcome=="cancel" and a.status=="search" and h<a.dispatch then
+    else return false end
+    table.insert(s.log,{id=a.id,item=a.item,at=h,status=outcome})
+    if #s.log>12 then table.remove(s.log,1) end
+    s.active=nil
+    return true
+end

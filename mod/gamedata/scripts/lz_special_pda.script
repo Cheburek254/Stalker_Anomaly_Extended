@@ -1,0 +1,123 @@
+local source={"Тихий","Шустрый"}
+local routes={pickup="Самовывоз",cordon="Сидорович, Кордон",bar="Бармен, Бар"}
+local fields={"Поставщик","Позиция","Бюджет","Пункт выдачи","Экспресс","Страховка","Оплата"}
+local modes={"Напрямую","Аналог в пределах бюджета"}
+local notes={ready="Заказ готов к выдаче",lost="Караван потерян",delay="Задержка на дороге",
+    search="Поиск снаряжения",transit="В пути",vanilla="Сначала завершите штатный заказ Тихого.",
+    quiet="Для заказа подойдите к Тихому в Припяти.",nimble="Для заказа подойдите к Шустрому на Затоне.",
+    missing="Товар уже заказан ранее или превышает бюджет.",balance="Проверьте баланс выбранной валюты.",
+    offline="Нет подходящего канала связи.",far="Подойдите к выдающему торговцу на 4 м.",
+    failed="Выдать предмет не удалось. Остаток не списан.",buy="Заказ оплачен частично.",
+    issue="Предмет выдан.",claim="Дело закрыто.",cancel="Заказ отменён.",reroute="Назначен новый пункт выдачи."}
+function message(k) return notes[k] or lz_shelter.tr("changed") end
+function new()
+    return {cursor=1,source=1,item=1,budget=4,route="pickup",express=false,insured=false,code="USD"}
+end
+local function name(i) return ui_item.get_sec_name(lz_special_catalog.items[i].sec) end
+local function money(code,n) return lz_wallet.amount(code,n) end
+local function yes(x) return x and "да" or "нет" end
+local function balance(code)
+    return money(code,code=="ETH" and lz_core.balance(code) or lz_core.cash(code))
+end
+local function preview(w,line,button,x)
+    local q,why=lz_special.preview(x)
+    local values={source[x.source],x.item.."   "..name(x.item),x.source==1 and "Без подбора" or
+        lz_orders.budgets[x.budget].." RUB",routes[x.route],yes(x.express),yes(x.insured),
+        (x.code=="ETH" and "Счёт   " or "Наличные   ")..x.code.."   /   "..balance(x.code)}
+    line(w,1,"СПЕЦЗАКАЗ     /     "..modes[x.source],true)
+    for i,k in ipairs(fields) do line(w,i+1,(x.cursor==i and "> " or "   ")..k.."    "..values[i],i==x.cursor) end
+    button(w,5,"Поле <");button(w,6,"Поле >");button(w,7,"Знач. -");button(w,8,"Знач. +")
+    button(w,9,"Сброс")
+    if q then
+        line(w,9,(q.item==x.item and "Выбранная модель    " or "Предложен аналог    ")..name(q.item),true)
+        line(w,10,"Аванс    "..money(q.code,q.deposit).."    Полис    "..money(q.code,q.premium).."    Остаток    "..money(q.code,q.balance))
+        line(w,11,"Итого    "..money(q.code,q.total+q.premium).."    /    около "..q.price.." RUB")
+        line(w,12,"До выдачи    "..(q.eta-q.created).." ч     Риск    "..q.risk.."%     Бесплатное хранение    72 ч")
+        if not why then button(w,10,"Заказать") end
+    end
+    if why or not q then line(w,14,message(why or "missing"),true) end
+end
+function draw(w,line,button,msg)
+    local x=w.special
+    local a=lz_special.active()
+    if a then
+        local h=math.floor(lz_shelter.hour())
+        line(w,1,"ЗАКАЗ   №"..a.id.."     /     "..source[a.source].."     /     "..message(a.status),true)
+        line(w,2,name(a.item),true)
+        line(w,3,"Выдача    "..routes[a.route])
+        line(w,4,"Аванс    "..money(a.code,a.deposit).."    Полис    "..money(a.code,a.premium))
+        line(w,5,"В наличии    "..balance(a.code))
+        line(w,6,"Остаток    "..money(a.code,a.balance).."    Хранение    "..money(a.code,lz_orders.storage(a,h)))
+        if a.status=="ready" then
+            line(w,8,"Бесплатно ещё    "..math.max(0,a.arrived+72-h).." ч. Затем 1% в сутки, максимум 10%.")
+            button(w,10,"Получить")
+            if not a.forward then
+                line(w,9,"Смена пункта выдачи один раз за 8%. Доставка займёт 48 ч.")
+                button(w,7,"Переслать")
+            end
+        elseif a.status=="lost" then
+            line(w,8,a.insured and ("До возврата аванса    "..math.max(0,a.claim-h).." ч") or "Груз не застрахован. Аванс потерян.")
+            if not a.insured or h>=a.claim then button(w,10,a.insured and "Возврат" or "Закрыть") end
+        else
+            line(w,8,"До ожидаемого прибытия    "..math.max(0,a.eta-h).." ч     Риск    "..a.risk.."%")
+            if a.status=="search" then
+                line(w,9,"До отправки можно вернуть 80% аванса. Полис не возвращается.")
+                button(w,7,"Отменить")
+            elseif a.status=="delay" then line(w,9,"Если блокаду не снимут за 48 ч после срока, груз будет потерян.") end
+        end
+        button(w,5,"Обновить")
+    else preview(w,line,button,x) end
+    if x.pending then
+        local t=x.pending
+        for i=5,10 do button(w,i,nil) end
+        button(w,9,"Назад");button(w,10,"Подтвердить")
+        if t.action=="reroute" then msg="Переслать в пункт «"..routes[t.to].."» за 8%?"
+        elseif t.n==0 then msg="Закрыть дело без компенсации?"
+        else msg=(t.n>0 and "Списать " or "Вернуть ")..money(t.code,math.abs(t.n)).."?" end
+    end
+    if msg then line(w,13,msg,true) end
+end
+local function cycle(list,v,n)
+    for i,k in ipairs(list) do if k==v then return list[(i-1+n)%#list+1] end end
+    return list[1]
+end
+local function adjust(x,n)
+    local i=x.cursor
+    if i==1 then
+        x.source=3-x.source
+        if x.source==1 and x.code=="ETH" then x.code="USD" end
+        if x.source==2 and x.item>12 then x.item=1 end
+    elseif i==2 then x.item=(x.item-1+n)%(x.source==1 and 18 or 12)+1
+    elseif i==3 then x.budget=(x.budget-1+n)%#lz_orders.budgets+1
+    elseif i==4 then x.route=cycle(lz_orders.routes,x.route,n);if x.route=="pickup" then x.insured=false end
+    elseif i==5 then x.express=not x.express
+    elseif i==6 and x.route~="pickup" then x.insured=not x.insured
+    elseif i==7 then x.code=cycle(x.source==1 and {"USD","EUR"} or {"USD","EUR","ETH"},x.code,n) end
+end
+function action(w,n)
+    local x=w.special
+    local msg
+    if x.pending then
+        if n==10 then
+            local ok,k=lz_special.confirm(x.pending)
+            msg=message(k)
+        end
+        x.pending=nil
+    else
+        local a=lz_special.active()
+        local op
+        if a then
+            if n==7 then op=a.status=="search" and "cancel" or "reroute"
+            elseif n==10 then op=a.status=="lost" and "claim" or "issue" end
+        elseif n<=6 then x.cursor=(x.cursor-1+(n==5 and -1 or 1))%7+1
+        elseif n<=8 then adjust(x,n==7 and -1 or 1)
+        elseif n==9 then w.special=new()
+        else op="buy" end
+        if op then
+            local t,k=lz_special.offer(op,x)
+            x.pending=t
+            if not t then msg=message(k) end
+        end
+    end
+    w:Refresh(msg)
+end
