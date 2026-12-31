@@ -68,7 +68,9 @@ def sources(path):
         return header
 
 
-def probe(header):
+def executable(header, target):
+    if target not in ("mt_probe","mt_routes"):
+        raise ValueError("Unexpected probe")
     if hashlib.sha256(header).hexdigest()!=HEADER:
         raise ValueError('Header mismatch')
     directory = OUT/'probe'
@@ -80,9 +82,13 @@ def probe(header):
     if not where:
         raise ValueError('No MSVC x64 tools')
     env = dict(os.environ,LZ_VCVARS=str(Path(where)/'VC/Auxiliary/Build/vcvarsall.bat'))
-    subprocess.run([str(TOOLS/'mt_probe.cmd')], check=True, cwd=directory, env=env, timeout=90)
-    raw = subprocess.check_output([directory/'mt_probe.exe'], cwd=directory, timeout=30, text=True)
-    return parse(raw)
+    subprocess.run([str(TOOLS/(target+'.cmd'))], check=True, cwd=directory, env=env, timeout=90)
+    return directory/(target+'.exe')
+
+
+def probe(header):
+    binary=executable(header,'mt_probe')
+    return parse(subprocess.check_output([binary],cwd=binary.parent,timeout=30,text=True))
 
 
 def parse(text):

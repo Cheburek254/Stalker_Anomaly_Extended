@@ -32,7 +32,7 @@
   ],
   "addon_catalog": "data/addons.json",
   "tested_optional": [],
-  "prototype": "0.35.4",
+  "prototype": "0.35.5",
   "ingame_version": "0.7",
   "ingame_checks": ["MO2 profile", "new game", "F8 wallet", "BTC purchase"],
   "design": "0.6"

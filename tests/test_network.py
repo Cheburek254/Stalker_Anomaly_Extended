@@ -30,6 +30,28 @@ class Network(unittest.TestCase):
             end
         """)
 
+    def test_all_live_posts_one_pass(self):
+        self.lua("""
+            local map={}
+            for k in pairs(lz_roads.points)do
+                map[k]={owner="bandit",until_hour=30,hot=50}
+            end
+            send("load_state",{lz_roads=map})
+            relation_registry={community_relation=function(a,b)return a==b and 0 or -2000 end}
+            for _,hour in ipairs({0,29,30,49,50})do
+                h=hour
+                local roads=lz_patrol.risks()
+                for _,k in ipairs(net.regions)do
+                    assert((roads[k] or 0)==lz_patrol.status(k))
+                end
+                if h==0 then assert(roads.l01_escape==30)
+                elseif h==30 then assert(roads.l01_escape==12)
+                elseif h==50 then assert(not next(roads)) end
+            end
+            send("load_state",{})
+            assert(not next(lz_patrol.risks()))
+        """)
+
     def test_graph_42_days_paths_and_weather(self):
         self.lua("""
             local stats={}

@@ -7,6 +7,9 @@
 !/data/
 !/mod/
 !/tools/
+!/native/
+/native/*
+!/native/relay_routes.hpp
 !/tests/
 **/__pycache__/
 **/.env*

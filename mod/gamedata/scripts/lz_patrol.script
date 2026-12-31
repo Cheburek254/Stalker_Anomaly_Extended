@@ -144,21 +144,41 @@ local function loss(q,victim,killer)
 end
 local carriers={k00_marsh="csky",l01_escape="stalker",l02_garbage="stalker",l04_darkvalley="bandit",
     l03_agroprom="army",l08_yantar="ecolog",zaton="stalker",jupiter="ecolog"}
+local function risk(k,p,side,now)
+    local owner=p.owner and p.until_hour>now and p.owner
+    if owner and owner~=side and not (p.paid_owner==owner and p.paid_until>now)
+        and not lz_dispatch.peace(k,side,owner,now)
+        and relation_registry.community_relation(side,owner)<=-1000 then return 30 end
+    if p.hot>now and not lz_dispatch.supplied(k,side,now) then return 12 end
+    if owner and lz_dispatch.disrupted(k,owner,now) then return 12 end
+    return 0
+end
 function status(loc)
     local side=carriers[loc]
     if not side or not next(posts) then return 0 end
-    local now=clock()
-    local n=0
+    local now,n=clock(),0
     for k,p in pairs(posts) do
         if lz_roads.points[k].map==loc then
-            if p.hot>now and not lz_dispatch.supplied(k,side,now) then n=math.max(n,12) end
-            if p.owner and p.until_hour>now and lz_dispatch.disrupted(k,p.owner,now) then n=math.max(n,12) end
-            if p.owner and p.until_hour>now and p.owner~=side and
-                not (p.paid_owner==p.owner and p.paid_until>now) and not lz_dispatch.peace(k,side,p.owner,now) and
-                relation_registry.community_relation(side,p.owner)<=-1000 then n=30 end
+            n=math.max(n,risk(k,p,side,now))
+            if n==30 then break end
         end
     end
     return n
+end
+-- All network nodes see the same game hour, with one traversal of live posts.
+function risks()
+    local out={}
+    if not next(posts) then return out end
+    local now=clock()
+    for k,p in pairs(posts) do
+        local loc=lz_roads.points[k].map
+        local side=carriers[loc]
+        if side and out[loc]~=30 then
+            local n=risk(k,p,side,now)
+            if n>(out[loc] or 0) then out[loc]=n end
+        end
+    end
+    return out
 end
 function factor(loc,item)
     if item:sub(1,5)=="ammo_" or item:find("medkit",1,true) or item=="bandage"

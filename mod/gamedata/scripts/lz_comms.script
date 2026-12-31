@@ -12,24 +12,16 @@ local function weather()
     return (surge_manager and surge_manager.is_started()) or
         (psi_storm_manager and psi_storm_manager.is_started()) or false
 end
-local function risks()
-    local roads={}
-    for _,k in ipairs(lz_network.regions) do
-        local n=lz_patrol.status(k)
-        if n>0 then roads[k]=n end
-    end
-    return roads
-end
 local function radio()
     if not level.present() or not db.actor or not db.actor.position then return 0 end
     return lz_base.radio()
 end
 function status()
-    return lz_network.reach(get(),level.name(),time(),risks(),weather(),radio())
+    return lz_network.reach(get(),level.name(),time(),lz_patrol.risks(),weather(),radio())
 end
 function map(index)
     local k=lz_network.regions[index]
-    return lz_network.reach(get(),k,time(),risks(),weather(),k==level.name() and radio() or 0)
+    return lz_network.reach(get(),k,time(),lz_patrol.risks(),weather(),k==level.name() and radio() or 0)
 end
 function sync()
     local v=status()

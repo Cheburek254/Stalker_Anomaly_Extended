@@ -16,6 +16,7 @@ def main():
     parser.add_argument('mt', type=Path, help='Unpacked MT overlay')
     parser.add_argument('--meshes', type=Path)
     parser.add_argument('--skip-views', action='store_true', help='Skip Node report UI checks and PowerShell map generation')
+    parser.add_argument('--source', type=Path, help='Pinned xray-monolith ZIP for the optional MSVC relay benchmark')
     args = parser.parse_args()
     game, mt = args.game.resolve(), args.mt.resolve()
     os.environ['LZ_GAME'] = str(game)
@@ -43,6 +44,7 @@ def main():
     tool('stock35')
     tool('debtfx35')
     tool('parcel35')
+    tool('routes35', *(['--source',args.source.resolve()] if args.source else []))
     tool('special27', game)
     for name in ('cargo28','exposure29','clinic30'):
         tool(name)
