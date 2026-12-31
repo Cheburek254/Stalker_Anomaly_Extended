@@ -1,0 +1,116 @@
+local state
+local revision,next_update=0,0
+local function get()
+    if not state then state=lz_network.new() end
+    return state
+end
+local function time()
+    if not level.present() or not game.get_game_time or not level.get_start_time or not level.get_start_time() then return 0 end
+    return math.floor(lz_shelter.hour())
+end
+local function weather()
+    return (surge_manager and surge_manager.is_started()) or
+        (psi_storm_manager and psi_storm_manager.is_started()) or false
+end
+local function risks()
+    local roads={}
+    for _,k in ipairs(lz_network.regions) do
+        local n=lz_patrol.status(k)
+        if n>0 then roads[k]=n end
+    end
+    return roads
+end
+local function radio()
+    if not level.present() or not db.actor or not db.actor.position then return 0 end
+    return lz_base.radio()
+end
+function status()
+    return lz_network.reach(get(),level.name(),time(),risks(),weather(),radio())
+end
+function map(index)
+    local k=lz_network.regions[index]
+    return lz_network.reach(get(),k,time(),risks(),weather(),k==level.name() and radio() or 0)
+end
+function sync()
+    local v=status()
+    lz_network.advance(get(),v)
+    for _,m in ipairs(state.mail) do
+        if m.read_at and not m.payload then
+            local day=math.floor(m.read_at/24)
+            if m.topic=="market" then
+                local r=lz_wallet.get_rates(day)
+                m.payload=string.format("USD %.2f   EUR %.2f   UAH %.2f   /   RUB",r.USD,r.EUR,r.UAH)
+            elseif m.topic=="weather" and level.rain_factor then
+                m.payload=game.translate_string(v.map).."   /   "..string.format("%.0f%%",level.rain_factor()*100)
+            elseif m.topic=="roads" then
+                m.payload=game.translate_string(m.origin).."   /   +"..lz_patrol.status(m.origin).."%"
+            end
+        end
+    end
+    if v.bank then lz_core.flush(v.h) end
+    return v
+end
+function send(key)
+    local v=sync()
+    local m=lz_network.send(get(),v,key)
+    if not m then return false end
+    lz_network.advance(state,v)
+    return true
+end
+function mail()
+    return lz_health.clone(get().mail)
+end
+local function find(id)
+    for _,m in ipairs(get().mail) do if m.id==id then return m end end
+end
+function offer(kind,id)
+    local v=sync()
+    local q={map=v.map,h=v.h,rev=revision,kind=kind,id=id}
+    if kind=="repair" and v.down then
+        q.fee=900
+    elseif kind=="courier" and not v.external then
+        local m=find(id)
+        local r=lz_cashier.nearby()
+        if not m or m.topic=="roads" or m.sent or not r then return end
+        q.fee,q.desk=450,r.id
+    else return end
+    return q
+end
+function confirm(q)
+    if not q or q.rev~=revision then return false,"changed" end
+    local v=offer(q.kind,q.id)
+    if not v or q.fee~=v.fee or v.map~=q.map or v.desk~=q.desk or q.h~=v.h then return false,"changed" end
+    local a=db.actor
+    local before=a:money()
+    if before<q.fee then return false,"funds" end
+    local access=status()
+    a:give_money(-q.fee)
+    local after=a:money()
+    local ok=false
+    if after==before-q.fee then
+        if q.kind=="repair" then ok=lz_network.repair(state,access)
+        else ok=lz_network.courier(find(q.id),access) end
+    end
+    if not ok then
+        if before~=after then a:give_money(before-after) end
+        return false,"changed"
+    end
+    revision=revision+1
+    sync()
+    return true,"net_done"
+end
+local function update()
+    if not state or not db.actor or not level.present() then return end
+    local now=time_global()
+    if next_update>now and next_update-now<=4000 then return end
+    next_update=now+4000
+    if #state.mail>0 or lz_core.pending()>0 then sync() end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_update",update)
+    RegisterScriptCallback("save_state",function(d)d.lz_network=state and lz_health.clone(state) end)
+    RegisterScriptCallback("load_state",function(d)
+        state=d.lz_network and lz_health.clone(d.lz_network) or nil
+        revision,next_update=revision+1,0
+    end)
+end

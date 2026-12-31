@@ -1,0 +1,112 @@
+-- Internal relays, independent bank endpoints and mainland uplinks.
+-- Surface hops are design values. Unknown maps have no coverage by default.
+regions={"k00_marsh","l01_escape","l02_garbage","l03_agroprom","k01_darkscape",
+    "l04_darkvalley","l05_bar","l06_rostok","l07_military","l08_yantar","l09_deadcity",
+    "l10_limansk","l10_radar","l10_red_forest","l11_hospital","l11_pripyat","l12_stancia",
+    "l12_stancia_2","l13_generators","zaton","jupiter","pripyat","k02_trucks_cemetery","y04_pole"}
+local edges={{1,2},{1,4},{2,3},{2,5},{3,4},{3,6},{3,7},{4,10},{5,6},{6,23},{6,24},
+    {7,8},{7,9},{8,10},{9,11},{9,13},{9,14},{9,23},{10,11},{11,12},{12,14},{12,15},
+    {13,14},{13,16},{14,21},{15,17},{16,17},{16,22},{17,18},{18,19},{20,21},{20,22},{21,22}}
+local nodes={}
+for i,id in ipairs(regions) do nodes[id]={i=i,links={}} end
+for _,pair in ipairs(edges) do
+    local x,y=regions[pair[1]],regions[pair[2]]
+    table.insert(nodes[x].links,y)
+    table.insert(nodes[y].links,x)
+end
+local banks={k00_marsh=true,l05_bar=true,jupiter=true}
+local gateways={l01_escape=true,l08_yantar=true,zaton=true}
+local weak={l10_radar=true,l11_hospital=true,l12_stancia=true,l12_stancia_2=true,l13_generators=true}
+function new() return {repairs={},seq=0,mail={},topics={}} end
+local function failed(s,k,h,roads)
+    if (s.repairs[k] or 0)>h then return false end
+    if roads[k] and roads[k]>=30 then return true end
+    return (h+nodes[k].i*13)%72>=68
+end
+local function route(s,origin,h,roads,targets,limit)
+    local queue={{origin}}
+    local seen={[origin]=true}
+    local i=1
+    while queue[i] do
+        local path=queue[i]
+        i=i+1
+        local k=path[#path]
+        if targets[k] and not failed(s,k,h,roads) then return path end
+        if #path<=limit then
+            for _,next_id in ipairs(nodes[k].links) do
+                if not seen[next_id] and not failed(s,next_id,h,roads) then
+                    seen[next_id]=true
+                    local t={}
+                    for j,v in ipairs(path) do t[j]=v end
+                    t[#t+1]=next_id
+                    queue[#queue+1]=t
+                end
+            end
+        end
+    end
+end
+function reach(s,k,h,roads,storm,radio)
+    local v={map=k,h=h,bank=false,external=false,zone=false,radio=radio or 0,reason="dark"}
+    if not nodes[k] then return v end
+    if storm then v.reason="storm";return v end
+    local down=failed(s,k,h,roads)
+    v.down=down
+    v.until_hour=s.repairs[k] or 0
+    if down and v.radio==0 then v.reason="down";return v end
+    v.zone=true
+    local reach=(weak[k] and 1 or 3)+v.radio
+    v.bank_path=route(s,k,h,roads,banks,reach)
+    v.path=route(s,k,h,roads,gateways,reach-1)
+    v.bank,v.external=v.bank_path~=nil,v.path~=nil
+    v.reason=v.bank and v.external and "full" or v.bank and "bank" or v.external and "external" or "zone"
+    return v
+end
+function permits(v,code)
+    if code=="BTC" or code=="ETH" then return v.bank and v.external end
+    return v.bank
+end
+function repair(s,v)
+    if not v.down or (s.repairs[v.map] or 0)>v.h then return false end
+    s.repairs[v.map]=v.h+24
+    return true
+end
+topics={"family","market","weather","roads"}
+function send(s,v,topic)
+    if not ({family=true,market=true,weather=true,roads=true})[topic] then return false end
+    local day=math.floor(v.h/24)
+    if (s.topics[topic] or -1)>=day then return false end
+    for _,msg in ipairs(s.mail) do
+        if msg.topic==topic and not msg.read_at then return false end
+    end
+    if #s.mail>=24 then
+        local oldest
+        for i,msg in ipairs(s.mail) do if msg.read_at then oldest=i;break end end
+        if not oldest then return false end
+        table.remove(s.mail,oldest)
+    end
+    s.seq,s.topics[topic]=s.seq+1,day
+    local m={id=s.seq,topic=topic,at=v.h,origin=v.map}
+    s.mail[#s.mail+1]=m
+    return m
+end
+function advance(s,v)
+    for _,m in ipairs(s.mail) do
+        if not m.read_at and v.h>=m.at then
+            if m.topic=="roads" and not m.sent and v.zone then
+                m.sent,m.eta=v.h,v.h+1
+            elseif not m.sent and v.external then
+                m.sent=v.h
+                m.eta=v.h+({family=8,market=2,weather=3})[m.topic]
+                m.gateway=v.path[#v.path]
+            end
+            if m.eta and v.h>=m.eta and (v.external or ((m.courier or m.topic=="roads") and v.zone)) then
+                m.read_at=v.h
+            end
+        end
+    end
+end
+function courier(m,v)
+    if not m or m.topic=="roads" or m.sent or m.at>v.h or v.external then return false end
+    m.courier,m.sent,m.eta=true,v.h,v.h+18
+    return true
+end

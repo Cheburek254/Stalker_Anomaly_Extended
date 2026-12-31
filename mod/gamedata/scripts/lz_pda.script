@@ -20,11 +20,12 @@ function UILZFinance:__init() super()
         self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),52,
             i==1 and 78 or (168+(i-2)*28),700,24)
     end
-    for i=1,10 do
-        local x=i<=4 and (50+(i-1)*180) or (50+(i-5)*120)
-        local y=i<=4 and 108 or 566
+    for i=1,11 do
+        local top=i<=4 or i==11
+        local x=top and (50+(i==11 and 4 or i-1)*143) or (50+(i-5)*120)
+        local y=top and 108 or 566
         local key="lz_fin_"..i
-        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),x,y,i<=4 and 166 or 110,27)
+        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),x,y,top and 134 or 110,27)
         self.buttons[i]=btn
         self:Register(btn,key)
         local idx=i
@@ -50,11 +51,14 @@ local function display(v)
 end
 function UILZFinance:Refresh(msg)
     local w,c=lz_wallet,lz_core
+    local net=lz_comms.sync()
     for i=2,14 do line(self,i,"") end
     line(self,1,"ФИНАНСЫ       Наличные   "..c.cash("RUB").." RUB       Счёт   "..c.balance("RUB").." RUB       День "..w.get_day(),true)
     local titles={"Кошелёк","Касса","Журнал","Торговцы"}
     for i,name in ipairs(titles) do button(self,i,i==self.page and "> "..name or name) end
     for i=5,10 do button(self,i,nil) end
+    button(self,11,self.net and "> Связь" or "Связь")
+    if self.net then return lz_network_pda.draw(self,line,button,msg) end
     if self.page==1 then
         line(self,2,"ЭЛЕКТРОННЫЙ КОШЕЛЁК                                      НАЛИЧНЫЕ",true)
         for i=1,5 do
@@ -69,7 +73,9 @@ function UILZFinance:Refresh(msg)
         line(self,11,"Пополнить счёт и снять наличные можно в разделе «Касса».")
         button(self,5,"Валюта <") button(self,6,"Валюта >")
         button(self,7,"Лот -") button(self,8,"Лот +")
-        button(self,9,"Купить") button(self,10,"Продать")
+        if lz_network.permits(net,b.code) then
+            button(self,9,"Купить") button(self,10,"Продать")
+        else line(self,11,net.bank and "Криптовалюте нужен внешний шлюз." or "Обмен недоступен. Нет связи с банком.",true) end
     elseif self.page==2 then
         local r=lz_cashier.nearby()
         local code=cash_codes[self.index]
@@ -83,18 +89,27 @@ function UILZFinance:Refresh(msg)
         button(self,5,"Валюта <") button(self,6,"Валюта >")
         button(self,7,"Сумма -") button(self,8,"Сумма +")
         if r and lz_traders.accepts(r.id,"desk",code) then
-            button(self,9,"Внести") button(self,10,"Снять")
+            local available=lz_bank.available(r.id,code,w.get_day(),net.bank)
+            line(self,7,"В кассе    "..w.amount(code,available))
+            if net.bank then
+                button(self,9,"Внести")
+                if available>=lz_cashier.units(code,self.size) then button(self,10,"Снять") end
+            elseif lz_bank.accepts(r.id) then
+                button(self,9,"Квитанция")
+                line(self,8,"Без сети взнос зачислится только после подтверждения банком.",true)
+            else line(self,8,"Терминал отключён.",true) end
         elseif r then line(self,11,"Кассир не работает с этой валютой.") end
     elseif self.page==3 then
         local j=c.journal()
-        local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие"}
+        local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие",queued="Принято",cleared="Зачислено"}
         local rank,xp=c.charm()
         line(self,2,"Расход "..j.spent.."   Доход "..j.earned.." RUB   /   Харизма "..rank.."/20    "..xp.." ОП   /   Скидка до "..(rank*.25).."%",true)
         for i=1,10 do
             local r=j.receipts[#j.receipts-self.offset-i+1]
             if r then
-                local text="Д"..r.day.."      "..names[r.kind].."   "..w.receipt_text(r)
+                local text="#"..r.id.."   Д"..r.day.."      "..names[r.kind].."   "..w.receipt_text(r)
                 text=text..(r.kind=="fx" and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
+                if r.reference then text=text.."    #"..r.reference end
                 if r.fee then text=text.."     Сбор "..r.fee.." RUB" end
                 line(self,i+2,text)
             elseif i==1 then line(self,3,"Операций пока нет.") end
@@ -121,6 +136,10 @@ function UILZFinance:Refresh(msg)
         for i=5,8 do button(self,i,nil) end
         button(self,9,"Отмена") button(self,10,"Подтвердить")
         if q.desk then
+            if q.offline then
+                line(self,13,"Передать "..w.formatted(q).." под квитанцию до восстановления связи?",true)
+                return
+            end
             local net=q.code=="RUB" and q.withdraw and ("      На руки "..(q.n-q.fee).." RUB") or ""
             line(self,13,(q.withdraw and "Снять " or "Внести ")..w.formatted(q).."     Комиссия "..q.fee.." RUB"..net.."?",true)
         else
@@ -131,8 +150,12 @@ end
 
 function UILZFinance:Action(i)
     local msg
-    if i<=4 then
+    if i==11 then
+        self.pending,self.page,self.net=nil,5,{page=1,map=1,topic=1,offset=0}
+    elseif i<=4 then
+        self.net=nil
         self.page,self.index,self.size,self.offset,self.pending=i,1,1,0,nil
+    elseif self.net then return lz_network_pda.action(self,i)
     elseif self.pending then
         local q=self.pending
         self.pending=nil
@@ -158,6 +181,7 @@ end
 function get_ui()
     window=window or UILZFinance()
     window.pending=nil
+    if window.net then window.net.pending=nil end
     window.offset=0
     window:Refresh()
     return window

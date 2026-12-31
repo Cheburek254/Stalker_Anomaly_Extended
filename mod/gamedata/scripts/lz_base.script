@@ -31,6 +31,11 @@ local function new(hour)
     lz_depot.enable(s,post)
     return s
 end
+function radio()
+    if not world then return 0 end
+    local i=lz_home.here()
+    return i and lz_modules.radio(world,lz_home.sites[i].id) or 0
+end
 local function road(i)
     return lz_patrol.status(lz_home.sites[i].map)
 end

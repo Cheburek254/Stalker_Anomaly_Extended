@@ -1,0 +1,26 @@
+-- Physical reserves by desk, in the same integer lots as lz_core.
+local trusted={bar_visitors_barman_stalker_trader=true,esc_2_12_stalker_trader=true,
+    jup_a6_stalker_barmen=true,mar_base_owl_stalker_trader=true,zat_a2_stalker_barmen=true}
+local daily={RUB=40000,USD=250,EUR=200,UAH=180}
+local tills={}
+function accepts(id) return trusted[id] or false end
+function available(id,code,day,open)
+    if not daily[code] or not lz_traders.accepts(id,"desk",code) then return 0 end
+    local desk=tills[id] or {}
+    tills[id]=desk
+    local bin=desk[code] or {n=daily[code]*2,day=day}
+    desk[code]=bin
+    if day>bin.day and open then
+        bin.n=bin.n+math.min(math.max(0,daily[code]*2-bin.n),daily[code])
+        bin.day=day
+    end
+    return bin.n
+end
+function change(id,code,n)
+    local box=tills[id][code]
+    box.n=box.n+n
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",function(d)d.lz_tills=lz_health.clone(tills) end)
+    RegisterScriptCallback("load_state",function(d)tills=lz_health.clone(d.lz_tills or {}) end)
+end

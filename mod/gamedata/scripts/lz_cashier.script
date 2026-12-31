@@ -31,17 +31,23 @@ function offer(code,index,withdraw)
     local n=units(code,index)
     if not (r and n and lz_traders.accepts(r.id,"desk",code)) then return end
     local day=lz_wallet.get_day()
+    local v=lz_comms and lz_comms.sync()
+    if v and not v.bank and (withdraw or not lz_bank.accepts(r.id) or lz_core.pending()>=16) then return end
+    if lz_bank and lz_bank.available(r.id,code,day,not v or v.bank)<n and withdraw then return end
     local value=n*(code=="UAH" and 50 or 1)*lz_wallet.get_rates(day)[code]
     local fee=withdraw and math.ceil(value*percent[r.id]/100) or 0
     local rank=lz_core.charm()
     if rank>0 then fee=lz_skills.charge(fee,"commission",rank) end
     return {ticket=lz_core.ticket(),day=day,desk=r.id,code=code,index=index,
-            n=n,withdraw=withdraw,fee=fee}
+            n=n,withdraw=withdraw,fee=fee,offline=v and not v.bank or false,at=v and v.h}
 end
 function confirm(q)
     if not q or not lz_core.current(q.ticket) then return false end
     local check=offer(q.code,q.index,q.withdraw)
     if not check or check.desk~=q.desk or check.day~=q.day or check.n~=q.n
-        or check.fee~=q.fee then return false end
-    return lz_core.transfer(q.ticket,q.day,q.desk,q.code,q.withdraw and q.n or -q.n,q.fee)
+        or check.fee~=q.fee or check.offline~=q.offline then return false end
+    local n=q.withdraw and q.n or -q.n
+    if not lz_core.transfer(q.ticket,q.day,q.desk,q.code,n,q.fee,q.offline and check.at or nil) then return false end
+    if lz_bank then lz_bank.change(q.desk,q.code,-n) end
+    return true
 end

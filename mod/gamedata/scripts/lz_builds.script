@@ -15,6 +15,10 @@ function slots(gun)
 end
 
 function online(region)
+    if lz_comms then
+        local v=lz_comms.status()
+        return region==v.map and v.bank and v.external and level.present() and db.actor and db.actor:alive()
+    end
     return level.present() and db.actor and db.actor:alive() and
         not region:find("underground",1,true) and not region:match("^l%d+u")
         and region~="labx8" and region~="jupiter_underground" and region~="l12u_control_monolith"

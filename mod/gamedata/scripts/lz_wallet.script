@@ -110,6 +110,9 @@ function settle(q,section)
     elseif not Check_UI("UILZWallet") or Overlapped_UI() then
         return "Обмен недоступен."
     end
+    if lz_comms and not lz_network.permits(lz_comms.sync(),q.code) then
+        return "Нет связи с банком или внешним шлюзом."
+    end
     if q.day~=get_day() then return "Курс изменился. Повторите выбор." end
     local rub = quote(q.day,q.code,q.n,q.buy).rub
     if rub~=q.rub or rub<=0 then return "Повторите выбор." end

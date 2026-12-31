@@ -71,8 +71,28 @@ function exchange(t,day,code,units,delta)
     return commit(day,"fx",code,math.abs(units),delta)
 end
 
+-- Offline receipts debit cash once. Their lots remain unavailable until
+-- reconnection. Evicting a history row does not discard the promise.
+function pending()
+    return state.held and #state.held or 0
+end
+function flush(h)
+    local queue=state.held
+    if not queue or #queue==0 then return end
+    for i=#queue,1,-1 do
+        local r=queue[i]
+        local limit=r.code=="RUB" and 2147483647 or 1000000
+        if h>=r.at and state.lots[r.code]+r.n<=limit then
+            state.lots[r.code]=state.lots[r.code]+r.n
+            commit(math.floor(h/24),"cleared",r.code,r.n,0,r.desk)
+            state.receipts[#state.receipts].reference=r.id
+            table.remove(queue,i)
+        end
+    end
+end
 -- Positive n withdraws, negative n deposits. Fees are always in RUB.
-function transfer(t,day,npc,code,n,fee)
+function transfer(t,day,npc,code,n,fee,offline_at)
+    if offline_at and (n>=0 or fee~=0 or pending()>=16 or not lz_bank.accepts(npc)) then return false end
     if not current(t) or n==0 or n~=math.floor(n) or fee<0 or fee~=math.floor(fee)
         or not lz_traders.accepts(npc,"desk",code) then return false end
     local rub = code=="RUB"
@@ -92,8 +112,11 @@ function transfer(t,day,npc,code,n,fee)
         end
     end
     if not rub then state.paper[code]=paper end
-    state.lots[code]=electronic
-    commit(day,n>0 and "withdraw" or "deposit",code,math.abs(n),delta,npc)
+    if offline_at then
+        state.held=state.held or {}
+        state.held[#state.held+1]={id=state.next_id,code=code,n=-n,desk=npc,at=offline_at}
+    else state.lots[code]=electronic end
+    commit(day,offline_at and "queued" or n>0 and "withdraw" or "deposit",code,math.abs(n),delta,npc)
     state.receipts[#state.receipts].fee=fee
     return true
 end
@@ -148,5 +171,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.25 core ready")
+    printf("[Living Zone] 0.26 core ready")
 end

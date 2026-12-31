@@ -1,0 +1,103 @@
+-- Local archive and simulated correspondence. No requests outside Anomaly.
+local title={family="Связаться с семьёй",market="Сводка курсов",weather="Интенсивность дождя",roads="Дорожная сводка"}
+local reasons={full="Все службы доступны",zone="Местная сеть",bank="Местная сеть и банк",
+    external="Местная сеть и шлюз",storm="Помехи во время выброса",down="Ретранслятор отключён",dark="Вне покрытия"}
+local family={"Мы в порядке. Дай знать, когда доберёшься до лагеря.",
+    "Получили письмо. Даже короткая весточка очень важна.",
+    "Сестра передаёт привет. Не рискуй ради звонка."}
+local function path(t)
+    if not t then return "нет связи" end
+    return game.translate_string(t[#t]).."   /   переходов "..(#t-1)
+end
+local function moment(h) return string.format("Д%d   %02d ч",math.floor(h/24),h%24) end
+function draw(w,line,button,msg)
+    local x=w.net
+    local v=lz_comms.sync()
+    line(w,1,"СВЯЗЬ     /     "..game.translate_string(v.map).."     /     "..reasons[v.reason],true)
+    button(w,5,"Сеть");button(w,6,"Написать");button(w,7,"Почта")
+    if x.page==1 then
+        line(w,2,"Банк    /    "..path(v.bank_path))
+        line(w,3,"Большая земля    /    "..path(v.path))
+        line(w,4,"Радиоузел дома    "..v.radio.."     /     Квитанций в ожидании    "..lz_core.pending())
+        line(w,5,"Обмен криптовалют и заказ деталей требуют банка и внешнего шлюза.")
+        line(w,6,"Для взноса без связи подходят Кордон, Болота, Бар, Янов и Затон.")
+        line(w,8,"Покрытие     "..x.map.." / "..#lz_network.regions.."     "..game.translate_string(lz_network.regions[x.map]),true)
+        if v.zone then
+            local r=lz_comms.map(x.map)
+            line(w,9,reasons[r.reason])
+            line(w,10,"Банк    /    "..path(r.bank_path))
+            line(w,11,"Шлюз    /    "..path(r.path))
+        else line(w,9,"Для запроса состояния узлов нужна местная связь.") end
+        button(w,8,"Район <");button(w,9,"Район >")
+        if v.down then
+            line(w,12,"Восстановить питание местного узла на 24 ч за 900 RUB наличными.")
+            button(w,10,"Ремонт")
+        elseif (v.until_hour or 0)>v.h then line(w,12,"Резервное питание до "..moment(v.until_hour)) end
+    elseif x.page==2 then
+        local topic=lz_network.topics[x.topic]
+        line(w,3,title[topic],true)
+        line(w,4,topic=="roads" and "Местная сеть   /   ответ через час" or
+            "Большая земля   /   ответ через "..({family=8,market=2,weather=3})[topic].." ч")
+        line(w,6,"Вне зоны связи запись останется в очереди до появления сигнала.")
+        line(w,7,"Если шлюз недоступен, кассир может отправить письмо с курьером.")
+        line(w,8,"На каждую тему можно отправить один запрос в день.")
+        line(w,10,"Курьер доставит ответ через 18 ч. Для получения нужна местная сеть.")
+        button(w,8,"Тема <");button(w,9,"Тема >");button(w,10,"Отправить")
+    else
+        local rows=lz_comms.mail()
+        x.count=#rows
+        x.offset=math.min(x.offset,math.max(0,#rows-1))
+        local m=rows[#rows-x.offset]
+        if m then
+            line(w,2,"Письмо №"..m.id.."     /     "..title[m.topic],true)
+            line(w,3,game.translate_string(m.origin).."     /     "..moment(m.at))
+            if m.sent then
+                line(w,5,"Передано    "..moment(m.sent).."     /     "..(m.courier and "курьер" or
+                    m.gateway and game.translate_string(m.gateway) or "местная сеть"))
+                if m.read_at then
+                    line(w,7,"Ответ получен    "..moment(m.read_at),true)
+                    line(w,9,m.payload or (m.topic=="family" and family[1+(m.id-1)%3]) or "Данные недоступны.")
+                else line(w,7,"Ожидание ответа с "..moment(m.eta)..". Проверьте связь.") end
+            else
+                line(w,5,"Ожидает отправки. Оплата не списывалась.")
+                if lz_comms.offer("courier",m.id) then
+                    line(w,7,"Можно передать письмо кассиру за 450 RUB наличными.")
+                    button(w,10,"Курьер")
+                end
+            end
+            x.id=m.id
+            if x.offset+1<#rows then button(w,8,"Старее") end
+            if x.offset>0 then button(w,9,"Новее") end
+        else line(w,3,"Нет писем. Выберите тему в разделе «Написать».") end
+    end
+    if x.pending then
+        for n=5,10 do button(w,n,nil) end
+        button(w,9,"Отмена");button(w,10,"Подтвердить")
+        msg="Списать "..x.pending.fee.." RUB наличными?"
+    end
+    if msg then line(w,13,msg,true) end
+end
+function action(w,n)
+    local x=w.net
+    local msg
+    if x.pending then
+        if n==10 then
+            local ok,k=lz_comms.confirm(x.pending)
+            msg=ok and "Оплачено." or lz_shelter.tr(k)
+        end
+        x.pending=nil
+    elseif n<=7 then x.page,x.offset=n-4,0
+    elseif n<=9 then
+        local step=n==8 and -1 or 1
+        if x.page==1 then x.map=(x.map-1+step)%#lz_network.regions+1
+        elseif x.page==2 then x.topic=(x.topic-1+step)%#lz_network.topics+1
+        else x.offset=math.max(0,x.offset-step) end
+    elseif x.page==2 then
+        if lz_comms.send(lz_network.topics[x.topic]) then x.page,x.offset=3,0
+        else msg="Проверьте почту. Повторный запрос пока недоступен." end
+    else
+        x.pending=lz_comms.offer(x.page==1 and "repair" or "courier",x.id)
+        if not x.pending then msg=lz_shelter.tr("changed") end
+    end
+    w:Refresh(msg)
+end
