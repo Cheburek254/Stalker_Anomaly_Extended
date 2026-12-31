@@ -24,6 +24,9 @@ function open(s,side,id)
     if s.roads then return lz_roads.clear(s,side,gate) end
     return lz_factions.passable(s,side,gate)
 end
+local function upkeep(a)
+    return a.ranks and math.ceil(lz_skills.value("management","upkeep",a.ranks.management or 0,860)) or 860
+end
 function quote(s,side,k,tier,retail)
     if not goods[k] or (tier~=1 and tier~=2) then return end
     local q=lz_home_shop.offer(s,side,k,tier)
@@ -31,8 +34,8 @@ function quote(s,side,k,tier,retail)
     local a=s.facility
     q.retail=retail or goods[k]
     q.collection=k=="meds" and 880 or 350
-    q.fuel=75
-    q.service=math.ceil((300+lz_bazaar.base("parts"))/6)
+    q.fuel=a.ranks and math.ceil(lz_skills.value("management","fuel",a.ranks.management or 0,75)) or 75
+    q.service=math.ceil(upkeep(a)/6)
     q.cost=q.collection+q.fuel+q.service+100
     q.margin=q.price+(q.n-q.accepted)*q.retail-q.cost
     q.capital=(tier==1 and 12000 or 20500)+2*lz_bazaar.base("parts")+2500
@@ -56,7 +59,7 @@ local function hire(s,side,id)
     p.stock=p.stock-2
     site.held=2
     local radio=a.modules and lz_modules.radio(s,id) or 0
-    a.collector={id=id,side=side,eta=s.hour+12-2*radio,kind=site.kind}
+    a.collector={id=id,side=side,eta=s.hour+(a.ranks and lz_skills.duration(a,"logistics",12-2*radio,true) or 12-2*radio),kind=site.kind}
     a.hire=a.hire+350
     return true
 end
@@ -68,7 +71,9 @@ function freight(s,from,to,k,n,insured)
     local cover=insured and math.floor(value*.7) or 0
     local premium=math.ceil(cover*.2)
     if a.charisma and a.charisma>0 then premium=lz_skills.charge(premium,"insurance",a.charisma) end
-    return {fee=250+40*n+premium,cover=cover,eta=s.hour+24-(a.modules and 3*lz_modules.radio(s,from) or 0)}
+    local base=24-(a.modules and 3*lz_modules.radio(s,from) or 0)
+    return {fee=250+40*n+premium,cover=cover,base=base,
+        eta=s.hour+(a.ranks and lz_skills.duration(a,"logistics",base) or base)}
 end
 local function send(s,side,o)
     local a=s.facility
@@ -81,6 +86,7 @@ local function send(s,side,o)
     b[o.item]=b[o.item]-o.n
     dealer.cash=dealer.cash-q.cover
     a.freight=a.freight+q.fee
+    if a.ranks then lz_skills.duration(a,"logistics",q.base,true) end
     a.ship={id=a.serial,from=o.from,to=o.to,item=o.item,n=o.n,side=side,eta=q.eta,cover=q.cover}
     a.serial=a.serial+1
     return true
@@ -111,7 +117,7 @@ function command(s,side,op,arg)
             if not w.power or w.power>6 or not fee(s,450) then return false end
             w.power=w.power+6
         else
-            if w.job or w.wear<6 or not fee(s,860) then return false end
+            if w.job or w.wear<6 or not fee(s,upkeep(a)) then return false end
             w.wear=0
         end
         -- Earmark only the component cost of fulfilled orders for resupply.
@@ -148,7 +154,9 @@ local function transport(s)
         local done=b and not a.blocked_site and open(s,t.side,t.id) and lz_factions.passable(s,t.side,a.post)
         if done or s.hour>=t.eta+24 then
             local site=s.industry.sites[a.post]
-            if done then b[t.kind]=b[t.kind]+site.held
+            if done then
+                b[t.kind]=b[t.kind]+site.held
+                a.collections=(a.collections or 0)+1
             else
                 local p=s.posts[a.post]
                 p.stock=p.stock+site.held

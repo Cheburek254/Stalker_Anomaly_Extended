@@ -14,7 +14,7 @@ TOOLS=ROOT/'tools'
 MODULES=(*lab.MODULES,'lz_imports','lz_industry','lz_bazaar','lz_home_shop','lz_enterprise',
          'lz_credit','lz_debtor','lz_collectors','lz_cargo','lz_campaign','lz_core','lz_cashier',
          'lz_traders','lz_grid','lz_clothing','lz_home','lz_bench','lz_fittings','lz_builds','lz_ammo',
-         'lz_roads','lz_depot','lz_strategy','lz_jobs','lz_operations','lz_modules','lz_skills')
+         'lz_roads','lz_depot','lz_strategy','lz_jobs','lz_operations','lz_modules','lz_skills','lz_health')
 ORIGINS={r['id']:r for r in json.loads(STARTS.read_text('utf8'))}
 PACES=(2,3,3.5,4,6)
 SEEDS=(153,2026,4060)

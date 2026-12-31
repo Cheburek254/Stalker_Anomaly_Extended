@@ -20,8 +20,10 @@ function offer(s,side,k,tier)
     local open=not plant.gate or lz_factions.passable(s,side,plant.gate)
     if s.facility and not lz_depot.open(s,side) then open=false end
     if not open or f.cash-accepted*r.price<f.reserve then accepted=0 end
+    local hours=(tier==2 or k=="food") and 6 or 12
+    local a=s.facility
     return {n=n,accepted=accepted,price=accepted*r.price,input=r.input,
-        hours=(tier==2 or k=="food") and 6 or 12}
+        base_hours=hours,hours=a and a.ranks and lz_skills.duration(a,"craft",hours) or hours}
 end
 local function start(s,side,w,u,k,contract)
     local r=offer(s,side,k,w.level)
@@ -31,7 +33,14 @@ local function start(s,side,w,u,k,contract)
     if contract and r.accepted<1 then return false end
     if s.facility and (not w.power or w.power<1) then return false end
     local price,accepted=contract and r.price or 0,contract and r.accepted or 0
-    if s.facility then w.power=w.power-1 end
+    if s.facility then
+        local a=s.facility
+        if a.ranks then
+            lz_skills.duration(a,"craft",r.base_hours,true)
+            w.saved=(w.saved or 0)+(a.ranks.management or 0)
+        end
+        if (w.saved or 0)>=200 then w.saved=w.saved-200 else w.power=w.power-1 end
+    end
     f.cash=f.cash-price
     store[r.input],u.cash,s.workshop=store[r.input]-2,u.cash-100,s.workshop+100
     w.job={kind=k,n=r.n,accepted=accepted,eta=s.hour+r.hours,buyer=contract and side or nil,escrow=price}

@@ -46,7 +46,8 @@ function info(s,i,k)
         item=r[6],cost=r[5],input=r[4],bin=bin}
     if r[3] then
         local n=math.max(1,level)
-        q.hours=math.ceil(r[3]*(100-15*(n-1))/100)
+        q.base=math.ceil(r[3]*(100-15*(n-1))/100)
+        q.hours=s.facility.ranks and lz_skills.duration(s.facility,"craft",q.base) or q.base
         q.n=r[7]+n-1
     end
     return q
@@ -66,6 +67,7 @@ function run(s,i,k,op)
         for item,n in pairs(q.input) do if (q.bin[item] or 0)<n then return false end end
         for item,n in pairs(q.input) do q.bin[item]=q.bin[item]-n end
         u.cash,s.workshop=u.cash-q.cost,s.workshop+q.cost
+        if s.facility.ranks then lz_skills.duration(s.facility,"craft",q.base,true) end
         t[q.name].job={eta=s.hour+q.hours,item=q.item,n=q.n}
     else return false end
     return true
@@ -79,6 +81,7 @@ function tick(s)
                 if bin then
                     bin[j.item]=(bin[j.item] or 0)+j.n
                     x.job=nil
+                    s.facility.completed=(s.facility.completed or 0)+1
                 end
             end
         end

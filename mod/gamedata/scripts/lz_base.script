@@ -66,7 +66,18 @@ local function sync(i)
         if e.keys[site.id] then a.cuts[site.id]=road(j)>=30 end
     end
     a.blocked_site=lz_patrol.status("k00_marsh")>=30
+    if lz_vitals then
+        a.ranks={}
+        for _,k in ipairs({"craft","management","logistics"}) do a.ranks[k]=lz_vitals.rank(k) end
+    end
+    local function batches() return (a.completed or 0)+(e.home and e.home.batches or 0) end
+    local function cargo() return (a.collections or 0)+a.arrivals end
+    local before,freight=batches(),cargo()
     tick(s,now)
+    if lz_vitals then
+        for n=before+1,math.min(before+5,batches()) do lz_vitals.earn("craft",4,n) end
+        for n=freight+1,math.min(freight+4,cargo()) do lz_vitals.earn("logistics",6,n) end
+    end
     return s
 end
 local function execute(s,i,op,k,dest)
@@ -178,6 +189,12 @@ function confirm(t)
         if t.op=="claim" then world.industry.player.cash=0 else world=s end
     end
     revision=revision+1
+    if lz_vitals then
+        local k=t.op
+        if k=="build" or k=="maintain" or k=="refuel" or k=="upgrade" or k=="install" or k=="generator" then
+            lz_vitals.earn("management",8,k..t.i.."/"..tostring(t.dest))
+        end
+    end
     return true
 end
 local function update()

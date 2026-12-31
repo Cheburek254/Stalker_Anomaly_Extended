@@ -1,0 +1,221 @@
+-- MT adapter. Only serializable data belongs in the save. No engine handles.
+local t
+local last,stamp,revision={},0,0
+local function clock() return math.floor(lz_shelter.hour()*60) end
+function state()
+    local now=clock()
+    if not t then t=lz_health.new(now,math.random(1,1000000000)) end
+    lz_health.advance(t,now)
+    return t
+end
+function rank(k)
+    if k=="charisma" then return lz_core.charm() end
+    return lz_skills.rank(t and t.training,k)
+end
+function scale(k,field,v) return lz_skills.value(k,field,rank(k),v) end
+function earn(k,n,id) return lz_health.learn(state(),k,n,id) end
+local function reset(d)
+    t=d.lz_vitals and lz_health.clone(d.lz_vitals) or nil
+    last,stamp,revision={},0,revision+1
+end
+local function safe() return not not lz_home.here() end
+local function water() return actor_status_thirst and actor_status_thirst.get_water_deprivation end
+local function sleep_debt() return actor_status_sleep and actor_status_sleep.get_sleep_deprivation end
+local function sample(a)
+    local drink,rest=water(),sleep_debt()
+    local f=a:cast_Actor():conditions():GetSatiety()
+    lz_health.observe(t,f,1-(drink and drink() or 0),1-(rest and rest() or 0),
+        a.power,a.radiation,a.bleeding,safe())
+end
+local function update_needs(a)
+    sample(a)
+    local hungry=math.max(0,(last.food or t.food)-t.food)
+    local thirsty=math.max(0,(last.water or t.water)-t.water)
+    local f=(last.meal or 0)+hungry-scale("health","hunger",hungry)
+    local w=(last.drink or 0)+thirsty-scale("health","thirst",thirsty)
+    if f>0 and t.food<1 then a:change_satiety(math.min(f,1-t.food)) end
+    lz_physio_hooks.refund(water(),"last_drink",w)
+    lz_physio_hooks.refund(sleep_debt(),"last_sleep",last.rest or 0)
+    last.meal,last.drink,last.rest=nil,nil,nil
+    last.food,last.water=t.food,t.water
+end
+local function used(o,sec)
+    sec=sec or (o and o:section())
+    if not sec then return end
+    state()
+    local food=ini_sys:r_float_ex(sec,"eat_satiety") or 0
+    local drink=-(ini_sys:r_float_ex(sec,"eat_thirstiness") or 0)/10
+    local f,w=lz_health.consume(t,sec,food,drink)
+    last.meal,last.drink=(last.meal or 0)+f,(last.drink or 0)+w
+    -- Do not refund negative effects of meds or alcohol as passive decay.
+    last.food,last.water=nil,nil
+    if t.blood>0 and lz_health.medicine(sec)=="wrap" then
+        local fraction=1-scale("vitality","treated_loss",1)
+        if fraction>0 then db.actor.bleeding=fraction end
+    end
+end
+local function slept(hours)
+    local bonus=lz_health.sleep(state(),hours,safe())
+    last.rest=(last.rest or 0)+bonus
+    last.pos,last.power=nil,nil
+end
+local function hit(o,amount)
+    if not amount or amount<=0 or safe() then return end
+    state()
+    last.hit=true
+end
+local function wounds(a)
+    if not last.hit then return end
+    local initial=last.blood==0
+    local spared=lz_health.trauma(t,t.blood>(last.blood or 0))
+    if spared and initial then
+        a.bleeding=1
+        t.open=nil
+    end
+    last.hit=nil
+end
+-- Replace a previous contribution, never multiply a previously boosted value.
+local function apply(a,k,group,field)
+    local get,set=a["get_actor_"..k],a["set_actor_"..k]
+    if not get or not set then return end
+    local current=get(a)
+    local prev=last[k]
+    local base=prev and math.abs(current-prev.result)<.0001 and prev.base or current
+    local result=scale(group,field,base)
+    if math.abs(result-current)>.0001 then set(a,result) end
+    last[k]={base=base,result=result}
+end
+local function movement(a)
+    local p=a:position()
+    local d=last.pos and p:distance_to(last.pos) or 0
+    last.pos=p
+    local heavy=a:get_total_weight()>=a:get_actor_max_weight()*.75
+    lz_health.walk(t,d,IsMoveState("mcCrouch"),heavy,IsMoveState("mcSprint"))
+    local spent=(last.power or t.power)-t.power
+    if spent>0 and (last.mode or last.zoom or (d>0 and d<=35)) then
+        local delta=spent-lz_health.exert(t,spent,last.mode or (last.zoom and "aim"))
+        if math.abs(delta)>.000001 then a:change_power(delta) end
+    end
+    last.mode,last.power=nil,t.power
+    apply(a,"max_weight","strength","capacity")
+    apply(a,"max_walk_weight","strength","capacity")
+    apply(a,"crouch_coef","stealth","sneak_speed")
+    apply(a,"damage_stagger_time_factor","stress","shock")
+end
+local function scan(a,now)
+    if not level.iterate_nearest or rank("perception")==0 or now<(last.scan or 0) then return end
+    last.scan=now+3500
+    local pos=a:position()
+    local near=scale("perception","notice",2)
+    local det=a:active_detector()
+    local signal=det and scale("perception","signal",8) or 0
+    local target,dist
+    level.iterate_nearest(pos,math.max(near,signal),function(o)
+        if o and o:is_inventory_item() and not o:parent() then
+            local d=pos:distance_to(o:position())
+            local art=IsArtefact(o)
+            if d<=(art and signal or near) and (not dist or d<dist) and a:see(o) then
+                target,dist=o,d
+            end
+        end
+        return false
+    end)
+    if target and target:id()~=last.found then
+        actor_menu.set_msg(1,ui_item.get_sec_name(target:section())..string.format("  %.1f m",dist),2)
+        last.found=target:id()
+    elseif not target then last.found=nil end
+end
+local function update()
+    local a=db.actor
+    if not a or not level.present() or not a:alive() then return end
+    local now=time_global()
+    if stamp>now and stamp-now<=750 then return end
+    stamp=now+750
+    state()
+    update_needs(a)
+    wounds(a)
+    last.blood=t.blood
+    movement(a)
+    scan(a,now)
+    local stage=lz_health.stage(t)
+    if stage~=t.display and (stage=="signs" or stage=="acute") then
+        actor_menu.set_msg(1,lz_shelter.tr("vit_"..t.ill.kind),5)
+    end
+    t.display=stage
+end
+local medics={agr_1_6_medic_army_mlr=true,bar_dolg_medic=true,bandit_main_base_medic_mlr=true,
+    cit_killers_merc_medic_stalker=true,jup_a6_stalker_medik=true,mar_smart_terrain_base_doctor=true,
+    mil_freedom_medic=true,zat_b22_stalker_medic=true}
+function offer()
+    local s=state()
+    local cost=lz_health.fee(s,lz_core.charm())
+    local a=db.actor
+    if not cost or not a or not a:alive() then return end
+    for i=1,lz_traders.count() do
+        local r=lz_traders.at(i)
+        if medics[r.id] and r.location==level.name() and lz_traders.accepts(r.id,"cash","RUB") then
+            local o=get_story_object(r.id)
+            if o and o:alive() and o:relation(a)~=game_object.enemy and o:position():distance_to(a:position())<=4 then
+                return {id=r.id,name=r.name,rev=revision,num=s.ill.id,price=cost,at=s.now}
+            end
+        end
+    end
+end
+function pay(q)
+    local v=offer()
+    if not v or not q or q.rev~=v.rev or v.id~=q.id or v.price~=q.price or v.num~=q.num
+        or q.at>v.at or v.at-q.at>5 then return false,"changed" end
+    local a=db.actor
+    local before=a:money()
+    if before<q.price then return false,"funds" end
+    local after=lz_health.clone(t)
+    if not lz_health.doctor(after,lz_core.charm(),q.price) then return false,"changed" end
+    a:give_money(-q.price)
+    local actual=a:money()
+    if actual~=before-q.price then
+        if actual~=before then a:give_money(before-actual) end
+        return false,"changed"
+    end
+    t,revision=after,revision+1
+    return true,"vit_done"
+end
+local function motion(info,o,owner)
+    if not o or (owner and owner:id()~=db.actor:id()) then return end
+    local name=info.anm_name or ""
+    if name:find("attack") and IsMelee(o) then last.mode="melee" end
+    if (name:find("unjam") or name:find("misfire") or (name:find("reload") and last.jam==o:id()))
+        and type(info.anm_speed)=="number" and info.anm_speed>0 then
+        info.anm_speed=info.anm_speed/scale("maintenance","jam_time",1)
+        last.jam=nil
+    end
+end
+local function inspect(o)
+    if o and IsArtefact(o) then earn("perception",5,o:id()) end
+end
+function on_game_start()
+    RegisterScriptCallback("load_state",reset)
+    RegisterScriptCallback("save_state",function(d) d.lz_vitals=t and lz_health.clone(t) end)
+    RegisterScriptCallback("actor_on_first_update",function()
+        last.pos,stamp=nil,0
+        lz_physio_hooks.install()
+    end)
+    RegisterScriptCallback("actor_on_update",update)
+    RegisterScriptCallback("actor_on_sleep",slept)
+    RegisterScriptCallback("actor_on_item_use",used)
+    RegisterScriptCallback("actor_on_item_take",inspect)
+    RegisterScriptCallback("actor_on_hit_callback",hit)
+    RegisterScriptCallback("actor_on_jump",function() last.mode="jump" end)
+    RegisterScriptCallback("actor_on_weapon_zoom_in",function() last.zoom=true end)
+    RegisterScriptCallback("actor_on_weapon_zoom_out",function() last.zoom=nil end)
+    RegisterScriptCallback("actor_on_weapon_jammed",function(o) last.jam=o and o:id() end)
+    RegisterScriptCallback("actor_on_hud_animation_play",motion)
+    RegisterScriptCallback("actor_on_missile_throw_force",function(o,base,flags)
+        flags.ret_value=flags.ret_value*math.sqrt(scale("strength","throw",1))
+    end)
+    RegisterScriptCallback("on_before_play_hud_sound",function(alias,o,result)
+        if o and db.actor and o:id()==db.actor:id() and IsMoveState("mcCrouch") and
+            (alias:match("^sndReload") or alias:match("^sndShow") or alias:match("^sndHide")) then
+            result.volume_mult=scale("stealth","gear_noise",result.volume_mult)
+        end
+    end)
+end

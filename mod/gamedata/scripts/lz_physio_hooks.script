@@ -1,0 +1,131 @@
+-- Optional hooks for the stock 1.5.3 scripts. Unknown layouts stay untouched.
+local function slot(fn,key)
+    if type(fn)~="function" or not debug or not debug.getupvalue then return end
+    for i=1,64 do
+        local name,v=debug.getupvalue(fn,i)
+        if not name then break end
+        if name==key then return v,i end
+    end
+end
+function refund(fn,key,amount)
+    if amount<=0 or not debug or not debug.setupvalue then return end
+    local v,i=slot(fn,key)
+    if type(v)=="number" and v>0 then debug.setupvalue(fn,i,math.max(0,v-amount*10000)) end
+end
+local guide,fx,repair,loot,hear
+local function guides()
+    if guide or not ka_travel or not debug or not debug.setupvalue then return end
+    local travel=slot(ka_travel.travel_to_zaton,"travel_to")
+    local cost,i=slot(travel,"get_travel_cost_for")
+    if type(cost)~="function" then return end
+    -- The same upvalue is used for the dialog, affordability check and payment.
+    guide=debug.setupvalue(travel,i,function(k)
+        return lz_skills.charge(cost(k),"service",lz_core.charm())
+    end)
+end
+function retime(actions,factor)
+    local times={}
+    for ms in pairs(actions) do
+        if type(ms)~="number" or ms<0 then return end
+        times[#times+1]=ms
+    end
+    table.sort(times)
+    local out,last={},-1
+    for _,ms in ipairs(times) do
+        last=math.max(last+1,math.floor(ms*factor+.5))
+        out[last]=actions[ms]
+    end
+    return out
+end
+local function effects()
+    if fx or not actor_effects then return end
+    local play=actor_effects.play_item_fx
+    local queue=slot(play,"item_in_use")
+    if type(queue)~="table" then return end
+    fx=true
+    actor_effects.play_item_fx=function(name,...)
+        local k=lz_health.medicine(name)
+        local cut=type(name)=="string" and name:match("^mutant_looting")
+        if not (k or cut) then return play(name,...) end
+        local factor=cut and lz_vitals.scale("harvest","cut_time",1)
+            or lz_vitals.scale("aid",k=="wrap" and "bandage_time" or "med_time",1)
+        if factor==1 then return play(name,...) end
+        local old={}
+        for id,t in pairs(queue) do old[id]=t end
+        local result=play(name,...)
+        for id,t in pairs(queue) do
+            if old[id]~=t then queue[id]=retime(t,factor) or t end
+        end
+        return result
+    end
+end
+local function harvesting()
+    if loot or not ui_mutant_loot then return end
+    local cls=ui_mutant_loot.UIMutantLoot
+    if not cls or not cls.Loot then return end
+    loot=cls.Loot
+    local function count(w)
+        local n=0
+        for _,v in pairs(w.loot or {}) do n=n+v.count end
+        return n
+    end
+    cls.Loot=function(w,...)
+        local id,n=w.id,count(w)
+        local r=loot(w,...)
+        if id and count(w)<n then lz_vitals.earn("harvest",4,id) end
+        return r
+    end
+end
+local function repairs()
+    if repair or not item_repair or not utils_item then return end
+    local cls=item_repair.UIRepair
+    if not cls or not cls.OnRepair then return end
+    local discharge,degrade=utils_item.discharge,utils_item.degrade
+    if not discharge or not degrade then return end
+    repair=cls.OnRepair
+    local kit,key
+    utils_item.discharge=function(o,...)
+        if kit and kit==o then
+            local spare=lz_health.spare(lz_vitals.state(),o:section())
+            if not spare then discharge(o,...) end
+            lz_vitals.earn("maintenance",7,key)
+            return
+        end
+        return discharge(o,...)
+    end
+    utils_item.degrade=function(o,n,...)
+        if kit and kit==o then
+            local r=degrade(o,lz_vitals.scale("maintenance","tools",n),...)
+            lz_vitals.earn("maintenance",7,key)
+            return r
+        end
+        return degrade(o,n,...)
+    end
+    cls.OnRepair=function(w,...)
+        local main=w.CC[1]:GetCell_Selected(true)
+        kit,key=w.obj,main and main:id()
+        local ok,r=pcall(repair,w,...)
+        kit,key=nil,nil
+        if not ok then error(r) end
+        return r
+    end
+end
+local function hearing()
+    if hear or not xr_hear or not xr_hear.hear_callback then return end
+    hear=xr_hear.hear_callback
+    xr_hear.hear_callback=function(o,id,kind,pos,power)
+        if db.actor and id==db.actor:id() and IsMoveState("mcCrouch") and type(power)=="number" then
+            if kind==snd_type.monster_step then power=lz_vitals.scale("stealth","footsteps",power)
+            elseif kind==snd_type.item_use or kind==snd_type.item_pick_up or kind==snd_type.item_drop
+                or kind==snd_type.weapon_reload then power=lz_vitals.scale("stealth","gear_noise",power) end
+        end
+        return hear(o,id,kind,pos,power)
+    end
+end
+function install()
+    guides()
+    effects()
+    harvesting()
+    repairs()
+    hearing()
+end

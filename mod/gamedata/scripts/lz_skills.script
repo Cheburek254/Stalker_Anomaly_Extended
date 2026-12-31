@@ -1,4 +1,4 @@
--- Signed percentage caps. Only commerce is wired to native events in 0.23.1.
+-- Shared signed caps. Charisma is still owned by the settled purchase ledger.
 local limits={
     metabolism={nutrition=12,side_time=-10},
     endurance={stamina=15,jump_cost=-10,breath=20},
@@ -17,6 +17,41 @@ local limits={
     logistics={freight_time=-15},
     harvest={cut_time=-12}
 }
+order={"metabolism","endurance","strength","health","vitality","stress","perception","stealth",
+    "craft","management","maintenance","intel","logistics","harvest","aid","charisma"}
+function book() return {xp={},daily={},seen={},day=-1} end
+function earn(t,name,amount,day,id)
+    if not t or not limits[name] or name=="charisma" or not id or type(day)~="number"
+        or day<t.day or day<0 or math.floor(day)~=day or type(amount)~="number"
+        or amount<1 or amount>18 or amount~=math.floor(amount) then return 0 end
+    if day>t.day then t.day,t.daily,t.seen=day,{},{} end
+    local key=name.."/"..tostring(id)
+    local old=t.daily[name] or 0
+    local xp=t.xp[name] or 0
+    if old>=18 or xp>=600 or t.seen[key] then return 0 end
+    local raw=math.min(18,old+amount)
+    local function credit(n) return math.min(12,n)+math.floor(math.max(0,n-12)/2) end
+    local add=math.min(600-xp,credit(raw)-credit(old))
+    t.seen[key],t.daily[name],t.xp[name]=true,raw,xp+add
+    return add
+end
+function rank(t,name) return level(t and t.xp[name] or 0) end
+function effects(name,n)
+    local entries={}
+    for k in pairs(limits[name]) do entries[#entries+1]={key=k,p=percent(name,k,n)} end
+    table.sort(entries,function(a,b) return a.key<b.key end)
+    return entries
+end
+-- Whole-hour production ticks. Carry fractional savings into the next job.
+function duration(a,group,base,commit)
+    if not a or not a.ranks then return base end
+    local k=group=="craft" and "time" or "freight_time"
+    local rate=percent(group,k,a.ranks[group] or 0)
+    local id="credit_"..group
+    local saved=(a[id] or 0)-math.floor(rate*100+.5)*base
+    if commit then a[id]=saved%10000 end
+    return math.max(1,base-math.floor(saved/10000))
+end
 function valid(level)
     return type(level)=="number" and level>=0 and level<=20 and math.floor(level)==level
 end

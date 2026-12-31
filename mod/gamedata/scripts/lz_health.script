@@ -1,0 +1,194 @@
+-- Living Zone 0.24. Game minutes, normalized reserves. The engine owns
+-- hunger, thirst and sleep. Never integrate a second set of survival clocks.
+local cases={
+    gut={delay=90,hours=24,price=1250,drag=12},
+    wound={delay=240,hours=42,price=2800,drag=20},
+    fatigue={delay=30,hours=18,price=900,drag=15},
+    fallout={delay=60,hours=30,price=2200,drag=18}
+}
+local raw={mutant_part_flesh_meat=true,mutant_part_boar_chop=true,mutant_part_dog_meat=true,
+    mutant_part_psevdodog_meat=true,mutant_part_krovosos_meat=true,mutant_part_psysucker_meat=true,
+    mutant_part_snork_hand=true,mutant_part_chimera_meat=true,mutant_part_lurker_meat=true,
+    mutant_part_tushkano_meat=true}
+local staple={bread=true,beans=true,corn=true,tomato=true,raisins=true,nuts=true}
+local protein={sausage=true,kolbasa=true,tushonka=true,salmon=true,conserva=true,protein=true}
+local ration={ration_ru=true,ration_ukr=true,mre=true}
+local clean={mineral_water=true,flask=true,tea=true,water_drink=true}
+function risky(sec) return sec=="breadold" or raw[sec]==true end
+function balanced(t)
+    return math.max(0,math.min(t.grain or 0,t.protein or 0,t.clean or 0)-t.now)
+end
+local meds={bandage="wrap",jgut="wrap",drug_coagulant="wrap",medkit="kit",medkit_army="kit",
+    medkit_scientic="kit",survival_kit="kit",stimpack="kit",morphine="pain",analgetic="pain",
+    antibio_sulfad="wound",antibio_chlor="wound",tetanus="prevent",antiemetic="gut",antirad="fallout",
+    drug_antidot="fallout"}
+function medicine(sec) return meds[sec] end
+function new(now,seed)
+    return {now=now,seed=math.max(1,math.floor(seed)%2147483647),training=lz_skills.book(),
+        food=1,water=1,rest=1,power=1,rad=0,blood=0,side=0,pain=0,wrapped=0,
+        immune=0,rolls={},metres={},count=0,serial=0}
+end
+function clone(t)
+    local r={}
+    for k,v in pairs(t) do r[k]=type(v)=="table" and clone(v) or v end
+    return r
+end
+function learn(t,name,n,key)
+    return lz_skills.earn(t.training,name,n,math.floor(t.now/1440),key)
+end
+function scale(t,name,k,v)
+    return lz_skills.value(name,k,lz_skills.rank(t.training,name),v)
+end
+local function unit(x) return math.min(1,math.max(0,x)) end
+local function random(t)
+    t.seed=t.seed*48271%2147483647
+    return t.seed/2147483647
+end
+-- First exposure per cause per day. Cooldown is measured from recovery.
+function expose(t,k,prob)
+    local c=cases[k]
+    local day=math.floor(t.now/1440)
+    if not c or t.ill or t.now<t.immune or t.rolls[k]==day then return false end
+    t.rolls[k]=day
+    if random(t)>=prob then return false end
+    t.count=t.count+1
+    t.ill={id=t.count,kind=k,onset=t.now+c.delay,finish=t.now+c.delay+c.hours*60}
+    return true
+end
+function stage(t)
+    local a=t.ill
+    if not a then return "well" end
+    if t.now<a.onset then return "latent" end
+    if a.care then return "recover" end
+    return t.now-a.onset>=480 and "acute" or "signs"
+end
+local function finish(t)
+    if t.ill and t.ill.finish<=t.now then
+        t.immune,t.ill=t.ill.finish+2880,nil
+    end
+end
+function advance(t,now)
+    if now<t.now then return false end
+    t.now=now
+    finish(t)
+    if t.open and now-t.open>=120 then
+        if (t.protected or 0)<=t.now then expose(t,"wound",.08) end
+        t.open=nil
+    end
+    return true
+end
+function observe(t,food,water,rest,power,rad,blood,safe)
+    t.food,t.water,t.rest,t.power,t.rad,t.blood=unit(food),unit(water),unit(rest),unit(power),unit(rad),unit(blood)
+    if safe then t.tired,t.hot=nil,nil;return end
+    t.tired=(t.rest<.18 and (t.food<.3 or t.water<.3)) and (t.tired or t.now) or nil
+    t.hot=t.rad>=.35 and (t.hot or t.now) or nil
+    if t.tired and t.now-t.tired>=180 then expose(t,"fatigue",.08) end
+    if t.hot and t.now-t.hot>=60 then expose(t,"fallout",.06) end
+end
+function trauma(t,bleeding)
+    local id=math.floor(t.now/90)
+    learn(t,"stress",4,id)
+    t.pain=t.now+math.ceil(scale(t,"stress","shock",45))
+    if bleeding then
+        learn(t,"vitality",5,id)
+        if not t.open then t.open=t.now end
+        return random(t)>=scale(t,"vitality","bleed_chance",1)
+    end
+    return false
+end
+local function care(t,kind,hours)
+    local a=t.ill
+    if not a or a.kind~=kind or t.now<a.onset or a.care then return false end
+    a.care=true
+    a.finish=math.min(a.finish,t.now+hours*60)
+    return true
+end
+function sleep(t,hours,safe)
+    if type(hours)~="number" or hours<=0 or hours>24 then return 0 end
+    if hours>=5 then learn(t,"health",safe and 10 or 7,"sleep") end
+    if hours>=6 then care(t,"fatigue",2) end
+    if safe and t.ill and t.ill.care then
+        t.ill.finish=t.ill.finish-math.min(120,hours*15)
+        finish(t)
+    end
+    return (scale(t,"health","rest",hours)-hours)*.07
+end
+function consume(t,sec,food,water)
+    local kind=meds[sec]
+    local used=false
+    if kind=="wrap" or kind=="kit" then
+        used=t.open~=nil or t.pain>t.now or (t.blood>0 and t.wrapped<=t.now)
+        t.open,t.wrapped=nil,t.now+90
+        if kind=="kit" then t.pain=t.now end
+    elseif kind=="prevent" then
+        t.protected=t.now+1440
+    elseif kind=="pain" then
+        used=t.pain>t.now
+        t.pain=t.now
+    elseif kind then used=care(t,kind,kind=="wound" and 10 or 6) end
+    if used then learn(t,"aid",6,math.floor(t.now/90)) end
+    if staple[sec] or ration[sec] then t.grain=t.now+360 end
+    if protein[sec] or ration[sec] or sec:match("^meat_") then t.protein=t.now+360 end
+    if clean[sec] then t.clean=t.now+360 end
+    if risky(sec) then
+        t.side=t.now+math.ceil(scale(t,"metabolism","side_time",90))
+        expose(t,"gut",sec=="breadold" and .025 or .06)
+    end
+    local f,w=math.max(0,food),math.max(0,water)
+    if (f>0 and t.food<.95) or (w>0 and t.water<.95) then
+        learn(t,"metabolism",3,math.floor(t.now/120))
+    end
+    local mult=scale(t,"metabolism","nutrition",1)-1
+    return math.min(1-t.food,f*mult),math.min(1-t.water,w*mult),used
+end
+function drag(t)
+    local p=t.pain>t.now and scale(t,"stress","tremor",8) or 0
+    if t.side>t.now then p=p+5 end
+    local s=stage(t)
+    if s~="well" and s~="latent" then
+        p=p+cases[t.ill.kind].drag*(s=="acute" and 1.25 or s=="recover" and .35 or 1)
+    end
+    return math.min(30,p)
+end
+function fee(t,rank)
+    local a=t.ill
+    if a and not a.doctor and t.now>=a.onset and a.finish>t.now+60 then
+        return lz_skills.charge(cases[a.kind].price,"service",rank)
+    end
+end
+function doctor(t,rank,price)
+    if not price or price~=fee(t,rank) then return false end
+    local a=t.ill
+    a.doctor,a.care,a.finish=true,true,t.now+60
+    t.pain,t.side,t.open=t.now,t.now,nil
+    return true
+end
+function walk(t,d,crouch,heavy,sprint)
+    if d<=0 or d>35 then return end
+    local function step(k,limit)
+        local m=(t.metres[k] or 0)+d
+        if m>=limit then
+            t.serial=t.serial+1
+            learn(t,k,2,t.serial)
+            m=m-limit
+        end
+        t.metres[k]=m
+    end
+    step("endurance",sprint and 300 or 550)
+    if crouch then step("stealth",110) end
+    if heavy then step("strength",400) end
+end
+function exert(t,cost,mode)
+    local n=cost/scale(t,"endurance","stamina",1)
+    if mode=="jump" then n=scale(t,"endurance","jump_cost",n)
+    elseif mode=="aim" then n=n/scale(t,"endurance","breath",1)
+    elseif mode=="melee" then n=scale(t,"strength","melee_cost",n) end
+    return n*(1+drag(t)/100)*(balanced(t)>0 and .96 or 1)
+end
+-- Saved whole charges are per tool section. A kit can never produce a spare item.
+function spare(t,sec)
+    t.tools=t.tools or {}
+    local v=(t.tools[sec] or 0)+lz_skills.rank(t.training,"maintenance")
+    t.tools[sec]=v%200
+    return v>=200
+end

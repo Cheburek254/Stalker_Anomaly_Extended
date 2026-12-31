@@ -101,7 +101,7 @@ local function present(q)
     local now=clock()
     local p=posts[k] or {until_hour=0,hot=0}
     posts[k]=p
-    p["intel_"..q.player_id]=now+lz_strategy.ttl(q.player_id)
+    p["intel_"..q.player_id]=math.max(p["intel_"..q.player_id] or 0,now+lz_strategy.ttl(q.player_id))
     lz_dispatch.seen(k,q,now)
     if p.responder==q.id and p.caller==q.player_id and p.call_until>now then p.arrived=true end
     if lz_roads.points[k].transit then return end
@@ -177,7 +177,7 @@ function field_info(k)
     local here=o and level.name()==v.map and db.actor:position():distance_to(o.position)<=65
         and not (IsWarfare and IsWarfare())
     local cease=owner and lz_dispatch.peace(k,side,owner,now)
-    local allowed=not cease and here and fresh and p.reporter==side and p.observed==owner and p.report_hour+lz_strategy.ttl(side)>now
+    local allowed=not cease and here and fresh and p.reporter==side and p.observed==owner and (p.report_expiry or p.report_hour+lz_strategy.ttl(side))>now
     return {point=k,side=side,owner=owner,now=now,revision=p.revision or 0,here=here,
         ttl=fresh and p["intel_"..side]-now or 0,paid=paid,
         call=call and (p.arrived and "arrived" or p.responder and "moving" or "waiting") or nil,
@@ -200,7 +200,14 @@ function order(k,op,quote)
     local p=posts[k] or {hot=0,until_hour=0}
     if op=="report" and v.report then
         p.reporter,p.report_hour,p.observed=v.side,v.now,v.owner
-        p["intel_"..v.side]=v.now+lz_strategy.ttl(v.side)
+        local ttl=lz_strategy.ttl(v.side)
+        if lz_vitals then
+            ttl=math.floor(lz_vitals.scale("intel","duration",ttl)+.5)
+            lz_vitals.earn("intel",6,k)
+            lz_vitals.earn("perception",3,k)
+        end
+        p.report_expiry=v.now+ttl
+        p["intel_"..v.side]=math.max(p["intel_"..v.side] or 0,p.report_expiry)
     elseif op=="rally" and v.rally then
         p.caller,p.call_until,p.responder,p.arrived=v.side,v.now+18,nil,nil
     elseif op=="passage" and v.passage then

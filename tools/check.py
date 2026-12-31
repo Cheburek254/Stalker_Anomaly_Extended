@@ -52,6 +52,9 @@ def main():
             return (root/k).read_bytes().decode('cp1251',errors='replace')
         if 'Anomaly 1.5.3' not in read('configs/text/rus/_game_version.xml'):raise ValueError('expected 1.5.3')
         found=set(re.findall(r'^\s*(\w+)\s*=\s*\{',read('scripts/axr_main.script'),re.M))
+        if arg.mt:
+            callbacks=read('scripts/callbacks_gameobject.script')
+            found.update(re.findall(r'^\s*AddScriptCallback\("(\w+)"\)',callbacks,re.M))
         if hooks-found:raise ValueError(sorted(hooks-found))
         if 'SendScriptCallback("on_get_item_cost"' not in read('scripts/utils_item.script'):raise ValueError('price callback missing')
         inventory=read('scripts/ui_inventory.script')
