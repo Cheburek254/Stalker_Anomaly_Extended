@@ -4,8 +4,9 @@ local function observe(t,cart)
     if not lz_core.current(t) then return end
     local npc = level.object_by_id(cart.npc)
     if npc and db.actor then
-        lz_core.settled(t,lz_wallet.get_day(),cart,db.actor:money()-cart.cash,
-                        npc:money()-cart.partner_cash)
+        local day=lz_wallet.get_day()
+        local delta=db.actor:money()-cart.cash
+        lz_core.settled(t,day,cart,delta,npc:money()-cart.partner_cash)
     end
 end
 local function attach(ui,name,buy)
@@ -28,6 +29,25 @@ local function attach(ui,name,buy)
 end
 local function install()
     local ui = ui_inventory.UIInventory
+    if ui.TMode_InitProfile and not installed.profile then
+        local init=ui.TMode_InitProfile
+        ui.TMode_InitProfile=function(self,...)
+            local result=init(self,...)
+            local cc=self.CC or {}
+            local bid=cc.actor_trade and cc.actor_trade.trade_profile
+            if bid and bid.mode==1 then
+                local rank=lz_core.charm()
+                for _,bag in ipairs({"npc_trade","npc_trade_bag"}) do
+                    local ask=cc[bag] and cc[bag].trade_profile
+                    if ask and ask.mode==2 and ask.cfg and ask.cfg==bid.cfg then
+                        ask.lz_rank,ask.lz_bid=rank,bid
+                    end
+                end
+            end
+            return result
+        end
+        installed.profile=true
+    end
     attach(ui,"TMode_Buy",true)
     attach(ui,"TMode_Sell",false)
     if installed.TMode_Buy and installed.TMode_Sell then

@@ -12,7 +12,21 @@ const run=s=>vm.runInContext(s,ctx);
 run(html.split('<script>')[1].split('</script>')[0]);
 assert.equal(nodes.count.textContent,'16 из 60');
 assert.deepEqual(Array.from(run('calc(0)')),[30,50,15,18,12]);
-assert.deepEqual(Array.from(run('calc(20)'),n=>Math.round(n*100)/100),[33,54,12.75,21.6,10.56]);
+assert.deepEqual(Array.from(run('calc(20)'),n=>Math.round(n*100)/100),[33.6,54,12.75,21.6,10.56]);
+assert.equal(run('Object.keys(data.perks).length'),16);
+if(run('data.market')){
+    for(const level of [0,1,10,20]){
+        nodes.level.value=String(level);
+        nodes.level.oninput();
+        for(let i=0;i<run('data.market.samples.length');i++){
+            nodes.goods.value=String(i);
+            nodes.goods.onchange();
+            assert(!/NaN|undefined|Infinity/.test(nodes.receipt.innerHTML));
+        }
+    }
+    assert(run('data.market.samples.every(s=>s.costs.every((n,i)=>n>=s.bid && (!i||n<=s.costs[i-1])))'));
+    assert.match(nodes.funds.textContent,/450 ₽/);
+}
 nodes.decision.value='Все';
 for(const g of ['Все','Тело','Психика','Практика','Бой','BEAR','USEC','Зона','Архив']){
     nodes.group.value=g;

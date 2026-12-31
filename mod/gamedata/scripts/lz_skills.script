@@ -1,0 +1,63 @@
+-- Signed percentage caps. Only commerce is wired to native events in 0.23.1.
+local limits={
+    metabolism={nutrition=12,side_time=-10},
+    endurance={stamina=15,jump_cost=-10,breath=20},
+    strength={capacity=8,throw=6,melee_cost=-8},
+    health={hunger=-5,thirst=-5,rest=10},
+    vitality={bleed_chance=-10,treated_loss=-8},
+    charisma={retail=-5,commission=-10,insurance=-5,service=-5},
+    perception={signal=8,notice=10},
+    stress={shock=-12,tremor=-10},
+    stealth={footsteps=-15,gear_noise=-10,sneak_speed=5},
+    craft={time=-12},
+    aid={bandage_time=-10,med_time=-8},
+    management={fuel=-10,upkeep=-10},
+    maintenance={tools=-10,jam_time=-10},
+    intel={duration=20},
+    logistics={freight_time=-15},
+    harvest={cut_time=-12}
+}
+function valid(level)
+    return type(level)=="number" and level>=0 and level<=20 and math.floor(level)==level
+end
+function percent(name,key,level)
+    local rule=limits[name]
+    if rule and rule[key] and valid(level) then return rule[key]*level/20 end
+end
+function value(name,key,level,base)
+    local p=percent(name,key,level)
+    if not p or type(base)~="number" or base<0 then return end
+    local n=base*(100+p)/100
+    if key=="capacity" then return math.min(base+4,n) end
+    return n
+end
+function level(xp)
+    return math.min(20,math.floor(math.sqrt(25+math.max(0,xp))-5))
+end
+-- Per partner and day, only the highest spending band counts. Splitting
+-- the same order cannot raise the award. Obsolete days cannot be reopened.
+function purchase(book,day,partner,amount)
+    if not partner or type(day)~="number" or day<0 or day~=math.floor(day)
+        or type(amount)~="number" or amount<=0 or amount~=math.floor(amount)
+        or day<(book.day or 0) then return 0 end
+    if day~=book.day then book.day,book.by_npc,book.today=day,{},0 end
+    local id=tostring(partner)
+    local old=book.by_npc[id] or 0
+    local total=math.min(5000,old+amount)
+    local function band(n) return n>=5000 and 8 or n>=1000 and 4 or 0 end
+    local xp=book.xp or 0
+    local add=math.min(15-book.today,band(total)-band(old),600-xp)
+    book.by_npc[id],book.today,book.xp=total,book.today+add,xp+add
+    return add
+end
+-- Keep the existing bid and the road surcharge. Never increase a retail price
+-- to meet the safety margin, even if another mod has already inverted the spread.
+function retail(ask,bid,level)
+    if not valid(level) or level==0 or type(bid)~="number" or bid<0 or ask<=1 then return ask end
+    local floor_price=math.max(bid+1,bid*1.05)
+    return math.min(ask,math.max(floor_price,ask*(2000+limits.charisma.retail*level)/2000))
+end
+function charge(fee,key,level)
+    if not valid(level) or (key~="commission" and key~="insurance" and key~="service") then return fee end
+    return math.ceil(fee*(2000+limits.charisma[key]*level)/2000)
+end

@@ -6,7 +6,7 @@ end
 local function key(s) return type(s)=="string" and s~="" end
 local fiat={RUB=true,USD=true,EUR=true,UAH=true}
 
-function quote(mode,here,there,insured)
+function quote(mode,here,there,insured,rank)
     if not natural(here) or here==0 or type(insured)~="boolean" then return end
     local advance,total=0,0
     if mode=="instant" then
@@ -22,6 +22,10 @@ function quote(mode,here,there,insured)
     if total==0 then return end
     local cover=insured and (here-advance) or 0
     local fee=math.ceil(cover/5)
+    if rank and rank>0 and mode~="instant" then
+        fee=lz_skills.charge(fee,"insurance",rank)
+        total=there-lz_skills.charge(there-total,"commission",rank)
+    end
     return {mode=mode,here=here,there=there,advance=advance,cover=cover,fee=fee,
             now=advance-fee,later=total-advance,total=total,net=total-fee}
 end
@@ -35,7 +39,7 @@ function sign(s,id,q,funds)
     if id~=s.next_id or type(q)~="table" or not natural(funds) or not natural(q.hour)
         or not key(q.item) or s.reserved[q.item] or not key(q.buyer)
         or not fiat[q.currency] then return end
-    local deal=quote(q.mode,q.here,q.there,q.insured)
+    local deal=quote(q.mode,q.here,q.there,q.insured,s.charisma)
     if not deal or funds+deal.now<0 then return end
     if q.mode~="instant" then
         if not key(q.squad) or not natural(q.eta) or q.eta<=q.hour then return end

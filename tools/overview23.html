@@ -12,27 +12,32 @@ input{accent-color:#e5bc70;vertical-align:middle}
 td,th{text-align:left;padding:11px 12px;border-bottom:1px solid #34463e;vertical-align:top;min-width:110px}
 th{color:#b4c6bc;font-weight:500;font-size:14px}tr:nth-child(even){background:#1b2824}
 tr td:first-child{color:#f5d490;font-weight:600}td:last-child{min-width:180px}.keep{color:#82d8c6}
-#example,#limit{padding:18px;border-left:3px solid #efc576;background:#23312b;margin:14px 0}
-#example{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}strong{font-size:22px;display:block}
+#receipt,#example,#limit{padding:18px;border-left:3px solid #efc576;background:#23312b;margin:14px 0}
+#receipt,#example{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}strong{font-size:22px;display:block}
 nav{border-bottom:1px solid #42584f;padding-bottom:12px}
 footer{margin-top:42px;padding-top:12px;border-top:1px solid #34463e}
 </style><main>
-<small>ЖИВАЯ ЗОНА　 /　 ВЕРСИЯ 0.23</small>
+<small>ЖИВАЯ ЗОНА　 /　 ВЕРСИЯ 0.23.1</small>
 <h1>Сталкер, дом и группировка</h1>
 <nav><button id="s">Навыки</button><button id="h">Убежища</button><button id="o">Контракты</button></nav>
 <section id="skills">
-<h2>Какие навыки стоит добавить</h2>
-<p>Примерка баланса. Прокачка в игре выключена. В первом наборе 13 адаптаций и 3 навыка Зоны. Бонус растёт линейно до 20-го уровня. У каждой шкалы свой опыт, здесь ползунок меняет их вместе для сравнения.</p>
+<h2>Харизма и цены у торговцев</h2>
+<p>В код торговли подключена харизма. Остальные навыки пока можно примерить здесь. Ползунок меняет все 16 уровней вместе для сравнения. Борьба за посты и развитие дома остаются на соседних вкладках.</p>
 <label>Уровень <input id="level" type="range" min="0" max="20" value="10"> <b id="lv"></b></label>
-<div id="example"></div>
+<div id="shop"><select id="goods" aria-label="Торговец и товар"></select>
+<div id="receipt"></div>
+<p id="funds"></p><p id="economy"></p>
+<p>Примеры рассчитаны по конфигам Anomaly 1.5.3 для целого товара в начале игры, на средней сложности, без перекрытий. При плохой дороге надбавка начисляется полностью. Опыт даёт покупка товаров, а продажа, обмен валют и обналичивание его не дают.</p>
+<p id="audit"></p><a href="charisma23.csv">Все проверенные цены</a>　<a href="charisma23_runs.csv">18 прогонов по 42 дня</a></div>
+<h2>Бонусы персонажа</h2><div id="example"></div>
 <p>В примере порция восполняет 30 единиц при достаточном дефиците. Грузоподъёмность считается от 50 кг с пределом прибавки 4 кг. Для рейса уже учтён радиоузел III. Срок донесения показан для обычной группировки. Каждый множитель применяется один раз.</p>
 <label>Решение <select id="decision"><option>Взять</option><option>Все</option><option>Объединить</option><option>Позже</option><option>Пропустить</option></select></label>
 <label>Раздел <select id="group"><option>Все</option><option>Тело</option><option>Психика</option><option>Практика</option><option>Бой</option><option>BEAR</option><option>USEC</option><option>Архив</option><option>Зона</option></select></label>
 <b id="count"></b>
-<div class="scroll"><table><thead><tr><th>Навык</th><th>Решение</th><th>Сейчас / предел</th><th>Параметр</th><th>Как применять в Зоне</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Навык</th><th>Решение</th><th style="min-width:275px">В Зоне · сейчас / предел</th><th>Ориентир и отличия</th><th>Как применять в Зоне</th></tr></thead><tbody id="list"></tbody></table></div>
 <p>Для объединённых направлений указан общий предел, их нельзя складывать. Ноль означает отсутствие самостоятельного процентного бонуса.</p>
 <h2>Откуда взяты направления</h2>
-<p>В <a href="https://www.xiaomeow.com/wiki/skills">каталоге Tarkov</a> 49 позиций с веткой BEAR. В нём встречаются и названия без подтверждённого эффекта. Отдельно включены пять <a href="https://wiki.biligame.com/eft/Upcoming_Features">планировавшихся направлений USEC</a>. Память и контроль отдачи отмечены как удалённые в <a href="https://github.com/sp-tarkov/wiki/blob/main/modding/references/quest-values.md">справочнике SPT</a>. Все проценты и способы начисления опыта предложены для нашего мода.</p>
+<p>Бонусы сверены со <a href="https://wikiwiki.jp/eft/%E3%82%B9%E3%82%AD%E3%83%AB">справочником EFT</a>. <a href="https://tarkovseason.com/guides/season-2/personality-vacuum-modifier/">Харизма в EFT</a> касается услуг. Скидка на товары — наше дополнение. В <a href="https://www.xiaomeow.com/wiki/skills">каталоге Tarkov</a> 49 позиций с веткой BEAR. В нём встречаются и названия без подтверждённого эффекта. Отдельно включены пять <a href="https://wiki.biligame.com/eft/Upcoming_Features">планировавшихся направлений USEC</a>. Память и контроль отдачи отмечены как удалённые в <a href="https://github.com/sp-tarkov/wiki/blob/main/modding/references/quest-values.md">справочнике SPT</a>. Цифры для Зоны подобраны отдельно. Изменения цен и кассовой комиссии подключены к торговле, страховка — к перевозке между домами. Эффекты на врача и проводника пока предложены для обсуждения.</p>
 </section>
 <section id="houses" hidden>
 <h2>Что можно построить дома</h2>
@@ -58,13 +63,32 @@ function calc(l){
  const val=(name,n)=>n*(1+Number(data.skills.find(v=>v[1]===name)[3])*l/2000);
  return [val("Метаболизм",30),Math.min(54,val("Сила",50)),val("Логистика",24-9),val("Разведка",18),val("Ремесло",12)];
 }
+const m=data.market;
+const goods={wpn_ak74:"АК-74",medkit:"Аптечка",bandage:"Бинт",bread:"Хлеб",mineral_water:"Вода",ammo_9x18_fmj:"9×18 FMJ"};
+function receipt(l){
+ if(!m){el("shop").hidden=true;return}
+ const a=m.samples[+el("goods").value||0],price=a.costs[l],full=a.costs[0];
+ const cards=[["Без навыка",full],["К оплате",price],["Экономия",full-price],["Обратный выкуп",a.bid]];
+ el("receipt").innerHTML=cards.map(([k,v])=>"<div>"+k+"<strong>"+num(v)+" ₽</strong></div>").join("");
+ const rates=data.perks["Харизма"].effects.map(x=>1+x[1]*l/2000);
+ el("funds").textContent="Скидка до "+num(100*(1-rates[0]))+"%. Снятие 10 000 ₽ при комиссии 5% обойдётся в "+Math.ceil(500*rates[1])+" ₽. Страховой взнос 1 000 ₽ снизится до "+Math.ceil(1000*rates[2])+" ₽.";
+ el("economy").textContent="Опыт у одного торговца за сутки — 4 очка при сумме покупок от 1 000 ₽, всего 8 от 5 000 ₽. Дневной предел — 15 очков. Для уровня "+l+" нужно "+(10*l+l*l)+" очков.";
+ el("audit").textContent="Проверено "+num(m.tests)+" сочетаний на "+m.traders+" торговцах. Выгодных обратных продаж тому же продавцу в выборке — "+m.inverted+". Исключено позиций с неполными данными — "+m.missing.length+".";
+}
+if(m)el("goods").innerHTML=m.samples.map((a,i)=>'<option value="'+i+'">'+a.name+" · "+goods[a.item]+'</option>').join("");
+el("goods").onchange=draw;
 function draw(){
  const l=+el("level").value, group=el("group").value, decision=el("decision").value;
+ receipt(l);
  el("lv").textContent=l+" / 20";
  el("example").innerHTML=calc(l).map((v,i)=>["Порция, ед.","Переноска, кг","Доставка, ч","Донесение, ч","Очистка воды I, ч"][i]+"<strong>"+num(v)+"</strong>").join("");
  const rows=data.skills.filter(r=>(decision==="Все"||r[2]===decision)&&(group==="Все"||r[0]===group));
  el("count").textContent=rows.length+" из "+data.skills.length;
- el("list").innerHTML=rows.map(([g,name,d,n,field,tip])=>'<tr><td>'+name+'</td><td class="'+(d==="Взять"?"keep":"")+'">'+d+'</td><td>'+bonus(+n,l)+' / '+bonus(+n,20)+'</td><td>'+field+'</td><td>'+tip+'</td></tr>').join("");
+ el("list").innerHTML=rows.map(([g,name,d,n,field,tip])=>{
+ const p=data.perks[name],effects=p?p.effects:[[field,+n]];
+ const output=effects.map(([title,v])=>title+(v?"<br><b>"+bonus(v,l)+" / "+bonus(v,20)+"</b>":"")).join("<br>");
+ return '<tr><td>'+name+'</td><td class="'+(p?"keep":"")+'">'+d+'</td><td>'+output+'</td><td>'+(p?p.source:g)+'</td><td>'+tip+'</td></tr>';
+ }).join("");
 }
 function rooms(){
  const h=data.homes[+el("house").value];

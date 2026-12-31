@@ -33,7 +33,7 @@ function available(s,id,service)
 end
 
 -- Pass raw neutral prices. The existing regional and FX curve is applied once.
-function prices(s,id,item)
+function prices(s,id,item,personal)
     local h=s.shops[id]
     local g=h and h.goods[item]
     if not g then return end
@@ -47,24 +47,29 @@ function prices(s,id,item)
     local bid=math.min(math.floor(price*g.bid),math.floor(value(free(g)+1)*g.ask*0.85))
     -- Route disruption is a retail cost. Never raise the resale bid with it.
     if g.disruption then ask=math.ceil(ask*(100+g.disruption)/100) end
+    if personal and (s.charisma or 0)>0 and free(g)>0 then
+        local back=math.min(math.floor(value(free(g)-1)*g.bid),math.floor(price*g.ask*0.85))
+        local regular=math.max(1,math.floor(price*g.ask+0.5))
+        ask=ask-regular+math.ceil(lz_skills.retail(regular,back,s.charisma))
+    end
     return ask,bid
 end
-function quote(s,id,item,action)
+function quote(s,id,item,action,personal)
     if not available(s,id,"trade") then return end
     local h=s.shops[id]
     local g=h.goods[item]
     if not g then return end
-    local ask,bid=prices(s,id,item)
+    local ask,bid=prices(s,id,item,personal)
     local delta
     if action=="buy" and free(g)>0 then delta=-ask
     elseif action=="sell" and bid>0 and bid<=h.cash then delta=bid
     else return end
-    return {shop=id,item=item,action=action,delta=delta,rev=g.rev,hour=s.hour}
+    return {shop=id,item=item,action=action,personal=personal,delta=delta,rev=g.rev,hour=s.hour}
 end
 -- Per-unit execution. Caller commits actor cash and units together with shop.
 function trade(s,q,funds,owned)
     if type(q)~="table" or q.hour~=s.hour or not nat(funds) or not nat(owned) then return end
-    local live=quote(s,q.shop,q.item,q.action)
+    local live=quote(s,q.shop,q.item,q.action,q.personal)
     if not live or q.delta~=live.delta or q.rev~=live.rev or funds+q.delta<0
        or (q.action=="sell" and owned==0) then return end
     local h=s.shops[q.shop]

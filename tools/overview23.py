@@ -17,6 +17,25 @@ def payload():
     vm=sim.engine()
     g=vm.globals()
     vm.execute('s={workshop=0,facility={bins={}},industry={player={cash=10000000},enterprise={keys={}}}}')
+    perks={}
+    entries=(sim.ROOT/'data/perks23.txt').read_text('utf8').splitlines()
+    for line in entries:
+        if not line or line.startswith('#'):
+            continue
+        key,name,source,options=line.split('|')
+        effects=[]
+        for part in options.split(';'):
+            field,title=part.split('=')
+            limit=g.lz_skills.percent(key,field,20)
+            assert limit is not None,field
+            effects.append([title,limit])
+        perks[name]=dict(source=source,effects=effects)
+    assert set(perks)=={x[1] for x in skills if x[2]=='Взять'}
+    for _,name,choice,cap,field,tip in skills:
+        if choice=='Взять':
+            assert int(cap) in [v for k,v in perks[name]['effects']],name
+    audit=sim.OUT/'charisma23.json'
+    market=json.loads(audit.read_text('utf8')) if audit.exists() else None
     homes=[]
     for i in range(1,7):
         name=labels['title'+str(i)]
@@ -45,7 +64,7 @@ def payload():
         groups.append(dict(name=sim.ORIGINS[key[0]]['name'],pace=key[1],mode=key[2],
                            **{k:round(mean(int(r[k]) for r in series),1)
                               for k in ('done','failed','payout','funds','diff','owed')}))
-    return dict(skills=skills,homes=homes,groups=groups)
+    return dict(skills=skills,homes=homes,groups=groups,perks=perks,market=market)
 
 
 def export():

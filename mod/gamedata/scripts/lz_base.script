@@ -60,6 +60,7 @@ local function sync(i)
         local r=lz_home.get(j)
         if r and r.owned then lz_enterprise.key(s,site.id,true) end
     end
+    a.charisma=lz_core.charm()
     a.cuts={}
     for j,site in ipairs(lz_home.sites) do
         if e.keys[site.id] then a.cuts[site.id]=road(j)>=30 end

@@ -19,6 +19,10 @@ function cash(code)
     return state.paper[code]
 end
 function journal() return copy(state) end
+function charm()
+    local xp=state.charisma and state.charisma.xp or 0
+    return xp>0 and lz_skills.level(xp) or 0,xp
+end
 function ticket()
     return {epoch=epoch, id=state.next_id}
 end
@@ -44,6 +48,11 @@ function settled(t,day,cart,actor_delta,npc_delta)
     if not current(t) or actor_delta==0 or actor_delta~=-npc_delta then return false end
     if cart.count<1 or (cart.buy and actor_delta>0) or (not cart.buy and actor_delta<0) then
         return false
+    end
+    -- Native NPC IDs are numeric. Synthetic campaign receipts use shop names.
+    if cart.buy and type(cart.npc)=="number" then
+        state.charisma=state.charisma or {}
+        lz_skills.purchase(state.charisma,day,cart.npc,-actor_delta)
     end
     return commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
 end
@@ -139,5 +148,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.23 core ready")
+    printf("[Living Zone] 0.23.1 core ready")
 end

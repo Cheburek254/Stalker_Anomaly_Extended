@@ -44,6 +44,10 @@ function init(world,settings)
     c.used,c.trips,c.emergency,c.peak=0,0,0,0
     c.partsBought,c.lost,c.refunds=0,0,0
     local market=world.market
+    if settings.charisma then
+        assert(lz_skills.valid(settings.charisma))
+        market.charisma,c.cargo.charisma=settings.charisma,settings.charisma
+    end
     lz_supply.add_shop(market,shop,c.map,100000)
     lz_supply.add_shop(market,source,"l01_escape",0)
     lz_supply.add_item(market,shop,rounds,settings.ammo,settings.ammo.target)

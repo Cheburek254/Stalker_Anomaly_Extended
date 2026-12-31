@@ -88,7 +88,8 @@ function UILZFinance:Refresh(msg)
     elseif self.page==3 then
         local j=c.journal()
         local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие"}
-        line(self,2,"Товары     Расход "..j.spent.." RUB       Доход "..j.earned.." RUB",true)
+        local rank,xp=c.charm()
+        line(self,2,"Расход "..j.spent.."   Доход "..j.earned.." RUB   /   Харизма "..rank.."/20    "..xp.." ОП   /   Скидка до "..(rank*.25).."%",true)
         for i=1,10 do
             local r=j.receipts[#j.receipts-self.offset-i+1]
             if r then

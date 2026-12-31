@@ -67,7 +67,7 @@ end
 function actions.stock(c,shop,item)
     local s=c.world.market
     local u=c.world.industry.player
-    local q=lz_supply.quote(s,shop,item,"buy")
+    local q=lz_supply.quote(s,shop,item,"buy",true)
     local delta,n=lz_supply.trade(s,q,u.cash,u[item] or 0)
     if not delta then return end
     u.cash,u[item]=u.cash+delta,(u[item] or 0)+n
