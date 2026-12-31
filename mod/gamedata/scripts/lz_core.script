@@ -147,10 +147,50 @@ function native_payment(q,cart,ui,original,...)
     if not ok then error(err) end
     return true
 end
-function contract(t,h,kind,channel,desk,delta)
+-- Value foreign lots in integer rubles. Return at most one lot of change.
+function debt_quote(day,channel,desk,code,amount)
+    if not state.paper[code] or not amount or amount<=0 or amount~=math.floor(amount)
+        or channel~="cash" and channel~="bank" then return nil,"changed" end
+    local rate=lz_wallet.lot_value(code,day)
+    local n=math.ceil(amount/rate)
+    local change=math.floor(n*rate)-amount
+    local notes=channel=="cash"
+    if notes and not lz_traders.accepts(desk,"desk",code) then return nil,"currency" end
+    if (notes and cash(code) or balance(code))<n then return nil,"funds" end
+    if change<0 or (notes and cash("RUB") or balance("RUB"))+change>2147483647 then return nil,"excess" end
+    if notes and lz_bank.available(desk,"RUB",day,false)<change then return nil,"change" end
+    return {code=code,units=n,change=change,rate=rate}
+end
+function contract(t,h,kind,channel,desk,delta,fx)
     if not current(t) or type(delta)~="number" or delta~=math.floor(delta) or delta==0 then return false end
     local day=math.floor(h/24)
-    if channel=="cash" then
+    local converted=fx and fx.code and fx.code~="RUB"
+    if converted then
+        local v=debt_quote(day,channel,desk,fx.code,-delta)
+        if not v or kind~="family" or fx.units~=v.units or fx.change~=v.change or fx.rate~=v.rate then return false end
+        if channel=="cash" then
+            local a=db.actor
+            local before=a:money()
+            if v.change>0 then
+                posting=true
+                local ok=pcall(function()a:give_money(v.change)end)
+                local diff=a:money()-before
+                if not ok or diff~=v.change then
+                    if diff~=0 then pcall(function()a:give_money(-diff)end) end
+                    posting=false
+                    return false
+                end
+                posting=false
+            end
+            lz_bank.available(desk,v.code,day,false)
+            lz_bank.change(desk,v.code,v.units)
+            lz_bank.change(desk,"RUB",-v.change)
+            state.paper[v.code]=state.paper[v.code]-v.units
+        else
+            state.lots[v.code]=state.lots[v.code]-v.units
+            state.lots.RUB=state.lots.RUB+v.change
+        end
+    elseif channel=="cash" then
         if not desk or not lz_cashier.rate(desk) or delta>0 then return false end
         local a=db.actor
         local before=a:money()
@@ -171,6 +211,7 @@ function contract(t,h,kind,channel,desk,delta)
     commit(day,"contract","RUB",math.abs(delta),delta,desk or "bank")
     local r=state.receipts[#state.receipts]
     r.contract,r.channel=kind,channel
+    if converted then r.tender,r.units,r.change=fx.code,-fx.units,fx.change end
     return true
 end
 function exchange(t,day,code,units,delta)
@@ -234,6 +275,7 @@ function transfer(t,day,npc,code,n,fee,offline_at)
     else state.lots[code]=electronic end
     commit(day,offline_at and "queued" or n>0 and "withdraw" or "deposit",code,math.abs(n),delta,npc)
     state.receipts[#state.receipts].fee=fee
+    if lz_family then lz_family.cost("fees",fee) end
     return true
 end
 
@@ -267,6 +309,7 @@ function order_fittings(q,gun,plan)
     state.lots.RUB=state.lots.RUB-now.total
     commit(now.day,"buy",game.translate_string("st_lz_armory"),#now.missing,-now.total,"lz_armory")
     state.receipts[#state.receipts].fee=now.fee
+    if lz_family then lz_family.cost("order",now.total) end
     return true,"ordered"
 end
 
@@ -306,5 +349,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.35.2 core ready")
+    printf("[Living Zone] 0.35.3 core ready")
 end

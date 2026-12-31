@@ -91,6 +91,7 @@ function sign(t)
     test.removed[q.identity]=q.sec
     s,epoch,busy=test,epoch+1,false
     lz_bank.change(q.desk,"RUB",-now)
+    if lz_family then lz_family.cost("fees",q.fee) end
     lz_core.shipment(math.floor(q.hour/24),q.desk,q.seq,q.sec,now,sale,q.mode)
     return true,"accepted"
 end

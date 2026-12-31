@@ -78,7 +78,7 @@ function boot(origin,seed,dump)
     hour=dump and dump.hour or 0
     a.cash=dump and dump.cash or 10000
     setup()
-    r=dump and dump.results or {jobs=0,loot=0,spent=0,unfunded=0,hunts=0,fees=0,cargo=0,water=0}
+    r=dump and dump.results or {jobs=0,loot=0,spent=0,unfunded=0,hunts=0,fees=0,expenses=0,cargo=0,water=0}
     if not dump then
         assert(f.confirm(f.offer("start")))
         v.state()
@@ -104,7 +104,7 @@ local function balance()
     local net=a.cash+c.balance("RUB")+held-left
     local expected=10000+r.jobs+r.loot+r.cargo-r.spent-r.fees-s.family.paid
     assert(net==expected,"balance "..net.." expected "..expected)
-    assert(s.totals.job==r.jobs and s.totals.expense==r.spent)
+    assert(s.totals.job==r.jobs and s.totals.expense==r.spent+r.expenses,"credit expenses "..s.totals.expense.." expected "..(r.spent+r.expenses))
 end
 function step(day,x,expense,late)
     hour=(day-1)*24
@@ -118,6 +118,7 @@ function step(day,x,expense,late)
         local q=lz_shipments.offer(42,"advance",true)
         assert(q and lz_shipments.sign(q) and not lz_shipments.sign(q))
         r.cargo=r.cargo+q.now
+        r.expenses=r.expenses+q.fee
     elseif day==22 then
         local q=lz_shipments.receipt(1)
         if q then
@@ -138,6 +139,7 @@ function step(day,x,expense,late)
         assert(b.confirm(b.quote(1,1,1,"run")))
         indoors=nil
         r.fees=r.fees+4360
+        r.expenses=r.expenses+4360
     elseif day==2 then
         indoors=true
         r.water=b.module_info(1,1).bin.water

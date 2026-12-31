@@ -150,6 +150,17 @@ function confirm(t)
         if not ok then return false,k end
     end
     state,epoch=next_state,epoch+1
+    -- A refundable deposit becomes an expense only on final settlement.
+    if lz_family then
+        if action=="buy" then
+            lz_family.cost("fees",q.q.premium*lz_wallet.lot_value(q.code,math.floor(q.h/24)))
+        elseif action~="reroute" then
+            local principal=a.deposit+math.min(0,q.n)
+            local cost=principal*lz_wallet.lot_value(a.code,math.floor(a.created/24))
+            if q.n>0 then cost=cost+q.n*lz_wallet.lot_value(a.code,math.floor(q.h/24)) end
+            lz_family.cost("order",cost)
+        end
+    end
     if action=="buy" then
         state.locked=true
         db.actor:give_info_portion("cancel_new_orders_pri_mlr")

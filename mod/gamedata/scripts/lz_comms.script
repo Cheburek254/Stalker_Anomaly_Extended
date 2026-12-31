@@ -96,6 +96,7 @@ function confirm(q)
         return false,"changed"
     end
     revision=revision+1
+    if lz_family then lz_family.cost("service",q.fee) end
     sync()
     return true,"net_done"
 end

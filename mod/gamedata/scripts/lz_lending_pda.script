@@ -24,6 +24,7 @@ local function evidence(w,line,button,s,x,p,messages)
     else line(w,10,messages[why]) end
 end
 local function loan(w,line,button,s,x,messages)
+    button(w,9,"Выписка")
     local m=lz_lending
     local limit,weeks,trust,fame=m.limits(s)
     local d=s.loan
@@ -59,6 +60,29 @@ local function loan(w,line,button,s,x,messages)
     else line(w,10,messages[why],true) end
     line(w,11,"Зачтено с начала игры    /    Награды    "..s.totals.job.." RUB")
     line(w,12,"Продажи    "..s.totals.loot.." RUB     /     Расходы    "..s.totals.expense.." RUB")
+end
+function statement(w,line,button,s,x)
+    local current=math.floor(s.now/168)
+    local n=current-x.week
+    local row=s.detail and s.detail[n] or {}
+    line(w,1,"БАНК    /    Неделя "..(n+1).."    /    "..(n==current and "Текущая" or "Завершена"),true)
+    local function value(k)return row[k] or 0 end
+    line(w,2,"Оплаченные задания    "..value("job").." RUB")
+    line(w,3,"Продажи и выручка базы    "..value("loot").." RUB    /    Банк учитывает половину")
+    local cost=0
+    for i,k in ipairs({"trade","home","doctor","order","fees","service"}) do
+        cost=cost+value(k)
+        local label=({"Товары","Убежище и производство","Лечение","Заказы и детали","Комиссии и страховка","Дороги и связь"})[i]
+        line(w,i+3,label.."    "..value(k).." RUB")
+    end
+    line(w,10,"Всего расходов    "..cost.." RUB",true)
+    line(w,11,"Для расчёта лимита    "..math.floor((s.weeks[n] or 0)/2).." RUB")
+    line(w,12,"Среднее за полные недели    "..lz_credit.income(s).." RUB",true)
+    line(w,13,"Возвратный залог учитывается при закрытии заказа.")
+    line(w,14,"Погашение займа и расписки в расходы не входит.")
+    button(w,5,"К кредиту")
+    if n>0 and x.week<4 then button(w,6,"Раньше") end
+    if x.week>0 then button(w,7,"Позже") end
 end
 function draw(w,line,button,s,x,p,messages)
     button(w,5,"История")

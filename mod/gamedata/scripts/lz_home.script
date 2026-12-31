@@ -151,6 +151,7 @@ function purchase(i,action,map,p,hour,box,hostile,amount,payer)
         if before~=after then payer:give_money(before-after) end
         return false,"changed"
     end
+    if lz_family and payer==db.actor then lz_family.cost("home",price) end
     if action=="repair" then
         r.owned=true
         r.seen={}

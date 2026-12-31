@@ -207,6 +207,10 @@ function confirm(t)
             return false
         end
         if t.op=="claim" then world.industry.player.cash=0 else world=s end
+        if lz_family then
+            if t.delta<0 then lz_family.cost("home",-t.delta)
+            elseif t.delta>0 then lz_family.record("loot",t.delta) end
+        end
     end
     revision=revision+1
     if lz_vitals then

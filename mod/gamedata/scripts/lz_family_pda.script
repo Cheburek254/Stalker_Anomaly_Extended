@@ -1,4 +1,5 @@
-local messages={scanned="Копия записана в КПК.",revised="Расписка пересмотрена. Переплата возвращена на счёт.",
+local messages={currency="В этой кассе не принимают выбранную валюту.",change="В кассе не хватает рублей для сдачи.",
+    scanned="Копия записана в КПК.",revised="Расписка пересмотрена. Переплата возвращена на счёт.",
     issued="Кредит зачислен на счёт.",limit="Выберите сумму в пределах лимита.",
     far="Для записи подойдите к точке.",origin="Группировка пока не определена.",changed="Условия изменились. Обновите предложение.",
     excess="Эта сумма превышает остаток.",funds="Недостаточно средств.",offline="Банк недоступен. Можно заплатить у кассира.",
@@ -42,9 +43,16 @@ local function payments(w,line,button,s,x)
     end
     if f.paid>=f.total then line(w,6,"Расписка погашена. Взыскание прекращено.",true);return end
     line(w,6,"К оплате сейчас    "..lz_credit.arrears(s,"family").." RUB",true)
-    line(w,7,"Источник    "..(x.channel=="bank" and "счёт" or "наличные").."   /    Доступно    "..
-        (x.channel=="bank" and lz_core.balance("RUB") or db.actor:money()).." RUB")
-    local q,why=lz_family.offer("family",x.n,x.channel)
+    local code=x.foreign and f.tender or "RUB"
+    if f.tender and f.tender~="RUB" then button(w,9,"Валюта") end
+    local available=x.channel=="bank" and lz_core.balance(code) or lz_core.cash(code)
+    line(w,7,"Источник    "..(x.channel=="bank" and "счёт" or "наличные").."   /    Доступно    "..lz_wallet.amount(code,available))
+    local q,why=lz_family.offer("family",x.n,x.channel,code)
+    if code~="RUB" then
+        local rate=lz_wallet.lot_value(code,math.floor(s.now/24))
+        line(w,10,"Курс    "..lz_wallet.amount(code,1).." = "..string.format("%.3f",rate).." RUB")
+        if q then line(w,11,"Списание    "..lz_wallet.amount(code,q.units).."    /    Сдача    "..q.change.." RUB",true) end
+    end
     local amount=({1000,5000,10000,50000,lz_family.next_due(s,"family"),f.total-f.paid})[x.n]
     line(w,8,(x.n==5 and "Ближайший взнос" or x.n==6 and "Полное погашение" or "Частично").."     "..amount.." RUB")
     line(w,9,"График "..(s.open and "действует. Личная потеря сети не сдвигает срок." or "приостановлен. Нет доступных касс."))
@@ -57,7 +65,8 @@ function draw(w,line,button,msg)
     local s=lz_family.view()
     local p=s and lz_origins.get(s.origin)
     if not p then line(w,2,messages.origin);return end
-    if x.page==5 then lz_claims_pda.draw(w,line,button,s,x,p,messages)
+    if x.page==6 then lz_lending_pda.statement(w,line,button,s,x)
+    elseif x.page==5 then lz_claims_pda.draw(w,line,button,s,x,p,messages)
     elseif x.page>=3 then lz_lending_pda.draw(w,line,button,s,x,p,messages)
     elseif x.page==2 and s.family then payments(w,line,button,s,x)
     else story(w,line,button,s,x,p) end
@@ -65,7 +74,8 @@ function draw(w,line,button,msg)
         for i=5,10 do button(w,i,nil) end
         button(w,9,"Отмена");button(w,10,"Подтверд.")
         local q=x.pending
-        msg=q.op=="issue" and ("Занять "..q.amount.." RUB на "..q.weeks.." нед.?") or
+        msg=q.code and ("Внести "..lz_wallet.amount(q.code,q.units)..(q.channel=="bank" and " со счёта" or " наличными")..", сдача "..q.change.." RUB?") or
+            q.op=="issue" and ("Занять "..q.amount.." RUB на "..q.weeks.." нед.?") or
             q.op=="scan" and "Записать копию в КПК?" or q.op=="proof" and "Передать улику для пересмотра?" or
             q.op=="start" and "Начать игру должником?" or q.op=="free" and "Оставить историю без долга?" or
             ("Внести "..q.amount.." RUB "..(q.channel=="bank" and "со счёта?" or "наличными?"))
@@ -82,6 +92,11 @@ function action(w,n)
             if ok and x.pending.op=="start" then x.page=2 end
         end
         x.pending=nil
+    elseif x.page==6 then
+        if n==5 then x.page=3
+        elseif n==6 then x.week=math.min(4,x.week+1)
+        elseif n==7 then x.week=math.max(0,x.week-1) end
+    elseif x.page==3 and n==9 then x.page,x.week=6,0
     elseif n==5 then x.page=x.page==1 and 2 or 1
     elseif x.page==1 and n==10 then x.page,x.offset=5,0
     elseif x.page==5 and n==6 then x.case=x.case=="loan" and "family" or "loan"
@@ -92,6 +107,7 @@ function action(w,n)
     elseif x.page==1 and n==9 then x.page=4
     elseif x.page==1 and (n==6 or n==7) then x.pending=lz_family.offer(n==6 and "start" or "free")
     elseif n==6 or n==7 then x.n=(x.n-1+(n==6 and -1 or 1))%6+1
+    elseif x.page==2 and n==9 then x.foreign=not x.foreign
     elseif n==8 then x.channel=x.channel=="bank" and "cash" or "bank"
     elseif n==10 then x.pending=x.offer end
     w:Refresh(msg)

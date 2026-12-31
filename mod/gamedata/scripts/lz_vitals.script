@@ -189,6 +189,7 @@ function pay(q)
         return false,"changed"
     end
     t,revision=after,revision+1
+    if lz_family then lz_family.cost("doctor",q.price) end
     return true,"vit_done"
 end
 function home_offer()

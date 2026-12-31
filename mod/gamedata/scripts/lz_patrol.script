@@ -234,6 +234,7 @@ function order(k,op,quote)
             if before~=after then actor:give_money(before-after) end
             return false,"changed"
         end
+        if lz_family then lz_family.cost("service",fee) end
         p.paid_owner,p.paid_until=v.owner,v.now+lz_strategy.duration
     else return false,"changed" end
     p.revision=v.revision+1

@@ -13,6 +13,7 @@ local function advance()
         s.totals={job=0,loot=0,expense=0}
     end
     local h=clock()
+    if s.detail then for n in pairs(s.detail) do if n<math.floor(h/168)-4 then s.detail[n]=nil end end end
     local open=(s.dead or 0)<7 or lz_comms.status().bank
     if h>s.now or open~=s.open then lz_credit.apply(s,s.next_id,"time",h,open) end
     return s
@@ -23,13 +24,23 @@ local function demand()
         if actor_menu and actor_menu.set_msg then actor_menu.set_msg(1,lz_origins.get(s.origin).title,6) end
     end
 end
-function record(kind,amount)
+function record(kind,amount,category)
     if type(amount)~="number" or amount<=0 or not advance() then return end
     if s.totals[kind] and lz_credit.apply(s,s.next_id,"record",kind,amount) then
         s.totals[kind]=s.totals[kind]+amount
+        s.detail=s.detail or {}
+        local week=math.floor(s.now/168)
+        local entry=s.detail[week] or {}
+        s.detail[week]=entry
+        local key=kind=="expense" and (category or "trade") or kind
+        entry[key]=(entry[key] or 0)+amount
+        for n in pairs(s.detail) do if n<week-4 then s.detail[n]=nil end end
         demand()
         return true
     end
+end
+function cost(category,amount)
+    if amount and amount>0 then return record("expense",math.ceil(amount),category) end
 end
 local function install()
     if hooked or not task_manager or not task_manager.task_callback or not task_manager.get_task_manager then return end
@@ -79,9 +90,10 @@ local function values(op,n)
     local gap=next_due(s,"family")
     return ({1000,5000,10000,50000,gap,f.total-f.paid})[n]
 end
-function offer(op,n,channel)
+function offer(op,n,channel,code)
     if not advance() then return nil,"origin" end
     local amount=values(op,n)
+    if code and code~="RUB" and (op~="family" or not s.family or code~=s.family.tender) then return nil,"changed" end
     local terms,why
     if not amount then
         terms,why=lz_lending.terms(s,op,n,channel)
@@ -102,16 +114,21 @@ function offer(op,n,channel)
         local desk=lz_cashier.nearby()
         if not desk then return nil,"desk" end
         q.desk=desk.id
-        if db.actor:money()<amount then return nil,"funds" end
+        if (not code or code=="RUB") and db.actor:money()<amount then return nil,"funds" end
     elseif channel=="bank" then
         if not lz_comms.status().bank then return nil,"offline" end
-        if lz_core.balance("RUB")<amount then return nil,"funds" end
+        if (not code or code=="RUB") and lz_core.balance("RUB")<amount then return nil,"funds" end
     else return nil,"changed" end
+    if code and code~="RUB" then
+        local fx,reason=lz_core.debt_quote(math.floor(s.now/24),channel,q.desk,code,amount)
+        if not fx then return nil,reason end
+        for k,v in pairs(fx) do q[k]=v end
+    end
     return q
 end
 function confirm(t)
     if not t or t.epoch~=epoch or busy or not lz_core.current(t.ticket) then return false,"changed" end
-    local q,why=offer(t.op,t.n,t.channel)
+    local q,why=offer(t.op,t.n,t.channel,t.code)
     if not q then return false,why end
     for k,v in pairs(q) do if k~="ticket" and t[k]~=v then return false,"changed" end end
     if q.op=="start" or q.op=="free" then
@@ -129,7 +146,7 @@ function confirm(t)
     local delta=lz_lending.apply(trial,q)
     if not delta then return false,"changed" end
     busy=true
-    local ok=delta==0 or lz_core.contract(q.ticket,q.hour,q.op,q.channel,q.desk,delta)
+    local ok=delta==0 or lz_core.contract(q.ticket,q.hour,q.op,q.channel,q.desk,delta,q)
     busy=false
     if not ok then return false,"changed" end
     s,epoch=trial,epoch+1
