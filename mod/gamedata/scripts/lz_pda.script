@@ -20,12 +20,12 @@ function UILZFinance:__init() super()
         self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),52,
             i==1 and 78 or (168+(i-2)*28),700,24)
     end
-    for i=1,13 do
+    for i=1,14 do
         local top=i<=4 or i>=11
-        local x=top and (50+(i>=11 and i-7 or i-1)*102) or (50+(i-5)*120)
+        local x=top and (50+(i>=11 and i-7 or i-1)*90) or (50+(i-5)*120)
         local y=top and 108 or 566
         local key="lz_fin_"..i
-        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),x,y,top and 97 or 110,27)
+        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),x,y,top and 87 or 110,27)
         self.buttons[i]=btn
         self:Register(btn,key)
         local idx=i
@@ -60,6 +60,8 @@ function UILZFinance:Refresh(msg)
     button(self,11,self.net and "> Связь" or "Связь")
     button(self,12,self.special and "> Заказы" or "Заказы")
     button(self,13,self.shipping and "> Грузы" or "Грузы")
+    button(self,14,self.family and "> Долг" or "Долг")
+    if self.family then return lz_family_pda.draw(self,line,button,msg) end
     if self.shipping then return lz_shipping_pda.draw(self,line,button,msg) end
     if self.special then return lz_special_pda.draw(self,line,button,msg) end
     if self.net then return lz_network_pda.draw(self,line,button,msg) end
@@ -105,14 +107,14 @@ function UILZFinance:Refresh(msg)
         elseif r then line(self,11,"Кассир не работает с этой валютой.") end
     elseif self.page==3 then
         local j=c.journal()
-        local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие",queued="Принято",cleared="Зачислено",special="Спецзаказ",cargo="Караван"}
+        local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие",queued="Принято",cleared="Зачислено",special="Спецзаказ",cargo="Караван",contract="Договор"}
         local rank,xp=c.charm()
         line(self,2,"Расход "..j.spent.."   Доход "..j.earned.." RUB   /   Харизма "..rank.."/20    "..xp.." ОП   /   Скидка до "..(rank*.25).."%",true)
         for i=1,10 do
             local r=j.receipts[#j.receipts-self.offset-i+1]
             if r then
                 local text="#"..r.id.."   Д"..r.day.."      "..names[r.kind].."   "..w.receipt_text(r)
-                text=text..(r.kind=="fx" and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
+                text=text..((r.kind=="fx" or r.channel=="bank") and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
                 if r.kind=="special" then
                     text="#"..r.id.."   Д"..r.day.."   Спецзаказ   "..(r.units<0 and "-" or "+")..w.amount(r.label,r.count)
                 end
@@ -157,7 +159,10 @@ end
 
 function UILZFinance:Action(i)
     local msg
-    if i==13 then
+    if i<=4 or i>=11 then self.family=nil end
+    if i==14 then
+        self.pending,self.page,self.net,self.special,self.shipping,self.family=nil,8,nil,nil,nil,lz_family_pda.new()
+    elseif i==13 then
         self.pending,self.page,self.net,self.special,self.shipping=nil,7,nil,nil,lz_shipping_pda.new()
     elseif i==12 then
         self.shipping=nil
@@ -168,6 +173,7 @@ function UILZFinance:Action(i)
     elseif i<=4 then
         self.net,self.special,self.shipping=nil,nil,nil
         self.page,self.index,self.size,self.offset,self.pending=i,1,1,0,nil
+    elseif self.family then return lz_family_pda.action(self,i)
     elseif self.shipping then return lz_shipping_pda.action(self,i)
     elseif self.special then return lz_special_pda.action(self,i)
     elseif self.net then return lz_network_pda.action(self,i)
@@ -198,6 +204,7 @@ function get_ui()
     window.pending=nil
     if window.net then window.net.pending=nil end
     if window.special then window.special.pending=nil end
+    if window.family then window.family.pending=nil end
     if window.shipping then window.shipping.pending=nil end
     window.offset=0
     window:Refresh()

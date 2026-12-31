@@ -65,6 +65,7 @@ function shipment(day,desk,id,sec,delta,sale,reason)
     local r=state.receipts[#state.receipts]
     r.manifest,r.outcome,r.sale=id,reason,sale
     sold(day,sale)
+    if sale>0 and lz_family then lz_family.record("loot",sale) end
 end
 -- Observe native trade only. Never transfer items or money here.
 function settled(t,day,cart,actor_delta,npc_delta)
@@ -78,10 +79,39 @@ function settled(t,day,cart,actor_delta,npc_delta)
         lz_skills.purchase(state.charisma,day,cart.npc,-actor_delta)
     end
     local ok=commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
-    if ok and not cart.buy and type(cart.npc)=="number" then sold(day,actor_delta) end
+    if ok and type(cart.npc)=="number" then
+        if not cart.buy then sold(day,actor_delta) end
+        if lz_family then lz_family.record(cart.buy and "expense" or "loot",math.abs(actor_delta)) end
+    end
     return ok
 end
 
+function contract(t,h,kind,channel,desk,delta)
+    if not current(t) or type(delta)~="number" or delta~=math.floor(delta) or delta==0 then return false end
+    local day=math.floor(h/24)
+    if channel=="cash" then
+        if not desk or not lz_cashier.rate(desk) or delta>0 then return false end
+        local a=db.actor
+        local before=a:money()
+        if before+delta<0 then return false end
+        lz_bank.available(desk,"RUB",day,false)
+        a:give_money(delta)
+        local actual=a:money()
+        if actual~=before+delta then
+            if actual~=before then a:give_money(before-actual) end
+            return false
+        end
+        lz_bank.change(desk,"RUB",-delta)
+    elseif channel=="bank" then
+        local result=state.lots.RUB+delta
+        if result<0 or result>2147483647 then return false end
+        state.lots.RUB=result
+    else return false end
+    commit(day,"contract","RUB",math.abs(delta),delta,desk or "bank")
+    local r=state.receipts[#state.receipts]
+    r.contract,r.channel=kind,channel
+    return true
+end
 function exchange(t,day,code,units,delta)
     if not current(t) then return false,"stale" end
     local old = state.lots[code]
@@ -214,5 +244,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.31 core ready")
+    printf("[Living Zone] 0.32 core ready")
 end

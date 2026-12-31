@@ -1,0 +1,83 @@
+local messages={origin="Группировка пока не определена.",changed="Условия изменились. Обновите предложение.",
+    excess="Эта сумма превышает остаток.",funds="Недостаточно средств.",offline="Банк недоступен. Можно заплатить у кассира.",
+    desk="Подойдите к кассиру на 4 м.",chosen="Выбор сохранён.",paid="Платёж принят. Квитанция в журнале."}
+function new()return {page=1,n=5,channel="bank"}end
+local function story(w,line,button,s,x,p)
+    local f=s.family
+    local total=lz_debtor.profile(s.origin)
+    line(w,1,p.title.."     /     "..p.name,true)
+    line(w,2,p.creditor.."     /     "..p.channel)
+    for i,v in ipairs(p.intro) do line(w,i+2,v) end
+    line(w,7,"Сумма    "..total.." RUB     /     Оплачено заданий    "..s.jobs,true)
+    if not s.choice then
+        line(w,8,"График начинается после двух оплаченных заданий и выбора истории.")
+        line(w,9,"К 7-му дню    "..(total/6).."     К 21-му    "..(total/2).."     К 42-му    "..total.." RUB")
+        line(w,10,"Выбор сохраняется до конца игры. При просрочке начнётся взыскание.")
+        button(w,6,"Должник");button(w,7,"Без долга")
+    elseif not f then line(w,8,"Выбран свободный режим. Семейных обязательств нет.")
+    else
+        line(w,8,"Внесено    "..f.paid.." RUB     /     Осталось    "..(f.total-f.paid).." RUB")
+        line(w,9,"Взыскатели    "..p.hunters)
+        for i,v in ipairs(p.proof) do line(w,i+9,v) end
+        button(w,5,"Платежи")
+    end
+end
+local function payments(w,line,button,s,x)
+    local f=s.family
+    button(w,5,"История")
+    line(w,1,"РАСПИСКА    /    "..f.paid.." из "..f.total.." RUB",true)
+    if #f.dues==0 then
+        line(w,2,"Завершите ещё заданий с денежной наградой    "..(2-s.jobs))
+        return
+    end
+    for i,v in ipairs(f.dues) do
+        local left=math.min(f.total,v.target)-f.paid
+        local hours=v.at-s.clock
+        line(w,1+i,"Взнос "..i.."    /    "..(left<=0 and "Закрыт" or
+            ("Осталось "..left.." RUB    "..(hours>0 and ("через "..hours.." ч") or ("просрочка "..-hours.." ч")))),left>0 and hours<=24)
+    end
+    if f.paid>=f.total then line(w,6,"Расписка погашена. Взыскание прекращено.",true);return end
+    line(w,6,"К оплате сейчас    "..lz_credit.arrears(s,"family").." RUB",true)
+    line(w,7,"Источник    "..(x.channel=="bank" and "счёт" or "наличные").."   /    Доступно    "..
+        (x.channel=="bank" and lz_core.balance("RUB") or db.actor:money()).." RUB")
+    local q,why=lz_family.offer("family",x.n,x.channel)
+    local amount=({1000,5000,10000,50000,lz_family.next_due(s,"family"),f.total-f.paid})[x.n]
+    line(w,8,(x.n==5 and "Ближайший взнос" or x.n==6 and "Полное погашение" or "Частично").."     "..amount.." RUB")
+    line(w,9,"График "..(s.open and "действует. Личная потеря сети не сдвигает срок." or "приостановлен. Нет доступных касс."))
+    button(w,6,"Сумма <");button(w,7,"Сумма >");button(w,8,"Источник")
+    if q then button(w,10,"Внести");x.offer=q else line(w,11,messages[why],true) end
+end
+function draw(w,line,button,msg)
+    local x=w.family
+    x.offer=nil
+    local s=lz_family.view()
+    local p=s and lz_origins.get(s.origin)
+    if not p then line(w,2,messages.origin);return end
+    if x.page==2 and s.family then payments(w,line,button,s,x)
+    else story(w,line,button,s,x,p) end
+    if x.pending then
+        for i=5,10 do button(w,i,nil) end
+        button(w,9,"Отмена");button(w,10,"Подтверд.")
+        local q=x.pending
+        msg=q.op=="start" and "Начать игру должником?" or q.op=="free" and "Оставить историю без долга?" or
+            ("Внести "..q.amount.." RUB "..(q.channel=="bank" and "со счёта?" or "наличными?"))
+    end
+    if msg then line(w,14,msg,true) end
+end
+function action(w,n)
+    local x=w.family
+    local msg
+    if x.pending then
+        if n==10 then
+            local ok,k=lz_family.confirm(x.pending)
+            msg=messages[k]
+            if ok and x.pending.op=="start" then x.page=2 end
+        end
+        x.pending=nil
+    elseif n==5 then x.page=3-x.page
+    elseif x.page==1 and (n==6 or n==7) then x.pending=lz_family.offer(n==6 and "start" or "free")
+    elseif n==6 or n==7 then x.n=(x.n-1+(n==6 and -1 or 1))%6+1
+    elseif n==8 then x.channel=x.channel=="bank" and "cash" or "bank"
+    elseif n==10 then x.pending=x.offer end
+    w:Refresh(msg)
+end

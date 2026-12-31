@@ -1,0 +1,139 @@
+-- Runtime adapter for the pure credit book. One clock for both contracts.
+local s
+local epoch,stamp=0,0
+local hooked,busy=false,false
+local function clock()return math.floor(lz_shelter.hour())end
+local function advance()
+    if not s then
+        local side=get_actor_true_community and get_actor_true_community()
+        if not side then return end
+        s=lz_credit.new()
+        s.origin=side
+        s.closed={}
+        s.totals={job=0,loot=0,expense=0}
+    end
+    local h=clock()
+    local open=(s.dead or 0)<7 or lz_comms.status().bank
+    if h>s.now or open~=s.open then lz_credit.apply(s,s.next_id,"time",h,open) end
+    return s
+end
+local function demand()
+    if s.jobs<2 or not s.family or #s.family.dues>0 then return end
+    if lz_credit.apply(s,s.next_id,"demand") then
+        if actor_menu and actor_menu.set_msg then actor_menu.set_msg(1,lz_origins.get(s.origin).title,6) end
+    end
+end
+function record(kind,amount)
+    if type(amount)~="number" or amount<=0 or not advance() then return end
+    if s.totals[kind] and lz_credit.apply(s,s.next_id,"record",kind,amount) then
+        s.totals[kind]=s.totals[kind]+amount
+        demand()
+        return true
+    end
+end
+local function install()
+    if hooked or not task_manager or not task_manager.task_callback or not task_manager.get_task_manager then return end
+    local original=task_manager.task_callback
+    hooked=true
+    task_manager.task_callback=function(tsk,status,...)
+        local before,entry
+        if task and status==task.completed and db.actor and tsk then
+            local tm=task_manager.get_task_manager()
+            entry=tm and tm.task_info and tm.task_info[tsk:get_id()]
+            if entry and entry.status~="completed" then before=db.actor:money() end
+        end
+        local result=original(tsk,status,...)
+        if before and entry.status=="completed" then record("job",db.actor:money()-before) end
+        return result
+    end
+end
+function view()
+    if advance() then return lz_health.clone(s) end
+end
+function next_due(book,kind)
+    local f=book[kind]
+    if not f then return end
+    local arrears=lz_credit.arrears(book,kind)
+    for _,q in ipairs(f.dues) do
+        local due=math.min(f.total,q.target)-f.paid
+        if due>0 then return math.max(due,arrears),q.at-book.clock end
+    end
+end
+local function values(op,n)
+    local f=s.family
+    if op=="start" or op=="free" then
+        if s.choice or not lz_debtor.profile(s.origin) then return end
+        return 0
+    end
+    if op~="family" or not f or #f.dues==0 or f.paid>=f.total then return end
+    local gap=next_due(s,"family")
+    return ({1000,5000,10000,50000,gap,f.total-f.paid})[n]
+end
+function offer(op,n,channel)
+    if not advance() then return nil,"origin" end
+    local amount=values(op,n)
+    if not amount then return nil,"changed" end
+    local q={epoch=epoch,seq=s.next_id,ticket=lz_core.ticket(),hour=s.now,op=op,n=n,
+        origin=s.origin,channel=channel,amount=amount}
+    if amount==0 then return q end
+    if amount>s.family.total-s.family.paid then return nil,"excess" end
+    if channel=="cash" then
+        local desk=lz_cashier.nearby()
+        if not desk then return nil,"desk" end
+        q.desk=desk.id
+        if db.actor:money()<amount then return nil,"funds" end
+    elseif channel=="bank" then
+        if not lz_comms.status().bank then return nil,"offline" end
+        if lz_core.balance("RUB")<amount then return nil,"funds" end
+    else return nil,"changed" end
+    return q
+end
+function confirm(t)
+    if not t or t.epoch~=epoch or busy or not lz_core.current(t.ticket) then return false,"changed" end
+    local q,why=offer(t.op,t.n,t.channel)
+    if not q then return false,why end
+    for k,v in pairs(q) do if k~="ticket" and t[k]~=v then return false,"changed" end end
+    if q.op=="start" or q.op=="free" then
+        s.choice=q.op
+        if s.choice=="start" then s.family=lz_credit.new_for(s.origin).family;demand() end
+        epoch=epoch+1
+        return true,"chosen"
+    end
+    local trial=lz_health.clone(s)
+    local delta=lz_credit.apply(trial,trial.next_id,"pay",q.op,q.amount,q.amount)
+    if not delta then return false,"changed" end
+    busy=true
+    local ok=lz_core.contract(q.ticket,q.hour,q.op,q.channel,q.desk,delta)
+    busy=false
+    if not ok then return false,"changed" end
+    s,epoch=trial,epoch+1
+    return true,"paid"
+end
+local function death(npc)
+    if not npc or not get_object_story_id then return end
+    local id=get_object_story_id(npc:id())
+    if not id or not lz_cashier.rate(id) or not advance() or s.closed[id] then return end
+    s.closed[id]=true
+    s.dead=(s.dead or 0)+1
+    advance()
+end
+local function tick()
+    if not s or not level.present() then return end
+    local now=time_global()
+    if stamp>now and stamp-now<=3500 then return end
+    stamp=now+3500
+    advance()
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",function()
+        install()
+        if get_actor_true_community then advance() end
+    end)
+    RegisterScriptCallback("actor_on_update",tick)
+    RegisterScriptCallback("npc_on_death_callback",death)
+    RegisterScriptCallback("save_state",function(d)d.lz_credit=s and lz_health.clone(s) end)
+    RegisterScriptCallback("load_state",function(d)
+        s=d.lz_credit and lz_health.clone(d.lz_credit) or nil
+        stamp,epoch,busy=0,epoch+1,false
+    end)
+end
