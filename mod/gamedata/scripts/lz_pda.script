@@ -115,6 +115,10 @@ function UILZFinance:Refresh(msg)
             if r then
                 local text="#"..r.id.."   Д"..r.day.."      "..names[r.kind].."   "..w.receipt_text(r)
                 text=text..((r.kind=="fx" or r.channel=="bank") and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
+                if r.tender then
+                    text="#"..r.id.."   Д"..r.day.."   "..names[r.kind].."   "..
+                        (r.channel=="cash" and "нал." or "счёт").."    "..(r.units<0 and "-" or "+")..w.amount(r.tender,math.abs(r.units))
+                end
                 if r.kind=="contract" then
                     local part=({family="Расписка",loan="Платёж по займу",issue="Выдача займа",proof="Переплата",grace="Переговоры"})[r.contract]
                     text="#"..r.id.."   Д"..r.day.."   "..(part or "Договор")..
@@ -141,7 +145,7 @@ function UILZFinance:Refresh(msg)
                     (rate and ("    /    "..rate.."%  "..r.desk) or ""),rate)
             end
         end
-        line(self,14,"Кассы активны. Правила оплаты товаров пока в проекте, торговля идёт за RUB.")
+        line(self,14,"В окне торговли V меняет валюту. Для оплаты со счёта нужна связь.")
         if self.offset>0 then button(self,5,"Назад") end
         if self.offset+10<n then button(self,6,"Далее") end
     end
@@ -224,7 +228,7 @@ local function inventory(ui)
         ui.player_money:SetFont(GetFontLetterica16Russian())
     end
     ui.player_money:SetText("Наличные   "..db.actor:money().." RUB")
-    ui.lz_info:SetText(lz_wallet.inventory_summary())
+    ui.lz_info:SetText(lz_payment.label(ui) or lz_wallet.inventory_summary())
 end
 local hooked=false
 function on_game_start()

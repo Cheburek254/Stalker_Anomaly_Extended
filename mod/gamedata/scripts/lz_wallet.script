@@ -53,6 +53,9 @@ end
 local codes = {"USD","EUR","UAH","BTC","ETH"}
 local lots = {RUB=1, USD=1, EUR=1, UAH=50, BTC=0.00001, ETH=0.0003}
 local sizes = {1,5,10,20}
+function lot_value(code,day)
+    return lots[code] and get_rates(day)[code]*lots[code]
+end
 local function load_state()
     if GUI then GUI.quote=nil GUI.history=false end
 end

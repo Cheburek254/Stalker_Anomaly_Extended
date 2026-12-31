@@ -18,6 +18,7 @@ local function attach(ui,name,buy)
     ui[name] = function(self,...)
         local t = lz_core.ticket()
         local ok,cart = pcall(lz_catalog.cart,self,buy)
+        if lz_payment and lz_payment.process(self,ok and cart or nil,original,...) then return end
         local result = original(self,...)
         if ok and cart then
             local done,err = pcall(observe,t,cart)
@@ -53,6 +54,7 @@ local function install()
         end
         installed.profile=true
     end
+    if lz_payment and not installed.tender then lz_payment.install(ui);installed.tender=true end
     attach(ui,"TMode_Buy",true)
     attach(ui,"TMode_Sell",false)
     if installed.TMode_Buy and installed.TMode_Sell then

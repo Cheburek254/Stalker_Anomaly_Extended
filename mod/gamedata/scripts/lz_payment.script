@@ -1,0 +1,145 @@
+-- Known merchants only. A second press confirms a non-native purchase or sale.
+local captions={cash="Наличные",bank="Счёт",crypto="Крипта"}
+local warnings={network="Нет связи с банком или внешним шлюзом.",balance="Недостаточный или переполненный баланс.",
+    small="Цена ниже одного лота. Увеличьте партию или смените валюту.",changed="Корзина изменилась. Проверьте сумму.",
+    funds="У торговца недостаточно денег.",failed="Операция отменена.",busy="Платёж уже обрабатывается."}
+local methods={}
+function list(id)
+    if not id then return end
+    if methods[id] then return methods[id] end
+    local out={}
+    for _,method in ipairs({"cash","bank","crypto"}) do
+        for _,code in ipairs({"RUB","USD","EUR","UAH","BTC","ETH"}) do
+            if lz_traders.accepts(id,method,code) then out[#out+1]={method=method,code=code} end
+        end
+    end
+    if #out==0 then return end
+    methods[id]=out
+    return out
+end
+local function story(ui)
+    if not get_object_story_id or not ui.GetPartner then return end
+    local npc=ui:GetPartner()
+    if npc and npc.id then return get_object_story_id(npc:id()) end
+end
+function select(ui,step)
+    local id=story(ui)
+    local choices=list(id)
+    if not choices then ui.lz_tender=nil;return end
+    local x=ui.lz_tender
+    if not x or x.id~=id then
+        x={id=id,index=1}
+        ui.lz_tender=x
+    end
+    if step then x.index=(x.index-1+step)%#choices+1;x.pending=nil end
+    local choice=choices[x.index]
+    return choice.method,choice.code,id
+end
+function units(code,day,total,buy)
+    local rate=lz_wallet.lot_value(code,day)
+    if not rate or total<1 then return end
+    return buy and math.ceil(total/rate) or math.floor(total/rate)
+end
+function holding(method,code)
+    if method=="cash" then return lz_core.cash(code) end
+    return lz_core.balance(code)
+end
+function label(ui)
+    if ui.mode~="trade" then return end
+    local method,code=select(ui)
+    if method then return "V   "..captions[method].."   "..lz_wallet.amount(code,holding(method,code)) end
+end
+local function show(ui,msg)
+    if ui.message_box then
+        ui.message_box:InitMessageBox("message_box_ok")
+        ui.message_box:SetText(msg)
+        ui.message_box:ShowDialog(true)
+    elseif actor_menu then actor_menu.set_msg(1,msg,5) end
+end
+local function quote(ui,cart,method,code,id)
+    local buy=cart.buy
+    local cc=ui.CC[buy and "npc_trade" or "actor_trade"]
+    local total,keys=0,{}
+    for _,ci in pairs(cc.cell) do total=total+cc:GetCellCost(ci) end
+    total=math.floor(total)
+    local owner=buy and cart.npc or db.actor:id()
+    for oid in pairs(cc.indx_id) do
+        local o=level.object_by_id(oid)
+        local parent=o and o:parent()
+        if not parent or parent:id()~=owner or not cc:GetCell_ID(oid) then return nil,"changed" end
+        keys[#keys+1]=oid.."/"..o:section()
+    end
+    if total<=0 or #keys~=cart.count then return nil,"changed" end
+    table.sort(keys)
+    local day=lz_wallet.get_day()
+    local n=units(code,day,total,buy)
+    if not n or n==0 then return nil,"small" end
+    if method~="cash" and not lz_network.permits(lz_comms.sync(),code) then return nil,"network" end
+    local balance=holding(method,code)
+    local result=balance+(buy and -n or n)
+    if result<0 or result>(code=="RUB" and 2147483647 or 1000000) then return nil,"balance" end
+    if not buy and cart.partner_cash<total then return nil,"funds" end
+    if cart.cash+total>2147483647 or buy and cart.partner_cash+total>2147483647 then return nil,"balance" end
+    return {ticket=lz_core.ticket(),code=code,method=method,id=id,n=n,total=total,buy=buy,npc=cart.npc,
+        keys=table.concat(keys,","),day=day,balance=balance}
+end
+local function same(t,q)
+    if not t or not lz_core.current(t.ticket) then return false end
+    if t.expires and (time_global()>t.expires or time_global()<t.expires-20000) then return false end
+    for k,v in pairs(q) do if k~="ticket" and t[k]~=v then return false end end
+    return true
+end
+function process(ui,cart,original,...)
+    local method,code,id=select(ui)
+    if not method or (method=="cash" and code=="RUB") then return false end
+    local x=ui.lz_tender
+    if not cart then x.pending=nil;show(ui,warnings.changed);return true end
+    local q,why=quote(ui,cart,method,code,id)
+    if not q then x.pending=nil;show(ui,warnings[why]);return true end
+    if not same(x.pending,q) then
+        q.expires=time_global and time_global()+20000 or nil
+        x.pending=q
+        show(ui,(q.buy and "К оплате    " or "К получению    ")..lz_wallet.amount(code,q.n)..
+            "    /    "..captions[method].."    /    "..q.total.." RUB. Повторите сделку для подтверждения. V меняет валюту.")
+        return true
+    end
+    x.pending=nil
+    local ok,reason=lz_core.native_payment(q,cart,ui,original,...)
+    if not ok then show(ui,warnings[reason] or warnings.failed)
+    elseif lz_population and ui:GetPartner() then lz_population.traded(ui:GetPartner(),q.total) end
+    return true
+end
+function install(ui)
+    local key,reset,price=ui.OnKeyboard,ui.Reset,ui.TMode_UpdatePrice
+    if reset then
+        ui.Reset=function(w,...)
+            w.lz_tender=nil
+            return reset(w,...)
+        end
+    end
+    if key then
+        ui.OnKeyboard=function(w,dik,ev)
+            if w.mode=="trade" and ev==ui_events.WINDOW_KEY_RELEASED and dik==DIK_keys.DIK_V
+                and not w.item_in_hold and select(w,1) then
+                w.update_info=true
+                if w.lz_info then w.lz_info:SetText(label(w)) end
+                return true
+            end
+            return key(w,dik,ev)
+        end
+    end
+    if price then
+        ui.TMode_UpdatePrice=function(w,text,btn,bag)
+            local result=price(w,text,btn,bag)
+            local method,code=select(w)
+            local cc=w.CC[bag]
+            if method and cc and code~="RUB" then
+                local n=0
+                for _,ci in pairs(cc.cell) do n=n+cc:GetCellCost(ci) end
+                local lots=units(code,lz_wallet.get_day(),math.floor(n),bag=="npc_trade")
+                text:SetText(lz_wallet.amount(code,lots or 0))
+            end
+            return result
+        end
+    end
+end

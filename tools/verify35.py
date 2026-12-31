@@ -44,7 +44,7 @@ def main():
     for name in ('cargo28','exposure29','clinic30'):
         tool(name)
     tool('compat31', game, mt)
-    for name in ('family32','lending33','pursuit34','burden35'):
+    for name in ('family32','lending33','pursuit34','burden35','tender35'):
         tool(name)
     if not args.skip_views:
         tool('map','--audit', ROOT/'build/audit.md')

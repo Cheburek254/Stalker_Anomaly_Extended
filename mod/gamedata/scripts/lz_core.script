@@ -1,5 +1,6 @@
 -- Living Zone. State belongs to a game save. Tickets are synchronous.
 local epoch = 0
+local posting=false
 local function fresh()
     return {schema=2, next_id=1, day=0, spent=0, earned=0, receipts={},
             paper={USD=0, EUR=0, UAH=0},
@@ -27,7 +28,7 @@ function ticket()
     return {epoch=epoch, id=state.next_id}
 end
 function current(t)
-    return t and t.epoch==epoch and t.id==state.next_id
+    return not posting and t and t.epoch==epoch and t.id==state.next_id
 end
 
 -- Keep only a short history. The sequence number survives receipt eviction.
@@ -80,12 +81,71 @@ function settled(t,day,cart,actor_delta,npc_delta)
     end
     local ok=commit(day,cart.buy and "buy" or "sell",cart.label,cart.count,actor_delta,cart.npc)
     if ok and type(cart.npc)=="number" then
-        if not cart.buy then sold(day,actor_delta) end
-        if lz_family then lz_family.record(cart.buy and "expense" or "loot",math.abs(actor_delta)) end
+        local value=cart.recognized or math.abs(actor_delta)
+        if not cart.buy then sold(day,value) end
+        if lz_family then lz_family.record(cart.buy and "expense" or "loot",value) end
     end
     return ok
 end
 
+-- Stock trade handlers require a RUB balance and move items themselves.
+-- Reserve the tender and provide the exact settlement float only for the
+-- synchronous call. Undo the float if the stock handler declines the cart.
+function native_payment(q,cart,ui,original,...)
+    if posting or not current(q.ticket) or not lz_traders.accepts(q.id,q.method,q.code)
+        or q.n<=0 or q.n~=math.floor(q.n) or q.total<=0 or q.total~=math.floor(q.total)
+        or q.n~=lz_payment.units(q.code,q.day,q.total,q.buy)
+        or q.day~=lz_wallet.get_day() or q.method=="cash" and q.code=="RUB" then return false,"changed" end
+    local book=q.method=="cash" and state.paper or state.lots
+    local result=q.balance+(q.buy and -q.n or q.n)
+    local player,npc=db.actor,ui:GetPartner()
+    if not npc or npc:id()~=q.npc or get_object_story_id(q.npc)~=q.id or cart.npc~=q.npc
+        or cart.buy~=q.buy or book[q.code]~=q.balance
+        or player:money()~=cart.cash or npc:money()~=cart.partner_cash or result<0
+        or result>(q.code=="RUB" and 2147483647 or 1000000) then return false,"changed" end
+    local function restore()
+        local delta=cart.cash-player:money()
+        if delta~=0 then pcall(function()player:give_money(delta)end) end
+        return player:money()==cart.cash
+    end
+    posting=true
+    if q.buy then
+        book[q.code]=result
+        local funded=pcall(function()player:give_money(q.total)end)
+        if not funded or player:money()~=cart.cash+q.total then
+            if restore() then book[q.code]=q.balance end
+            posting=false
+            return false,"failed"
+        end
+    end
+    local ok,err=pcall(original,ui,...)
+    local delta=player:money()-cart.cash-(q.buy and q.total or 0)
+    local other=npc:money()-cart.partner_cash
+    local done=delta==(q.buy and -q.total or q.total) and other==-delta
+    if not done then
+        -- A no-op is a normal rejection. Only retract our own temporary funds.
+        if q.buy and delta==0 then
+            if restore() then book[q.code]=q.balance end
+        end
+        posting=false
+        if not ok then error(err) end
+        return false,"failed"
+    end
+    local converted=q.buy or restore()
+    if converted then book[q.code]=result end
+    posting=false
+    if converted then
+        local exact=q.n*lz_wallet.lot_value(q.code,q.day)
+        cart.recognized=q.buy and math.ceil(exact) or math.floor(exact)
+    end
+    if not settled(q.ticket,q.day,cart,delta,other) then return false,"changed" end
+    local r=state.receipts[#state.receipts]
+    if converted then
+        r.tender,r.units,r.channel=q.code,q.buy and -q.n or q.n,q.method
+    end
+    if not ok then error(err) end
+    return true
+end
 function contract(t,h,kind,channel,desk,delta)
     if not current(t) or type(delta)~="number" or delta~=math.floor(delta) or delta==0 then return false end
     local day=math.floor(h/24)
@@ -231,6 +291,7 @@ local function save(data)
     data.living_zone = copy(state)
 end
 local function load_game(data)
+    posting=false
     epoch = epoch+1
     local saved = data and data.living_zone
     state = fresh()
@@ -244,5 +305,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.35 core ready")
+    printf("[Living Zone] 0.35.1 core ready")
 end
