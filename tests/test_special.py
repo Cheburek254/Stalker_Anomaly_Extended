@@ -17,6 +17,13 @@ class Orders(unittest.TestCase):
             env={h=0,unit=100,risk=0,locked={},charm=0,logistics=0,crypto=true}
             h=0;map="pripyat";items=0
             info={}
+            width,height,mass,free,pack=2,1,1.925,100,"itm_backpack"
+            function SYS_GetParam(_,_,k,default)
+                return ({inv_grid_width=width,inv_grid_height=height,inv_weight=mass})[k] or default
+            end
+            db.actor.iterate_ruck=noop
+            lz_ruck.current=function()return lz_grid.build(lz_grid.shape(pack),{}) end
+            lz_ruck.available=function()return free end
             function db.actor:has_info(k)return info[k] end
             function db.actor:give_info_portion(k)info[k]=true end
             function db.actor:disable_info_portion(k)info[k]=nil end
@@ -49,6 +56,80 @@ class Orders(unittest.TestCase):
         for r in rows:
             self.assertGreaterEqual(r["price"],r["vanilla"])
             self.assertGreater(r["price"],r["bid"])
+
+    def test_pickup_space_rechecked_after_quote(self):
+        self.lua("""
+            start()
+            assert(o.confirm(o.offer("buy",x)))
+            h=48
+            local bill=o.offer("issue")
+            local before=c.cash("USD")
+            free=.2
+            local ok,why=o.confirm(bill)
+            assert(not ok and why=="heavy" and items==0 and c.cash("USD")==before)
+            free=100;pack=nil
+            ok,why=o.confirm(bill)
+            assert(not ok and why=="full" and items==0 and c.cash("USD")==before)
+            pack="itm_backpack";assert(o.confirm(bill) and items==1)
+            assert(not o.confirm(bill))
+            mass=1;free=2
+            assert(lz_ruck.accepts({"part","part"}))
+            assert(not lz_ruck.accepts({"part","part"},.1))
+            assert(not lz_ruck.accepts({"part","part","part"}))
+        """)
+
+    def test_last_mile_delivery_and_damaged_route(self):
+        self.lua("""
+            start()
+            site=2;boxid=90
+            box={id=function()return boxid end}
+            lz_home.here=function()return site end
+            lz_home.get=function()return {owned=true} end
+            lz_shelter.box=function()return box end
+            lz_shelter.scan=noop
+            lz_comms.status=function()return {zone=signal}end
+            lz_patrol.status=function()return blocked and 30 or 0 end
+            function alife_create(sec,parent,inside)
+                assert(parent==box and inside)
+                if fail then return end
+                items=items+1;return {}
+            end
+            assert(o.confirm(o.offer("buy",x)))
+            h=48;assert(not o.offer("courier"))
+            signal=true
+            local q=o.offer("courier")
+            blocked=true;assert(not o.confirm(q))
+            local q2=o.offer("courier")
+            assert(o.confirm(q2) and not o.confirm(q2))
+            assert(not o.offer("issue") and not o.offer("reroute") and not o.offer("courier"))
+            local d=save();send("load_state",d)
+            h=95;blocked=false;assert(not o.offer("issue"))
+            h=96;blocked=true;assert(not o.offer("issue"))
+            blocked=false;free=0
+            local bill=o.offer("issue")
+            assert(bill.n==o.active().balance+math.ceil(o.active().total*.1))
+            local funds=c.cash("USD")
+            boxid=91;assert(not o.confirm(bill))
+            boxid=90;site=1;assert(not o.confirm(bill))
+            site=2;fail=true;assert(not o.confirm(bill) and c.cash("USD")==funds and items==0)
+            fail=false;assert(o.confirm(bill) and items==1 and c.cash("USD")==funds-bill.n)
+            assert(not o.active() and not o.confirm(bill))
+        """)
+
+    def test_return_to_original_counter(self):
+        self.lua("""
+            start()
+            lz_home.here=function()return 1 end
+            lz_shelter.box=function()return npc end
+            lz_comms.status=function()return {zone=true}end
+            assert(o.confirm(o.offer("buy",x)))
+            h=48;assert(o.confirm(o.offer("courier")))
+            local a=o.active()
+            h=a.courier.eta+72
+            local q=o.offer("issue")
+            assert(q and not q.site and q.n==a.balance+api.storage(a,h))
+            assert(not o.offer("courier") and o.confirm(q) and items==1)
+        """)
 
     def test_exact_or_budget_and_price_floor(self):
         self.lua("""

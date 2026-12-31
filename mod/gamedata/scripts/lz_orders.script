@@ -71,12 +71,27 @@ function advance(s,h,blocked)
         a.arrived=delayed and h or a.eta
     end
 end
+-- Last mile is optional. Failed delivery returns to the original counter.
+function courier(a,site,box,h,blocked)
+    if not a or a.status~="ready" or a.courier or not site or not box or h<a.arrived then return false end
+    a.courier={site=site,box=box,eta=h+(blocked and 48 or 24),fee=math.ceil(a.total*.1)}
+    a.rev=a.rev+1
+    return true
+end
+function window(a,h,blocked)
+    local d=a.courier
+    if not d then return "desk" end
+    if h>=d.eta+72 then return "returned" end
+    if h<d.eta then return "moving" end
+    if blocked then return "blocked" end
+    return "home"
+end
 function storage(a,h)
     if not a or a.status~="ready" or h<=a.arrived+72 then return 0 end
     return math.min(math.ceil(a.total*.1),math.ceil((h-a.arrived-72)/24)*math.ceil(a.total*.01))
 end
 function reroute(a,h,to)
-    if not a or a.status~="ready" or a.forward or not travel[to] or to=="pickup" or to==a.route then return false end
+    if not a or a.status~="ready" or a.forward or a.courier or not travel[to] or to=="pickup" or to==a.route then return false end
     a.balance=a.balance+storage(a,h)+math.ceil(a.total*.08)
     a.route,a.forward,a.eta,a.risk=to,true,h+48,0
     status(a,"transit")

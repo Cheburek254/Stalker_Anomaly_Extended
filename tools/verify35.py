@@ -42,6 +42,7 @@ def main():
         tool(name)
     tool('stock35')
     tool('debtfx35')
+    tool('parcel35')
     tool('special27', game)
     for name in ('cargo28','exposure29','clinic30'):
         tool(name)

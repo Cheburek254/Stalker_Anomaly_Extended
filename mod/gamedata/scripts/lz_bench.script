@@ -117,6 +117,15 @@ local function transact(gun,plan,kit,detach)
         if a~=b and (blocked(a) or blocked(b)) then return false,"far" end
         if b and not new[b] and not (kit and kit:section()==b) then return false,"missing" end
     end
+    if detach and lz_ruck then
+        local oldpart=old[detach]
+        local extra=0
+        if lz_fittings.parts[detach].stat=="weight" and oldpart.active and oldpart.base and oldpart.last then
+            extra=math.max(0,oldpart.base-oldpart.last)
+        end
+        local fits,why=lz_ruck.accepts({detach},extra)
+        if not fits then return false,why end
+    end
     local undo={}
     local function update(k,on)
         local record,revert=apply(gun,k,on,new[k])

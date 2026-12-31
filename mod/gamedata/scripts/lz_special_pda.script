@@ -2,14 +2,22 @@ local source={"Тихий","Шустрый"}
 local routes={pickup="Самовывоз",cordon="Сидорович, Кордон",bar="Бармен, Бар"}
 local fields={"Поставщик","Позиция","Бюджет","Пункт выдачи","Экспресс","Страховка","Оплата"}
 local modes={"Напрямую","Аналог в пределах бюджета"}
-local notes={ready="Заказ готов к выдаче",lost="Караван потерян",delay="Задержка на дороге",
+local notes={home="Нужен привязанный склад в вашем убежище.",moving="Курьер ещё в пути.",blocked="Дорога перекрыта.",
+    courier="Курьер вызван. Срок и стоимость указаны в заказе.",ready="Заказ готов к выдаче",lost="Караван потерян",delay="Задержка на дороге",
     search="Поиск снаряжения",transit="В пути",vanilla="Сначала завершите штатный заказ Тихого.",
     quiet="Для заказа подойдите к Тихому в Припяти.",nimble="Для заказа подойдите к Шустрому на Затоне.",
     missing="Товар уже заказан ранее или превышает бюджет.",balance="Проверьте баланс выбранной валюты.",
     offline="Нет подходящего канала связи.",far="Подойдите к выдающему торговцу на 4 м.",
     failed="Выдать предмет не удалось. Остаток не списан.",buy="Заказ оплачен частично.",
     issue="Предмет выдан.",claim="Дело закрыто.",cancel="Заказ отменён.",reroute="Назначен новый пункт выдачи."}
-function message(k) return notes[k] or lz_shelter.tr("changed") end
+function message(k)
+    if k=="full" or k=="heavy" or k=="excess" or k=="stale" then return lz_ruck.tr(k) end
+    return notes[k] or lz_shelter.tr("changed")
+end
+local function size(sec)
+    local p=lz_ruck and lz_ruck.parcel(sec)
+    return p and string.format("    /    %d x %d    %.2f кг",p.w,p.h,p.mass) or ""
+end
 function new()
     return {cursor=1,source=1,item=1,budget=4,route="pickup",express=false,insured=false,code="USD"}
 end
@@ -29,7 +37,7 @@ local function preview(w,line,button,x)
     button(w,5,"Поле <");button(w,6,"Поле >");button(w,7,"Знач. -");button(w,8,"Знач. +")
     button(w,9,"Сброс")
     if q then
-        line(w,9,(q.item==x.item and "Выбранная модель    " or "Предложен аналог    ")..name(q.item),true)
+        line(w,9,(q.item==x.item and "Выбранная модель    " or "Предложен аналог    ")..name(q.item)..size(q.sec),true)
         line(w,10,"Аванс    "..money(q.code,q.deposit).."    Полис    "..money(q.code,q.premium).."    Остаток    "..money(q.code,q.balance))
         line(w,11,"Итого    "..money(q.code,q.total+q.premium).."    /    около "..q.price.." RUB")
         line(w,12,"До выдачи    "..(q.eta-q.created).." ч     Риск    "..q.risk.."%     Бесплатное хранение    72 ч")
@@ -43,15 +51,29 @@ function draw(w,line,button,msg)
     if a then
         local h=math.floor(lz_shelter.hour())
         line(w,1,"ЗАКАЗ   №"..a.id.."     /     "..source[a.source].."     /     "..message(a.status),true)
-        line(w,2,name(a.item),true)
+        line(w,2,name(a.item)..size(a.sec),true)
         line(w,3,"Выдача    "..routes[a.route])
         line(w,4,"Аванс    "..money(a.code,a.deposit).."    Полис    "..money(a.code,a.premium))
         line(w,5,"В наличии    "..balance(a.code))
         line(w,6,"Остаток    "..money(a.code,a.balance).."    Хранение    "..money(a.code,lz_orders.storage(a,h)))
         if a.status=="ready" then
             line(w,8,"Бесплатно ещё    "..math.max(0,a.arrived+72-h).." ч. Затем 1% в сутки, максимум 10%.")
-            button(w,10,"Получить")
-            if not a.forward then
+            local mode=lz_special.window(a,h)
+            if mode=="desk" or mode=="returned" or mode=="home" then
+                button(w,10,mode=="home" and "На склад" or "Получить")
+            end
+            if mode=="desk" then
+                line(w,10,"Из дома можно вызвать курьера. Доплата 10% при выдаче на склад.")
+                button(w,8,"Курьер")
+            elseif mode=="returned" then line(w,10,"Курьер вернул груз. Заберите в пункте выдачи без доплаты за выезд.",true)
+            else
+                local d=a.courier
+                local site=lz_home.sites[d.site]
+                line(w,9,"Склад    "..game.translate_string("st_"..site.id.."_name").."    /    Курьер    "..money(a.code,d.fee))
+                line(w,10,mode=="home" and "Заберите заказ в своём убежище." or message(mode),true)
+                line(w,11,"До прибытия    "..math.max(0,d.eta-h).." ч     /     До возврата    "..(d.eta+72-h).." ч")
+            end
+            if not a.forward and not a.courier then
                 line(w,9,"Смена пункта выдачи один раз за 8%. Доставка займёт 48 ч.")
                 button(w,7,"Переслать")
             end
@@ -67,11 +89,13 @@ function draw(w,line,button,msg)
         end
         button(w,5,"Обновить")
     else preview(w,line,button,x) end
+    if x.pending and x.pending.action=="courier" and not a then x.pending=nil end
     if x.pending then
         local t=x.pending
         for i=5,10 do button(w,i,nil) end
         button(w,9,"Назад");button(w,10,"Подтвердить")
-        if t.action=="reroute" then msg="Переслать в пункт «"..routes[t.to].."» за 8%?"
+        if t.action=="courier" then msg="Вызвать курьера за "..money(a.code,math.ceil(a.total*.1)).."? В пути "..(t.blocked and 48 or 24).." ч, на получение 72 ч."
+        elseif t.action=="reroute" then msg="Переслать в пункт «"..routes[t.to].."» за 8%?"
         elseif t.n==0 then msg="Закрыть дело без компенсации?"
         else msg=(t.n>0 and "Списать " or "Вернуть ")..money(t.code,math.abs(t.n)).."?" end
     end
@@ -108,6 +132,7 @@ function action(w,n)
         local op
         if a then
             if n==7 then op=a.status=="search" and "cancel" or "reroute"
+            elseif n==8 then op="courier"
             elseif n==10 then op=a.status=="lost" and "claim" or "issue" end
         elseif n<=6 then x.cursor=(x.cursor-1+(n==5 and -1 or 1))%7+1
         elseif n<=8 then adjust(x,n==7 and -1 or 1)

@@ -53,6 +53,21 @@ function current(compact,proposal)
     g.layers=layers
     return g
 end
+-- Project an unopened parcel into a disposable grid. No transient IDs are saved.
+function parcel(sec,id)
+    if not SYS_GetParam then return end
+    local function get(k,def) return tonumber(SYS_GetParam(2,sec,k,def)) or def end
+    return {id=id or -1,sec=sec,w=math.max(1,get("inv_grid_width",1)),
+        h=math.max(1,get("inv_grid_height",1)),mass=math.max(0,get("inv_weight",0))}
+end
+function accepts(sections,extra)
+    if not SYS_GetParam or not db.actor.iterate_ruck then return false,"stale" end
+    local items={}
+    for i,sec in ipairs(sections) do items[i]=parcel(sec,-i) end
+    local trial,why=lz_grid.batch(current(),items,available()-(extra or 0),false)
+    if not trial then return false,why end
+    return true
+end
 function commit(g) saved=snapshot(g.pos) end
 function command(action,id,where)
     if action=="wear" then return lz_clothing.toggle(id) end

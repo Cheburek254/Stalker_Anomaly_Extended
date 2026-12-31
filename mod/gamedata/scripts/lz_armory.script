@@ -5,6 +5,7 @@ local function title(k) return k and game.translate_string("st_"..k) or tr("stoc
 local bench_codes={applied=true,returned=true,failed=true,incompatible=true,missing=true,
     occupied=true,requires=true,far=true,already=true,front=true}
 local function result(ok,code)
+    if code=="heavy" or code=="full" or code=="excess" or code=="stale" then return lz_ruck.tr(code) end
     if code=="on" or code=="off" then return tr("installed") end
     if bench_codes[code] then return game.translate_string("st_lz_bench_"..code) end
     return tr(code)

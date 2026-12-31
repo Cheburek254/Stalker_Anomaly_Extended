@@ -281,14 +281,24 @@ end
 
 -- Special-order payments never auto-convert cash. Positive n is a debit.
 -- Spawn before committing the balance so failed delivery remains retryable.
-function special_payment(ticket,day,code,n,reason,sec)
+function special_payment(ticket,day,code,n,reason,sec,site,boxid)
     if not current(ticket) or (code~="USD" and code~="EUR" and code~="ETH")
         or type(n)~="number" or n~=math.floor(n) or math.abs(n)>1000000 then return false,"changed" end
     local book=code=="ETH" and state.lots or state.paper
     local result=book[code]-n
     if result<0 or result>1000000 then return false,"balance" end
     if sec then
-        local ok,created=pcall(alife_create,sec,db.actor,true)
+        local dest=db.actor
+        if site then
+            local room=lz_home.get(site)
+            if not room or not room.owned or lz_home.here()~=site then return false,"home" end
+            dest=lz_shelter.box(site)
+            if not dest or dest:id()~=boxid then return false,"home" end
+        elseif lz_ruck then
+            local fits,why=lz_ruck.accepts({sec})
+            if not fits then return false,why end
+        end
+        local ok,created=pcall(alife_create,sec,dest,true)
         if not ok or not created then return false,"failed" end
     end
     book[code]=result
@@ -320,6 +330,10 @@ function collect_fittings()
     if not d then return false,"empty" end
     if lz_wallet.get_day()<d.due then return false,"early" end
     if not lz_bench.at_base() then return false,"far" end
+    if lz_ruck then
+        local fits,why=lz_ruck.accepts(d.queue)
+        if not fits then return false,why end
+    end
     while #d.queue>0 do
         local k=d.queue[1]
         if not lz_fittings.parts[k] then return false,"failed" end
@@ -349,5 +363,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.35.3 core ready")
+    printf("[Living Zone] 0.35.4 core ready")
 end

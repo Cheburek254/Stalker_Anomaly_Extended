@@ -85,6 +85,10 @@ end
 local function base(action,code,n,person)
     return {action=action,code=code,n=n,person=person,h=clock(),epoch=epoch,ticket=lz_core.ticket()}
 end
+function window(a,h)
+    local d=a.courier
+    return lz_orders.window(a,h,d and lz_patrol.status(lz_home.sites[d.site].map)>=30)
+end
 function offer(action,x)
     tick()
     local a=state.active
@@ -97,13 +101,30 @@ function offer(action,x)
     end
     if not a then return end
     local h=clock()
-    local n,person,to
-    if action=="issue" and a.status=="ready" then
-        person=nearby(place(a.source,a.route))
-        if not person then return nil,"far" end
+    local n,person,to,site,boxid,blocked
+    if action=="courier" and a.status=="ready" and not a.courier then
+        site=lz_home.here()
+        local box=site and lz_shelter.box(site)
+        if not box then return nil,"home" end
+        if not lz_comms.status().zone then return nil,"offline" end
+        boxid=box:id()
+        blocked=lz_patrol.status(lz_home.sites[site].map)>=30
+        n=0
+    elseif action=="issue" and a.status=="ready" then
+        local method=window(a,h)
+        if method=="home" then
+            site=a.courier.site
+            local box=lz_home.here()==site and lz_shelter.box(site)
+            if not box or box:id()~=a.courier.box then return nil,"home" end
+            boxid=box:id()
+        elseif method=="moving" or method=="blocked" then return nil,method
+        else
+            person=nearby(place(a.source,a.route))
+            if not person then return nil,"far" end
+        end
         if received(a.item) or vanilla() then return nil,"vanilla" end
-        n=a.balance+lz_orders.storage(a,h)
-    elseif action=="reroute" and a.status=="ready" and not a.forward then
+        n=a.balance+lz_orders.storage(a,h)+(site and a.courier.fee or 0)
+    elseif action=="reroute" and a.status=="ready" and not a.forward and not a.courier then
         if not lz_comms.status().zone then return nil,"offline" end
         to=a.route=="bar" and "cordon" or "bar"
         n=0
@@ -114,12 +135,13 @@ function offer(action,x)
     else return nil,"changed" end
     if n~=0 and not crypto(a.code) then return nil,"offline" end
     local t=base(action,a.code,n,person)
+    t.site,t.box,t.blocked=site,boxid,blocked
     t.id,t.rev,t.to,t.item=a.id,a.rev,to,a.item
     return t
 end
 local function matching(t,q)
     if not q then return false end
-    for _,k in ipairs({"action","h","epoch","code","n","person","id","rev","to","item"}) do
+    for _,k in ipairs({"action","h","epoch","code","n","person","id","rev","to","item","site","box","blocked"}) do
         if t[k]~=q[k] then return false end
     end
     if q.action=="buy" then
@@ -137,15 +159,16 @@ function confirm(t)
     local action=q.action
     local done
     if action=="buy" then done=lz_orders.accept(next_state,q.q,math.random(0,99))
+    elseif action=="courier" then done=lz_orders.courier(next_state.active,q.site,q.box,q.h,q.blocked)
     elseif action=="reroute" then done=lz_orders.reroute(next_state.active,q.h,q.to)
     else
         local outcome=action=="issue" and "issued" or action=="cancel" and "cancel" or a.insured and "paid" or "writeoff"
         done=lz_orders.close(next_state,outcome,q.h)
     end
     if not done then return false,"changed" end
-    if action~="reroute" then
+    if action~="reroute" and action~="courier" then
         busy=true
-        local ok,k=lz_core.special_payment(t.ticket,math.floor(q.h/24),q.code,q.n,action,action=="issue" and a.sec or nil)
+        local ok,k=lz_core.special_payment(t.ticket,math.floor(q.h/24),q.code,q.n,action,action=="issue" and a.sec or nil,q.site,q.box)
         busy=false
         if not ok then return false,k end
     end
@@ -154,7 +177,7 @@ function confirm(t)
     if lz_family then
         if action=="buy" then
             lz_family.cost("fees",q.q.premium*lz_wallet.lot_value(q.code,math.floor(q.h/24)))
-        elseif action~="reroute" then
+        elseif action~="reroute" and action~="courier" then
             local principal=a.deposit+math.min(0,q.n)
             local cost=principal*lz_wallet.lot_value(a.code,math.floor(a.created/24))
             if q.n>0 then cost=cost+q.n*lz_wallet.lot_value(a.code,math.floor(q.h/24)) end
@@ -172,7 +195,8 @@ function confirm(t)
     end
     if action=="issue" then
         db.actor:give_info_portion("pri_special_trader_mlr_"..lz_special_catalog.items[a.item].flag)
-        if a.route~="pickup" then lz_vitals.earn("logistics",8,"order"..a.id) end
+        if q.site then pcall(lz_shelter.scan,q.site) end
+        if a.route~="pickup" or q.site then lz_vitals.earn("logistics",8,"order"..a.id) end
     end
     return true,action
 end
