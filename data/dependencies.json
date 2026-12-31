@@ -6,6 +6,8 @@
     "upstream": "https://github.com/themrdemonized/xray-monolith.git",
     "candidate_tag": "2026.12.26",
     "expected_short_commit": "5bfd2f8",
+    "local_source_zip_commit": "5bfd2f82bd1f90800c9d40ca5b8e260e83c5cf12",
+    "standalone_probe": "tools/engine35.py",
     "verified_build": false,
     "binary_tested": "Modded Exes MT 2026.12.26 DX11, xrCore 10184",
     "solution": "src/engine-vs2026.sln",
@@ -23,8 +25,12 @@
   "optional_candidates": [
     "FDDA",
     "FDDA Enhanced Animations",
-    "MCM"
+    "MCM",
+    "Better Bolt Animations",
+    "Yet Another Knife Reanimation",
+    "AK Family Reanimation"
   ],
+  "addon_catalog": "data/addons.json",
   "tested_optional": [],
   "prototype": "0.35.1",
   "ingame_version": "0.7",

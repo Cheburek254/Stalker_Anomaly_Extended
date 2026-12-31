@@ -14,7 +14,7 @@ def convert(name,src):
     s=read(target/(name+'.html'))
     return s.replace('<table>','<div class="scroll"><table>').replace('</table>','</table></div>').replace('<a href=', '<a target="_blank" rel="noopener" href=')
 mods=load()
-d=read(R/'docs/engine.md')
+d=read(R/'docs/engine.md').replace('](addons-35.md)','](addons35.html)').replace('](../build/engine35.html)','](engine35.html)')
 h=read(R/'tools/map.html')
 plan=read(R/'docs/plan.md')
 guide=read(R/'docs/homes-19.md').replace('../build/wardrobe.html','wardrobe.html').replace('](inventory-18.md)','](../docs/inventory-18.md)').replace('](plan.md)','](Living_Zone_0.6.html)')

@@ -1,0 +1,173 @@
+[
+  {
+    "id": "mcm",
+    "phase": "A",
+    "name": "Mod Configuration Menu",
+    "number": "109",
+    "url": "https://github.com/RAX-Anomaly/Anomaly-Mod-Configuration-Menu",
+    "after": [],
+    "note": "Настройки расширений. Установить первым в профиле анимаций. Проверить главное меню и сохранение настроек. Сама «Живая Зона» работает без MCM."
+  },
+  {
+    "id": "fdda",
+    "phase": "A",
+    "name": "Food, Drug and Drinks Animations 0.9",
+    "number": "40",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/food-drug-and-drinks-animations-reuploaded/",
+    "after": [
+      "mcm"
+    ],
+    "note": "Основа еды, питья, медицины и разделки. Передать анимации внешней сборке в КПК. Первые проверки провести без открытия рюкзака и подбора предметов с анимацией."
+  },
+  {
+    "id": "food",
+    "phase": "A",
+    "name": "FDDA Enhanced Animations — Food and Drinks",
+    "number": "371",
+    "url": "https://github.com/Mirrowel/FDDA-enhanced-animations-Food-n-Drinks/releases",
+    "after": [
+      "fdda"
+    ],
+    "note": "Принимать только наборы для используемых предметов. Проверить еду, питьё, многозарядные предметы, дозу и момент расхода. Брать пакет Releases."
+  },
+  {
+    "id": "bolt",
+    "phase": "A",
+    "name": "Better Bolt Animations",
+    "number": "98",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L683",
+    "after": [],
+    "note": "Маленький самостоятельный тест броска. Сравнить короткий и сильный бросок с бонусами навыка. Не соединять с другой заменой болта."
+  },
+  {
+    "id": "knife",
+    "phase": "A",
+    "name": "Yet Another Knife Reanimation",
+    "number": "см. список",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/yet-another-knife-reanimation-v22",
+    "after": [],
+    "note": "Подключить единым пакетом со скриптом uni_anim_knife. Проверить выбор ножа, удар, возврат к оружию и разделку."
+  },
+  {
+    "id": "ak",
+    "phase": "A",
+    "name": "AK Family Reanimation",
+    "number": "421",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/ak-reanimation-moddb-release",
+    "after": [],
+    "note": "Первый оружейный пакет поверх MT. Сверить секции HUD, кости, звуки, положение прицела и замену крышки. Оставить собственную баллистику и типы патронов."
+  },
+  {
+    "id": "thap",
+    "phase": "B",
+    "name": "The Hands/Arms Project — Rework",
+    "number": "375 отключён",
+    "url": "https://www.moddb.com/addons/thap-rework",
+    "after": [],
+    "note": "Отдельная проверка рук для пакета медицинских анимаций. Подобрать вариант для костюмов, проверить кисти и перчатки. В списке GAMMA слой помечен минусом."
+  },
+  {
+    "id": "medical",
+    "phase": "B",
+    "name": "FDDA Enhanced Animations — Medical / EXO",
+    "number": "378",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/fdda-enhanced-animations-medical-exo-anims",
+    "after": [
+      "fdda",
+      "thap"
+    ],
+    "note": "В отдельной копии профиля сверить вариант рук и исправления автора под выбранную версию. Без замены логики здоровья проверить бинт, стимулятор, армейскую аптечку и экзоскелет."
+  },
+  {
+    "id": "redone",
+    "phase": "B",
+    "name": "FDDA Redone",
+    "number": "447",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/fdda-redone",
+    "after": [
+      "fdda"
+    ],
+    "note": "Сравнить с базовым FDDA в отдельном профиле. Установить поверх оригинала по инструкции автора. Старый FDDA Redone Fixes №456 пропустить. Повторно проверить рюкзак и быстрый сброс."
+  },
+  {
+    "id": "pda",
+    "phase": "B",
+    "name": "G.A.M.M.A. 3D PDA and Headlamp Animations",
+    "number": "см. список",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L287",
+    "after": [],
+    "note": "Изучить зависимости от HUD и скриптов сборки. Проверить смену вкладок во время включения КПК и состояние фонаря. Не заменять регистрацию вкладок MT."
+  },
+  {
+    "id": "hint",
+    "phase": "B",
+    "name": "Better Upgrade Tooltips",
+    "number": "497",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L370",
+    "after": [],
+    "note": "Сравнить с нашей оружейной. Сохранить сведения о совместимости деталей и размерах предметов. Проверить русские строки и масштаб."
+  },
+  {
+    "id": "val",
+    "phase": "B",
+    "name": "AS VAL Reanimation",
+    "number": "366",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L448",
+    "after": [],
+    "note": "Проверить прицелы, глушитель и 9×39 после успешной проверки АК. Секции боеприпасов остаются нашими."
+  },
+  {
+    "id": "pump",
+    "phase": "B",
+    "name": "Mossberg 590 Reanimation",
+    "number": "423",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L301",
+    "after": [],
+    "note": "Проверить поштучное заряжание, смену типа снаряда, обрыв перезарядки и остаток дроби."
+  },
+  {
+    "id": "levels",
+    "phase": "C",
+    "name": "New levels 0.53",
+    "number": "внешний",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/promzone-level",
+    "after": [],
+    "note": "Отдельная новая игра. Промзона, Grimwood, Южный и две подземные карты. До интеграции сверить спавн, переходы, ID карт, цены, связь, посты и сохранения."
+  },
+  {
+    "id": "move",
+    "phase": "D",
+    "name": "Procedural Movement Animations",
+    "number": "462",
+    "url": "https://www.moddb.com/mods/stalker-anomaly/addons/procedural-movement-animations",
+    "after": [],
+    "note": "Свежая правка требует Modded Exes от 31.12.2026. Срез MT от 26.12.2026 сохраняем. Пересмотреть после отдельного теста нового движка."
+  },
+  {
+    "id": "mags",
+    "phase": "D",
+    "name": "Anomaly Magazines Redux",
+    "number": "отключён",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt#L26",
+    "after": [],
+    "note": "Механика магазинов исключена по решению проекта. Не подключать промежуточные патчи под неё."
+  },
+  {
+    "id": "bhs",
+    "phase": "D",
+    "name": "BHS и комплексная медицина GAMMA",
+    "number": "внешний",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/Patchnotes.md",
+    "after": [],
+    "note": "Уже есть свои травмы и болезни. Дублирование отслеживания конечностей и расхода препаратов требует адаптера."
+  },
+  {
+    "id": "systems",
+    "phase": "D",
+    "name": "Экономика, A-Life, инвентарь и сохранения GAMMA",
+    "number": "внешний",
+    "url": "https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modlist.txt",
+    "after": [],
+    "note": "Сохраняем собственные цены, валюты, сетку, A-Life и новую игру. Не переносить старые bin, папку overwrite или профили целиком."
+  }
+]
