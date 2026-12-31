@@ -1,0 +1,77 @@
+local function tr(k) return lz_shelter.tr("pop_"..k) end
+local function gear(k,n)
+    return k and ui_item.get_sec_name(k).."   "..n.."%" or tr("unknown")
+end
+function draw(w,line,button,msg)
+    local x=w.contacts
+    local entries=lz_population.contacts()
+    local n=#entries
+    x.count=n
+    x.index=math.min(math.max(1,x.index),math.max(1,n))
+    local p=entries[x.index]
+    button(w,13,"prod_back");button(w,3,"update")
+    if x.pending and (not p or x.pending.uid~=p.uid) then
+        x.pending=nil
+        msg=lz_shelter.tr("changed")
+    end
+    if not p then
+        line(w,1,tr("title"),true)
+        line(w,2,tr("none"))
+        line(w,15,msg,true)
+        return
+    end
+    line(w,1,x.index.." / "..n.."     "..p.name.."    /    "..lz_shelter.tr("side_"..p.side).."    /    "..tr(p.role),true)
+    if x.history then
+        line(w,2,tr("fund").."   "..p.cash.." RUB     "..tr("paid").."   "..p.paid.." RUB")
+        line(w,3,tr("earned").."   "..p.earned.."     "..tr("spent").."   "..p.spent.." RUB")
+        line(w,4,tr("jobs").."   "..p.jobs.."     "..tr("helped").."   "..p.helped)
+        for i,k in ipairs(lz_people.skills) do
+            line(w,4+i,tr(k).."   "..lz_people.level_of(p,k).." / 20     "..p.xp[k].." XP")
+        end
+        line(w,10,tr("history"),true)
+        for i,e in ipairs(p.log) do
+            local suffix=e.n==0 and "" or string.format("   %+d",e.n)
+            line(w,10+i,lz_shelter.tr("day").." "..math.floor(e.hour/24).."    "..(e.hour%24).." h    "..tr(e.kind)..suffix)
+        end
+    else
+        line(w,2,tr("bold").." "..p.bold.."    "..tr("kind").." "..p.kind.."    "..tr("thrift").." "..p.thrift)
+        line(w,3,tr("trust").." "..p.trust.."     "..tr("rank").." "..p.rank,true)
+        local ally,score=lz_population.friend(p)
+        line(w,4,tr("friend").." "..(ally and ally.."  +"..score or "-"))
+        line(w,5,tr("food").." "..p.food.."%    "..tr("water").." "..p.water.."%    "..tr("energy").." "..p.energy.."%")
+        line(w,6,tr("wound").." "..p.wound.."%     "..tr("stock").." "..p.stock)
+        line(w,8,tr("weapon").."   "..gear(p.gun,p.gun_pct))
+        line(w,9,tr("armor").."   "..gear(p.armor,p.armor_pct))
+        line(w,7,tr(p.action),true)
+        line(w,10,tr("kit_"..p.role).."   "..p.gear.." / 3    "..tr("wear").."   "..p.wear.."%")
+        line(w,12,tr("info"))
+        line(w,13,tr("gift"))
+    end
+    if x.pending then
+        button(w,3);button(w,13);button(w,14,"cancel");button(w,15,"confirm")
+        msg=tr("pay").." "..x.pending.cost.." RUB?"
+    else
+        if n>1 then button(w,1,"prev");button(w,2,"next") end
+        button(w,4,x.history and "pop_profile" or "pop_book")
+        x.quote=not x.history and lz_population.offer(p)
+        if x.quote then button(w,6,"pop_assist") end
+    end
+    line(w,15,msg,true)
+end
+function action(w,n)
+    local x=w.contacts
+    local msg
+    if x.pending then
+        if n==15 then
+            local ok,k=lz_population.help(x.pending)
+            msg=lz_shelter.tr(k)
+        end
+        x.pending=nil
+    elseif n==13 then w.contacts=nil
+    elseif n==4 then x.history=not x.history
+    elseif n==6 then x.pending=x.quote
+    elseif (n==1 or n==2) and x.count>0 then
+        x.index=(x.index-1+(n==1 and -1 or 1))%x.count+1
+    end
+    return w:Refresh(msg)
+end

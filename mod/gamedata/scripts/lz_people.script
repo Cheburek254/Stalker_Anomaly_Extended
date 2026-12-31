@@ -1,0 +1,311 @@
+-- Ordinary squad members only. Game hours, whole RUB, no engine references.
+roles={"guard","scout","hunter","courier","medic","mechanic"}
+skills={"combat","field","aid","repair","trade"}
+local lean={army=1,dolg=1,monolith=1,ecolog=2,csky=5,freedom=2,stalker=3,bandit=4,
+    killer=6,greh=3,renegade=4,isg=6}
+local focus={guard="combat",scout="field",hunter="field",courier="trade",medic="aid",mechanic="repair"}
+local function clamp(n) return math.max(0,math.min(100,n)) end
+local function roll(p)
+    p.seed=p.seed*48271%2147483647
+    return p.seed%100
+end
+function new()
+    return {members={},markets={},serial=0,retired=0}
+end
+function leave(s,id)
+    local p=s.members[id]
+    if not p then return end
+    s.retired=s.retired+p.cash
+    s.members[id]=nil
+    for _,q in pairs(s.members) do q.bonds[p.uid]=nil end
+end
+local function memo(p,h,k,n)
+    local list=p.log
+    list[#list+1]={hour=h,kind=k,n=n or 0}
+    if #list>4 then table.remove(list,1) end
+end
+function enroll(s,id,key,name,side,squad,rank,h)
+    if not lean[side] or not id or not key or not name or not squad then return end
+    local old=s.members[id]
+    if old and old.key==key then
+        old.squad,old.side,old.rank=squad,side,rank
+        return old
+    end
+    if old then leave(s,id) end
+    s.serial=s.serial+1
+    local seed=id+1
+    for i=1,#key do seed=(seed*131+key:byte(i))%2147483647 end
+    local p={uid=s.serial,id=id,key=key,name=name,side=side,squad=squad,rank=rank,
+        seed=math.max(1,seed),stamp=math.floor(h/6),last=h,log={},bonds={},xp={},
+        cash=0,earned=0,spent=0,paid=0,jobs=0,rested=0,missed=0,helped=0,upgrades=0,
+        food=90,water=95,energy=95,wound=0,trust=0,gear=0,wear=100,stock=2,action="camp"}
+    p.role=roles[roll(p)<36 and lean[side] or 1+roll(p)%6]
+    p.bold,p.kind,p.thrift=roll(p),roll(p),roll(p)
+    local grade=rank>=12000 and 3 or rank>=6500 and 2 or rank>=3500 and 1 or 0
+    for _,k in ipairs(skills) do
+        p.xp[k]=grade*40+roll(p)%35+(focus[p.role]==k and 65 or 0)
+    end
+    s.members[id]=p
+    return p
+end
+function level_of(p,k) return lz_skills.level(p.xp[k]) end
+local function train(p,k,n) p.xp[k]=math.min(600,p.xp[k]+n) end
+local function bond(p,q,n)
+    local b=p.bonds
+    if not b[q.uid] then
+        local count,worst=0,nil
+        for id,v in pairs(b) do
+            count=count+1
+            if not worst or v<b[worst] or (v==b[worst] and id<worst) then worst=id end
+        end
+        if count>=6 then b[worst]=nil end
+    end
+    b[q.uid]=math.max(-100,math.min(100,(b[q.uid] or 0)+n))
+end
+function attitude(p,kind,h)
+    local day=math.floor(h/24)
+    if kind=="trade" then
+        if (p.trade_day or -1)>=day then return 0 end
+        p.trade_day=day
+    elseif kind=="hit" then
+        if (p.hit_at or -1)>=h then return 0 end
+        p.hit_at=h
+    elseif kind=="aid" then
+        if (p.gift_day or -1)>=day then return 0 end
+        p.gift_day=day
+    elseif kind~="loss" then return 0 end
+    local before=p.trust
+    local delta=({trade=2,hit=-22,aid=10,loss=-35})[kind]
+    p.trust=math.max(-100,math.min(100,before+delta))
+    memo(p,h,kind,p.trust-before)
+    return p.trust-before
+end
+function hurt(p,h,severity)
+    p.wound=clamp(p.wound+severity)
+    p.energy=clamp(p.energy-5)
+    train(p,"combat",2)
+    memo(p,h,"hurt")
+end
+function casualty(s,id,squad,actor,h)
+    local dead=s.members[id]
+    if not dead then return end
+    for _,p in pairs(s.members) do
+        if p.squad==squad and p~=dead then
+            local grief=math.max(0,p.bonds[dead.uid] or 0)
+            p.energy=clamp(p.energy-5-math.floor(grief/6))
+            if actor then attitude(p,"loss",h) end
+        end
+    end
+    leave(s,id)
+end
+-- Explicit external buyers and supplies. At most one replenishment per
+-- observed day. A blocked road stops imports, not sales of stock on hand.
+function market(s,side,h,open)
+    local m=s.markets[side]
+    if not m then
+        m={day=-1,till=0,inflow=0,sales=0,bought=0,food=0,meds=0,parts=0}
+        s.markets[side]=m
+    end
+    local day=math.floor(h/24)
+    if open and day>m.day then
+        local n=math.max(0,math.min(20000-m.till,4800+4*lz_faction_profiles.get(side).job))
+        m.day,m.inflow,m.till=day,m.inflow+n,m.till+n
+        m.food,m.meds,m.parts=math.min(32,m.food+16),math.min(12,m.meds+6),math.min(12,m.parts+5)
+    end
+    return m
+end
+function spend(p,m,h,k,cost,stock)
+    if cost<=0 or cost~=math.floor(cost) or cost>p.cash or (stock and m[stock]<1) then return false end
+    if stock then m[stock]=m[stock]-1 end
+    m.till,m.sales=m.till+cost,m.sales+cost
+    p.cash,p.spent=p.cash-cost,p.spent+cost
+    memo(p,h,k,-cost)
+    return true
+end
+local function price(p,base,env)
+    return math.ceil(base*(100+env.markup)*(200-level_of(p,"trade"))/20000)
+end
+function kit(p,role)
+    if p.wear<35 or (role and p.role~=role) then return 0 end
+    return p.gear
+end
+local function accept(p,m,env,k,base,skill)
+    local n=math.floor(base*(100+level_of(p,skill)+kit(p)*4)/100)
+    if k=="guard" or k=="scout" or k=="courier" then
+        if not env.wage(p.side,n,env.h) then return false end
+    else
+        if m.till<n then return false end
+        m.till,m.bought=m.till-n,m.bought+n
+    end
+    p.earned,p.cash,p.jobs=p.earned+n,p.cash+n,p.jobs+1
+    p.action=k
+    train(p,skill,3)
+    train(p,"trade",1)
+    memo(p,env.h,k,n)
+    return true
+end
+local function use_supplies(p,all,env)
+    local need=p.food<=55 or p.water<=45
+    if not need then return end
+    if p.stock==0 and env.shop then
+        if spend(p,env.shop,env.h,"ration",price(p,260,env),"food") then p.stock=1 end
+    end
+    if p.stock==0 then
+        for _,q in ipairs(all) do
+            if q~=p and q.squad==p.squad and q.stock>=2 and q.food>55 then
+                if q.kind+(q.bonds[p.uid] or 0)>=55 then
+                    q.stock,p.stock=q.stock-1,1
+                    bond(p,q,9)
+                    q.helped=q.helped+1
+                    memo(q,env.h,"share")
+                    break
+                else
+                    bond(p,q,-4)
+                end
+            end
+        end
+    end
+    if p.stock>0 then
+        p.stock=p.stock-1
+        p.food,p.water=clamp(p.food+62),clamp(p.water+70)
+    end
+end
+local function treat(p,all,env)
+    if p.wound<25 or not env.shop then return end
+    local best=p
+    for _,q in ipairs(all) do
+        if q~=p and p.squad==q.squad and q.wound<45 and q.energy>20 and
+            q.kind+(q.bonds[p.uid] or 0)>=40 and level_of(q,"aid")>level_of(best,"aid") then best=q end
+    end
+    local cost=price(p,420-8*level_of(best,"aid")-20*kit(best,"medic"),env)
+    if spend(p,env.shop,env.h,"treatment",cost,"meds") then
+        p.wound=clamp(p.wound-30-2*level_of(best,"aid"))
+        train(best,"aid",6)
+        if best~=p then
+            -- A quarter of the already paid fee goes to the squad medic.
+            local fee=math.floor(cost/4)
+            env.shop.till,env.shop.bought=env.shop.till-fee,env.shop.bought+fee
+            best.cash,best.earned=best.cash+fee,best.earned+fee
+            best.helped=best.helped+1
+            bond(p,best,12)
+            bond(best,p,3)
+            memo(best,env.h,"help",fee)
+        end
+    end
+end
+local tiers={1650,3600,7200}
+local function qualified(p)
+    return p.gear<3 and level_of(p,focus[p.role])>=({0,8,14})[p.gear+1]
+end
+local function equip(p,env)
+    local m=env.shop
+    if not m then return end
+    local spare=600+p.thrift*8
+    if p.wear<50 then
+        local fee=price(p,440-10*level_of(p,"repair"),env)
+        if spend(p,m,env.h,"mend",fee,"parts") then
+            p.wear=100
+            train(p,"repair",6)
+        end
+    elseif qualified(p) then
+        local cost=price(p,tiers[p.gear+1],env)
+        if p.cash>=cost+spare and spend(p,m,env.h,"equip",cost,"parts") then
+            p.gear,p.upgrades=p.gear+1,p.upgrades+1
+        end
+    end
+    if p.stock<2+kit(p,"courier") and p.cash>spare and spend(p,m,env.h,"ration",price(p,260,env),"food") then
+        p.stock=p.stock+1
+    end
+end
+local function act(p,all,env,slot)
+    local gap=slot-p.stamp
+    if gap<=0 then return end
+    p.stamp=slot
+    -- Long absences are not evidence of work, danger or arrival.
+    local elapsed=math.min(4,gap)
+    p.food=clamp(p.food-13*elapsed)
+    p.water=clamp(p.water-17*elapsed)
+    p.energy=clamp(p.energy-4*elapsed)
+    local moved=env.post and p.post and p.post~=env.post and env.h-p.arrival<=24 and gap==1
+    if env.post then p.post,p.arrival=env.post,env.h end
+    use_supplies(p,all,env)
+    treat(p,all,env)
+    local risk=env.danger
+    if p.energy<27 or p.wound>=50 or (risk>p.bold+level_of(p,"combat")*2+15 and p.energy<60) then
+        p.energy,p.wound=clamp(p.energy+76),clamp(p.wound-18)
+        p.rested,p.action=p.rested+1,"rest"
+        return
+    end
+    if p.food<25 or p.water<25 then
+        p.food,p.water,p.action=clamp(p.food+42),clamp(p.water+50),"forage"
+        train(p,"field",2)
+        return
+    end
+    if not env.shop or env.busy then p.action="march";return end
+    equip(p,env)
+    local k=p.role
+    if moved then k="courier"
+    elseif k=="courier" then k="guard" end
+    local specialty=focus[k]
+    local base=({guard=340,scout=390,hunter=450,courier=520,medic=380,mechanic=405})[k]
+    if k=="hunter" then base=base+roll(p)*2+15*kit(p,"hunter") end
+    if k=="guard" and risk>0 then base=base+80 end
+    if not accept(p,env.shop,env,k,base,specialty) then
+        if not accept(p,env.shop,env,"salvage",240+roll(p),"field") then
+            p.missed,p.action=p.missed+1,"idle"
+            return
+        end
+    end
+    p.energy=clamp(p.energy-17+kit(p,"scout")+math.floor(level_of(p,"field")/5))
+    p.wear=clamp(p.wear-5+math.min(2,kit(p,"mechanic"))+math.floor(level_of(p,"repair")/6))
+    if risk>0 and roll(p)<math.max(0,math.floor(risk/4)-level_of(p,"combat")-kit(p)*2-kit(p,"guard")*2) then
+        hurt(p,env.h,30)
+    end
+    p.worked=slot
+    for _,q in ipairs(all) do
+        if q~=p and q.squad==p.squad and q.worked==slot and (slot+p.uid+q.uid)%4==0 then
+            bond(p,q,1)
+            bond(q,p,1)
+        end
+    end
+end
+function shift(s,all,env)
+    local slot=math.floor(env.h/6)
+    if #all==0 then return end
+    table.sort(all,function(a,b)return a.uid<b.uid end)
+    local m=env.post and not env.busy and market(s,all[1].side,env.h,env.open)
+    env.shop=m
+    -- Rotate the first customer when stock is limited.
+    for i=1,#all do
+        local p=all[(slot+i-1)%#all+1]
+        if s.members[p.id]==p and p.side==all[1].side then act(p,all,env,slot) end
+    end
+end
+-- Withdrawals affect the native NPC wallet. Commit only confirmed changes.
+function withdraw(p,h,send)
+    local day=math.floor(h/24)
+    local reserve=2200+p.thrift*8
+    if qualified(p) then reserve=math.max(reserve,tiers[p.gear+1]+600+p.thrift*8) end
+    local n=math.min(800,math.floor((p.cash-reserve)/2))
+    if n<=0 or (p.paid_day or -1)>=day or not send(n) then return false end
+    p.cash,p.paid,p.paid_day=p.cash-n,p.paid+n,day
+    memo(p,h,"cashout",-n)
+    return true
+end
+function readiness(all)
+    local total=0
+    for _,p in ipairs(all) do
+        local morale=0
+        for _,ally in ipairs(all) do
+            morale=morale+(p.bonds[ally.uid] or 0)
+        end
+        morale=math.floor(morale/(10*math.max(1,#all-1)))
+        local health=math.min(p.food,p.water,p.energy,100-p.wound)
+        local equipment=p.wear>=35 and p.gear*3 or -8
+        local weapon=p.gun_pct and math.floor((p.gun_pct-60)/6) or 0
+        local armor=p.armor_pct and math.floor(p.armor_pct/20) or 0
+        total=total+clamp(health+equipment+weapon+armor+morale+level_of(p,"combat"))
+    end
+    if #all>0 then return math.floor(total/#all) end
+    return 100
+end

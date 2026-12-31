@@ -36,6 +36,18 @@ local function budget(side)
     end
     return f
 end
+-- Only uncommitted cash can pay personal shifts. The other half of the
+-- daily allocation and reserved player rewards remain available for orders.
+function wage(side,n,h)
+    if type(n)~="number" or n<=0 or n~=math.floor(n) or not lz_faction_profiles.get(side)
+        or h~=now() then return false end
+    local f=budget(side)
+    local day=math.floor(h/24)
+    if f.wage_day~=day then f.wage_day,f.wages=day,0 end
+    if n>f.cash-f.reserve or f.wages+n>math.floor(f.rate/2) then return false end
+    f.cash,f.wages=f.cash-n,f.wages+n
+    return true
+end
 function peace(k,side,other,h)
     local x=state.sites[k]
     return x and (x.until_hour or 0)>h and ((x.a==side and x.b==other) or (x.b==side and x.a==other))

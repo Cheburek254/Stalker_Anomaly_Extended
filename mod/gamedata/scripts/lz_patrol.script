@@ -52,6 +52,8 @@ local function next_smart(board,q)
     local best,score,request
     local now=clock()
     local assigned=lz_dispatch.target(q,from,now)
+    local ready=lz_population and lz_population.ready(q) or 100
+    if not assigned and ready<25 then return end
     for _,path in ipairs(lz_roads.paths) do
         for i,k in ipairs(path) do
             if from==k then
@@ -63,6 +65,7 @@ local function next_smart(board,q)
                         and o:target_precondition(q) then
                         local v=posts[name]
                         local rank,help=priority(v,side,now)
+                        if v and v.hot>now and ready<50 then rank=rank-6 end
                         if q.lz_previous==name then rank=rank-2 end
                         if lz_dispatch.disrupted(name,side,now) then rank=rank-8 end
                         local peace=v and v.owner and lz_dispatch.peace(name,side,v.owner,now)
@@ -96,8 +99,10 @@ local function install()
 end
 local function present(q)
     if not db.actor or not level.present() then return end
+    if not eligible(q) then return end
     local k=reached(q)
-    if not k or not eligible(q) or not lz_roads.access(k,q.player_id) then return end
+    if lz_population then lz_population.visit(q,k) end
+    if not k or not lz_roads.access(k,q.player_id) then return end
     local now=clock()
     local p=posts[k] or {until_hour=0,hot=0}
     posts[k]=p

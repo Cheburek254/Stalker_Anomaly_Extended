@@ -1,0 +1,217 @@
+-- MT owns identities, movement, inventory, combat and death. Never save userdata.
+local s
+local visits,groups,revision={}, {},0
+local function clock() return math.floor(lz_shelter.hour()) end
+local function world()
+    if not s then s=lz_people.new() end
+    return s
+end
+local function signature(se)
+    return se:section_name().."/"..(se:profile_name() or "").."/"..(se:character_name() or "")
+end
+local function active(p)
+    if not p or (IsWarfare and IsWarfare()) then return end
+    local q=alife_object(p.squad)
+    if not q or not lz_patrol.available(q) or q.player_id~=p.side then return end
+    for member in q:squad_members() do
+        if member.id==p.id then
+            local se=member.object or alife_object(member.id)
+            return se and se:alive() and not get_object_story_id(p.id) and signature(se)==p.key
+        end
+    end
+end
+function ready(q)
+    local g=groups[q.id]
+    return g and g.side==q.player_id and g.ready or 100
+end
+local function read_gear(p,o)
+    local gun=o:best_weapon()
+    if gun and not gun:section():match("^wpn_") then gun=nil end
+    local armor=o:item_in_slot(7)
+    p.gun,p.gun_pct=gun and gun:section(),gun and math.floor(gun:condition()*100+.5)
+    p.armor,p.armor_pct=armor and armor:section(),armor and math.floor(armor:condition()*100+.5)
+    return gun
+end
+local function cash(o,n)
+    local before=o:money()
+    if before<0 or before+n>2147483647 then return false end
+    o:give_money(n)
+    local after=o:money()
+    if after==before+n then return true end
+    if after~=before then o:give_money(before-after) end
+    return false
+end
+local function service(p,o,m,h)
+    if o:is_talking() or o:best_enemy() then return end
+    local day=math.floor(h/24)
+    if (p.service_day or -1)>=day then return end
+    p.service_day=day
+    local gun=read_gear(p,o)
+    local fee=720-12*lz_people.level_of(p,"repair")
+    -- Only repair the currently held weapon. No replacement guns or ammo.
+    if gun and p.gun_pct<72 and m.parts>0 and p.cash>=fee+500 then
+        local before=gun:condition()
+        gun:set_condition(math.min(.85,before+.12))
+        if gun:condition()>before then
+            lz_people.spend(p,m,h,"gunfix",fee,"parts")
+            p.xp.repair=math.min(600,p.xp.repair+5)
+            p.gun_pct=math.floor(gun:condition()*100+.5)
+        end
+    end
+    -- A real bandage is distinct from abstract treatment on a shift.
+    if p.cash>=2400 and m.meds>0 and not o:object("bandage") and (p.next_bandage or 0)<=h then
+        local ok,created=pcall(alife_create,"bandage",o,true)
+        if ok and created then
+            lz_people.spend(p,m,h,"bandage",1050,"meds")
+            p.next_bandage=h+72
+        end
+    end
+    lz_people.withdraw(p,h,function(n)return cash(o,n) end)
+end
+local function destination(q,k)
+    if k then return k end
+    if q.current_action~=1 or not SIMBOARD then return end
+    local entry=SIMBOARD.smarts[q.current_target_id]
+    local o=entry and entry.smrt
+    if o and q.position:distance_to(o.position)<=65 then return o:name() end
+end
+function visit(q,k)
+    if not q.squad_members or (IsWarfare and IsWarfare()) then return end
+    local h=clock()
+    local v=visits[q.id]
+    if v and v.h==h and v.online==q.online and v.target==q.current_target_id then return end
+    if not lz_faction_profiles.get(q.player_id) then return end
+    visits[q.id]={h=h,online=q.online,target=q.current_target_id}
+    local w=world()
+    local post=destination(q,k)
+    local r=post and lz_patrol.report(post)
+    local blocked=r and (r.surcharge>=30 or lz_dispatch.disrupted(post,q.player_id,h))
+    local supplied=r and lz_dispatch.supplied(post,q.player_id,h)
+    local env={h=h,post=post,open=supplied or not blocked,markup=supplied and 0 or r and r.surcharge or 0,
+        danger=r and r.hot>0 and 64 or 8,wage=lz_dispatch.wage}
+    if r and r.owner and r.owner~=q.player_id and not lz_dispatch.peace(post,q.player_id,r.owner,h)
+        and relation_registry.community_relation(q.player_id,r.owner)<=-1000 then
+        env.busy,env.open=true,false
+    end
+    local all,online={},{}
+    for member in q:squad_members() do
+        local se=member.object or alife_object(member.id)
+        if se and se:alive() and not get_object_story_id(se.id) then
+            local p=lz_people.enroll(w,se.id,signature(se),se:character_name() or se:section_name(),
+                q.player_id,q.id,se:rank() or 0,h)
+            p.last=h
+            all[#all+1]=p
+            local o=level.object_by_id(se.id)
+            if o and o:alive() then
+                online[p.id]=o
+                read_gear(p,o)
+                if o:best_enemy() then env.busy=true end
+            end
+        end
+    end
+    if #all==0 then groups[q.id]=nil;return end
+    lz_people.shift(w,all,env)
+    if post and env.open and not env.busy then
+        for _,p in ipairs(all) do
+            local o=online[p.id]
+            if o then service(p,o,env.shop,h) end
+        end
+    end
+    groups[q.id]={side=q.player_id,ready=lz_people.readiness(all)}
+end
+local function goodwill(o,n)
+    if n~=0 and o:alive() then o:change_goodwill(n,db.actor) end
+end
+function bargain(o,rank)
+    local p=s and o and s.members[o:id()]
+    if not p or p.trust<20 or not active(p) or o:relation(db.actor)==game_object.enemy then return rank end
+    return math.min(20,rank+(p.trust>=50 and 8 or 4))
+end
+function traded(o,n)
+    local p=s and s.members[o:id()]
+    if n>=500 and active(p) then goodwill(o,lz_people.attitude(p,"trade",clock())) end
+end
+local function hit(o,amount,dir,who)
+    local p=s and o and s.members[o:id()]
+    if not p or not amount or amount<=0 or not active(p) then return end
+    local h=clock()
+    if p.injury~=h then
+        p.injury=h
+        lz_people.hurt(p,h,math.min(65,10+math.floor(amount*100)))
+    end
+    if who and who:id()==db.actor:id() then lz_people.attitude(p,"hit",h) end
+end
+local function died(q,se,killer)
+    if not s or not se or not s.members[se.id] then return end
+    local id=s.members[se.id].squad
+    lz_people.casualty(s,se.id,id,killer and db.actor and killer.id==db.actor:id(),clock())
+    visits[id],groups[id]=nil,nil
+end
+local function removed(se,kind)
+    if not se or not s then return end
+    if kind=="se_stalker" then lz_people.leave(s,se.id)
+    elseif kind=="sim_squad_scripted" then visits[se.id],groups[se.id]=nil,nil end
+end
+local function nearby(p,radius)
+    local a=db.actor
+    local o=level.object_by_id(p.id)
+    if a and a:alive() and o and o:alive() and o:relation(a)~=game_object.enemy
+        and o:position():distance_to(a:position())<=radius and a:see(o) and active(p) then return o end
+end
+-- Explicit PDA refresh only. No off-map contacts or remote wallet inspection.
+function contacts()
+    local out={}
+    if not s then return out end
+    for _,p in pairs(s.members) do
+        if nearby(p,25) then out[#out+1]=p end
+    end
+    table.sort(out,function(a,b)return a.uid<b.uid end)
+    return out
+end
+function friend(p)
+    local name,best=nil,0
+    for _,q in pairs(world().members) do
+        local score=p.bonds[q.uid]
+        if score and score>best and q.squad==p.squad and nearby(q,25) then
+            name,best=q.name,score
+        end
+    end
+    return name,best
+end
+-- Player buys a field ration for a hungry stalker. Stock and money are real
+-- transactions in the personal supply ledger; no item is spawned for the actor.
+function offer(p)
+    if not p or world().members[p.id]~=p or p.trust<0 or p.stock>0 or
+        (p.food>55 and p.water>45) or not nearby(p,4) then return end
+    local m=s.markets[p.side]
+    if level.object_by_id(p.id):best_enemy() then return end
+    local h=clock()
+    if not m or m.food<1 or (p.gift_day or -1)>=math.floor(h/24) then return end
+    return {id=p.id,uid=p.uid,side=p.side,rev=revision,h=h,cost=350}
+end
+function help(ticket)
+    if not ticket or not s then return false,"changed" end
+    local p=s.members[ticket.id]
+    local q=offer(p)
+    if not q or q.rev~=ticket.rev or q.uid~=ticket.uid or q.h~=ticket.h or q.side~=ticket.side
+        or q.cost~=ticket.cost then return false,"changed" end
+    local a=db.actor
+    if a:money()<q.cost then return false,"funds" end
+    if not cash(a,-q.cost) then return false,"changed" end
+    local m=s.markets[p.side]
+    m.till,m.sales,m.food=m.till+q.cost,m.sales+q.cost,m.food-1
+    p.food,p.water=math.min(100,p.food+62),math.min(100,p.water+70)
+    revision=revision+1
+    goodwill(level.object_by_id(p.id),lz_people.attitude(p,"aid",q.h))
+    return true,"pop_done"
+end
+function on_game_start()
+    RegisterScriptCallback("squad_on_npc_death",died)
+    RegisterScriptCallback("server_entity_on_unregister",removed)
+    RegisterScriptCallback("npc_on_hit_callback",hit)
+    RegisterScriptCallback("save_state",function(d) d.lz_people=s and lz_health.clone(s) end)
+    RegisterScriptCallback("load_state",function(d)
+        s=d.lz_people and lz_health.clone(d.lz_people) or nil
+        visits,groups,revision={},{},revision+1
+    end)
+end

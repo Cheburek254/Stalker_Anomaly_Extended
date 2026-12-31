@@ -6,7 +6,9 @@ local function observe(t,cart)
     if npc and db.actor then
         local day=lz_wallet.get_day()
         local delta=db.actor:money()-cart.cash
-        lz_core.settled(t,day,cart,delta,npc:money()-cart.partner_cash)
+        if lz_core.settled(t,day,cart,delta,npc:money()-cart.partner_cash) and lz_population then
+            lz_population.traded(npc,math.abs(delta))
+        end
     end
 end
 local function attach(ui,name,buy)
@@ -37,6 +39,9 @@ local function install()
             local bid=cc.actor_trade and cc.actor_trade.trade_profile
             if bid and bid.mode==1 then
                 local rank=lz_core.charm()
+                if lz_population and self.GetPartner then
+                    rank=lz_population.bargain(self:GetPartner(),rank)
+                end
                 for _,bag in ipairs({"npc_trade","npc_trade_bag"}) do
                     local ask=cc[bag] and cc[bag].trade_profile
                     if ask and ask.mode==2 and ask.cfg and ask.cfg==bid.cfg then

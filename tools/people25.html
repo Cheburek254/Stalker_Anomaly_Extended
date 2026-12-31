@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живая Зона · Дневники сталкеров</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:4vw 22px;background:#101917;color:#eef1df;font:16px/1.5 system-ui;font-variant-numeric:tabular-nums}header{font-weight:650;letter-spacing:.14em;color:#eabb79}h1{font-size:clamp(34px,6vw,64px);letter-spacing:-.04em;margin:.25em 0;line-height:1.04}p,small,label{color:#b6c8bc}
+h2{font-size:22px;margin:14px 0}main,.selects,.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
+.selects{margin:26px 0 16px}article{background:#1b2926;padding:20px;border-radius:10px;border:1px solid #35443f;min-width:0}select{width:100%;margin-top:5px;border:1px solid #52645c;background:#202e2b;color:#eff4e8;font:inherit;padding:10px;border-radius:5px}
+input{width:100%;accent-color:#eabb79;cursor:pointer}b,a{color:#f3c583}strong{font-size:24px;color:#a6e2ce;display:block}.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #31413d}meter{width:45%;height:20px;align-self:center;accent-color:#9ccba7}
+.facts{grid-template-columns:1fr 1fr}.facts small{display:block}svg{display:block;width:100%;margin-top:12px;background:#14201d}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;text-align:right;border-bottom:1px solid #3c504a}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto}footer{margin-top:26px}#job{color:#a6e2ce}#example{color:#eabb79;margin-top:8px}article h2:first-child{margin-top:0}
+@media(min-width:840px){main{grid-template-columns:2fr 3fr}}
+</style>
+<header>ЖИВАЯ ЗОНА　 /　 0.25　 /　 A-LIFE</header>
+<h1>42 дня из жизни сталкера</h1>
+<p>Выбери человека и сравни три варианта его маршрута. С 12-го по 25-й день блокада останавливает привоз товаров и денег покупателей. В боевой обстановке растёт риск ранений и часть смен уходит на оборону.</p>
+<div class="selects">
+<label>Группировка<select id="side"></select></label>
+<label>Сталкер<select id="person"></select></label>
+<label>Сценарий<select id="mode"></select></label>
+</div>
+<main>
+<article><header id="profile"></header><h2 id="role"></h2><div id="traits"></div>
+<h2>Навыки к концу 42-го дня</h2><div id="skills"></div>
+<p id="work"></p></article>
+<article><header id="daytag"></header><h2 id="job"></h2><label>День кампании<input id="day" type="range" min="1" max="42" value="42"></label>
+<div class="facts" id="facts"></div>
+<svg viewBox="0 0 420 122" role="img" aria-label="Остаток полевого счёта по дням" id="plot"></svg>
+<small>Остаток к концу каждого дня. Полоса отмечает период изменения условий.</small>
+<div id="needs"></div><div id="example"></div></article>
+</main>
+<h2>Средние на одного сталкера за 42 дня</h2>
+<div class="scroll"><table><thead><tr><th>Маршрут</th><th>Заработок</th><th>Покупки</th><th>В кошелёк</th><th>Остаток</th><th>Смен</th><th>Помощь</th></tr></thead><tbody id="results"></tbody></table></div>
+<p>В каждом варианте 288 наблюдений. Это 12 группировок по два отряда из четырёх человек, три начальных набора. В карточках выше показан первый набор, 153. Состав и стартовые характеристики одни и те же во всех трёх сценариях.</p>
+<p>Расчёты выполняют игровые скрипты Lua. Маршрут, бои и доступ к кошельку задаёт сценарий. Смертей, физической выдачи бинтов и ремонта настоящего оружия в этой выборке нет. Полевой комплект учитывается отдельно от предметов в инвентаре. «Помощь» показывает, сколько раз сталкер поделился едой или помог с лечением.</p>
+<footer><a href="people25.csv">Таблица всех 864 наблюдений</a>　·　<a href="../docs/people-25.md">Правила симуляции</a></footer>
+<script>
+const data=__DATA__;
+const el=k=>document.getElementById(k), val=k=>el(k).value, label=k=>data.labels[k], rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+function options(id,values){el(id).innerHTML=Object.entries(values).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')}
+options('side',data.sides);options('mode',data.modes);
+function people(){
+ const keep=val('person')||'0';
+ options('person',Object.fromEntries(data.cases.normal[val('side')].map((p,i)=>[i,'№ '+p.id+' · '+label(p.role)])));
+ el('person').value=keep;draw()
+}
+const row=(k,v)=>'<div class="row"><span>'+k+'</span><b>'+v+'</b></div>';
+function draw(){
+ const i=+val('person'),m=val('mode'),p=data.cases[m][val('side')][i],d=+val('day')-1,r=p.days[d];
+ el('profile').textContent='ОТРЯД '+(i<4?'01':'02')+'   /   СТАЛКЕР '+p.id;
+ el('role').textContent=label(p.role);
+ el('traits').innerHTML=['bold','kind','thrift'].map(k=>row(label(k),p[k])).join('');
+ el('skills').innerHTML=['combat','field','aid','repair','trade'].map(k=>row(label(k),p.skills[k]+' / 20')).join('');
+ el('work').textContent='Оплаченных смен за 42 дня — '+p.jobs+'. Отдых — '+p.rested+'. Помощь товарищам — '+p.helped+'.';
+ el('daytag').textContent='ДЕНЬ '+(d+1)+' / 42';
+ el('job').textContent=label(r[9])+' · '+label('kit_'+p.role)+' '+r[8]+' / 3';
+ el('facts').innerHTML=['Полевой счёт','Заработано','Потрачено','В кошелёк'].map((k,j)=>'<div><small>'+k+'</small><strong>'+rub(r[j])+'</strong></div>').join('');
+ const peak=Math.max(1,...p.days.map(a=>a[0])),y=v=>112-102*v/peak;
+ const points=p.days.map((a,j)=>(5+j*10)+','+y(a[0])).join(' ');
+ el('plot').innerHTML=(m==='normal'?'':'<rect x="110" width="140" height="122" fill="#795034" opacity=".46"/>')+'<polyline points="'+points+'" stroke="#8fd3bd" stroke-width="2.5" fill="none"/><circle cx="'+(5+d*10)+'" cy="'+y(r[0])+'" r="4.5" fill="#ffca7e"/>';
+ el('needs').innerHTML=['food','water','energy','wound'].map((k,j)=>row(label(k),r[4+j]+'%')).join('');
+ const diff=r[1]-data.cases.normal[val('side')][i].days[d][1];
+ el('example').textContent=m==='normal'?'Обычный маршрут для сравнения':'Разница в заработке к этому дню   '+(diff>0?'+':'')+rub(diff)
+}
+el('results').innerHTML=Object.entries(data.summary).map(([k,a])=>'<tr>'+[data.modes[k],rub(a.earned),rub(a.spent),rub(a.paid),rub(a.cash),a.jobs,a.helped].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
+el('side').onchange=people;el('mode').onchange=el('person').onchange=el('day').oninput=draw;people()
+</script></html>

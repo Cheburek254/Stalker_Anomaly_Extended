@@ -72,6 +72,7 @@ function UILZHome:Refresh(msg)
     local i=self.index
     local s,r=lz_home.sites[i],lz_home.get(i)
     local here=lz_home.here()
+    if self.contacts then return lz_contacts_pda.draw(self,line,button,msg) end
     if self.vitals then return lz_vitals_pda.draw(self,line,button,msg) end
     if self.modules then return lz_modules_pda.draw(self,line,button,msg) end
     if self.production then return lz_base_pda.draw(self,line,button,msg) end
@@ -93,6 +94,7 @@ function UILZHome:Refresh(msg)
         return
     end
     button(self,11,"vit_tab")
+    button(self,12,"pop_title")
     button(self,13,"roads")
     local hour=lz_shelter.hour()
     line(self,1,i.." / 6     "..tr("title"..i).."     "..tr("day").." "..math.floor(hour/24),true)
@@ -169,6 +171,7 @@ function UILZHome:Action(n)
     local i=self.index
     local r=lz_home.get(i)
     local ok,reason
+    if self.contacts then return lz_contacts_pda.action(self,n) end
     if self.vitals then return lz_vitals_pda.action(self,n) end
     if self.modules then return lz_modules_pda.action(self,n) end
     if self.production then return lz_base_pda.action(self,n) end
@@ -190,6 +193,7 @@ function UILZHome:Action(n)
         elseif n<=2 then self.route=(self.route-1+(n==1 and -1 or 1))%#lz_roads.paths+1 end
         return self:Refresh()
     end
+    if n==12 and not self.pending then self.contacts={index=1};return self:Refresh() end
     if n==11 and not self.pending then self.vitals={};return self:Refresh() end
     if n==13 and not self.pending then self.route=1;return self:Refresh() end
     if n==9 and r and r.owned and not self.pending and lz_home.here()==i then
@@ -221,7 +225,7 @@ function UILZHome:Action(n)
 end
 function get_ui()
     window=window or UILZHome()
-    window.vitals=nil
+    window.vitals,window.contacts=nil,nil
     window.pending,window.production,window.route=nil,nil,nil
     window.point,window.pay_path,window.quote,window.orders,window.modules=nil,nil,nil,nil,nil
     window:Refresh()
