@@ -47,7 +47,8 @@ function draw(w,line,button,msg)
         if lz_health.balanced(t)>0 then
             line(w,5,tr("balanced").." "..lz_health.balanced(t).." "..tr("min"),true)
         else line(w,5,tr("diet")) end
-        line(w,6,show and tr(a.kind) or tr("stable"),true)
+        local leg=show and a.leg and ("    /    "..tr("leg_"..a.leg)) or ""
+        line(w,6,(show and tr(a.kind) or tr("stable"))..leg,true)
         if show then
             line(w,7,tr("until").." "..math.ceil(a.finish-t.now).." "..tr("min"))
             line(w,8,a.care and tr("care") or tr("help_"..a.kind))
@@ -58,11 +59,20 @@ function draw(w,line,button,msg)
         if t.side>t.now then line(w,11,tr("side").." "..math.ceil(t.side-t.now).." "..tr("min")) end
         if x.pending then
             button(w,3);button(w,13);button(w,14,"cancel");button(w,15,"confirm")
-            msg=tr("pay").." "..x.pending.price.." RUB?"
+            local p=x.pending
+            msg=p.room and (tr("spend").." "..tr(p.item).."?    "..p.minutes.." "..tr("min"))
+                or (tr("pay").." "..p.price.." RUB?")
         else
             button(w,4,"vit_skills")
             button(w,5,"vit_exposure")
             if (t.dirty or 0)>t.now then line(w,14,tr("dirty"),true) end
+            x.home=lz_vitals.home_offer()
+            if x.home then
+                local q=x.home
+                line(w,10,tr("clinic").." "..q.level.."     "..tr(q.item).." x "..q.stock,true)
+                line(w,11,tr("until").." "..q.minutes.." "..tr("min"))
+                if q.stock>=1 then button(w,7,"vit_clinic") end
+            end
             x.quote=lz_vitals.offer()
             if x.quote then
                 line(w,12,x.quote.name.."   /   "..x.quote.price.." RUB",true)
@@ -78,7 +88,8 @@ function action(w,n)
     local result
     if x.pending then
         if n==15 then
-            local ok,reason=lz_vitals.pay(x.pending)
+            local pay=x.pending.room and lz_vitals.home_pay or lz_vitals.pay
+            local ok,reason=pay(x.pending)
             result=lz_shelter.tr(reason)
         end
         x.pending=nil
@@ -87,6 +98,7 @@ function action(w,n)
     elseif n==4 then
         if x.index then x.index=nil else x.index=1 end
     elseif n==6 and not x.index then x.pending=x.quote
+    elseif n==7 and not x.index then x.pending=x.home
     elseif x.index and (n==1 or n==2) then
         x.index=(x.index-1+(n==1 and -1 or 1))%#lz_skills.order+1
     end

@@ -59,9 +59,10 @@ local function slept(hours)
     last.rest=(last.rest or 0)+bonus
     last.pos,last.power,last.env=nil,nil,nil
 end
-local function hit(o,amount)
+local function hit(o,amount,direction,who,bone)
     if not amount or amount<=0 or safe() then return end
     state()
+    lz_health.impact(t,amount,bone)
     last.hit=true
 end
 local function wounds(a)
@@ -179,6 +180,28 @@ function pay(q)
     end
     t,revision=after,revision+1
     return true,"vit_done"
+end
+function home_offer()
+    local i=lz_home.here()
+    local s=state()
+    if not i or not s.ill or not db.actor:alive() then return end
+    local item=s.ill.kind=="fallout" and "antirad" or "meds"
+    local level,n,stamp=lz_base.clinic(i,item)
+    local minutes=lz_health.clinic(s,level)
+    if not minutes then return end
+    return {room=i,level=level,stock=n,item=item,minutes=minutes,stamp=stamp,
+        at=s.now,num=s.ill.id,rev=revision}
+end
+function home_pay(tkt)
+    local q=home_offer()
+    if not q or not tkt or q.stock<1 or not tkt.at or q.at<tkt.at or q.at-tkt.at>5 then return false,"changed" end
+    for k,value in pairs(q) do
+        if k~="at" and tkt[k]~=value then return false,"changed" end
+    end
+    local after=lz_health.clone(t)
+    if not lz_health.treat(after,q.level) or not lz_base.clinic(q.room,q.item,q.stamp) then return false,"changed" end
+    t,revision=after,revision+1
+    return true,"vit_treated"
 end
 local function motion(info,o,owner)
     if not o or (owner and owner:id()~=db.actor:id()) then return end

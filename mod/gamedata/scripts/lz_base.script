@@ -150,6 +150,21 @@ function module_info(i,k)
     if lz_home.here()~=i or not lz_shelter.box(i) then return end
     return lz_modules.info(sync(i),i,k)
 end
+-- Only the local, owned facility may supply treatment. Check stock again
+-- at commit so a transferred batch cannot also fund medical care.
+function clinic(i,item,expected)
+    local room=i and lz_home.get(i)
+    if not room or not room.owned or (item~="meds" and item~="antirad") then return end
+    local q=module_info(i,3)
+    if not q or q.level<1 then return end
+    local n=q.bin[item] or 0
+    if expected then
+        if expected~=revision or n<1 then return end
+        q.bin[item]=n-1
+        revision=revision+1
+    end
+    return q.level,n,revision
+end
 function quote(i,k,dest,op)
     local v=view(i,k,(op~="build" and op~="run") and dest or nil)
     if not v then return end

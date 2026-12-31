@@ -1,6 +1,7 @@
 -- Living Zone 0.24. Game minutes, normalized reserves. The engine owns
 -- hunger, thirst and sleep. Never integrate a second set of survival clocks.
 local cases={
+    fracture={delay=0,hours=48,price=4200,drag=24},
     chill={delay=20,hours=12,price=750,drag=10},
     airways={delay=180,hours=36,price=1900,drag=15},
     enteric={delay=120,hours=28,price=1600,drag=14},
@@ -90,6 +91,15 @@ function observe(t,food,water,rest,power,rad,blood,safe)
     if t.tired and t.now-t.tired>=180 then expose(t,"fatigue",.08) end
     if t.hot and t.now-t.hot>=60 then expose(t,"fallout",.06) end
 end
+-- Bone ids follow Anomaly 1.5.3 BoneID. Only confirmed hits can trigger this.
+function impact(t,power,bone)
+    if type(power)~="number" or power<.22 or type(bone)~="number" then return false end
+    local left=bone==3 or bone==4 or bone==5
+    if not left and bone~=7 and bone~=8 and bone~=9 then return false end
+    if not expose(t,"fracture",math.min(.14,power*.18)) then return false end
+    t.ill.leg=left and "left" or "right"
+    return true
+end
 function trauma(t,bleeding)
     local id=math.floor(t.now/90)
     learn(t,"stress",4,id)
@@ -126,6 +136,9 @@ function consume(t,sec,food,water)
         used=t.open~=nil or t.pain>t.now or (t.blood>0 and t.wrapped<=t.now)
         t.open,t.wrapped=nil,t.now+90
         if kind=="kit" then t.pain=t.now end
+        if sec=="survival_kit" or sec=="medkit_army" or sec=="medkit_scientic" then
+            used=care(t,"fracture",16) or used
+        end
     elseif kind=="prevent" then
         t.protected=t.now+1440
     elseif kind=="pain" then
@@ -169,6 +182,24 @@ function doctor(t,rank,price)
     local a=t.ill
     a.doctor,a.care,a.finish=true,true,t.now+60
     t.pain,t.side,t.open=t.now,t.now,nil
+    return true
+end
+function clinic(t,level)
+    local a=t.ill
+    if not level or level<1 or level>3 or level~=math.floor(level) or not a or a.doctor or a.clinic
+        or a.onset>t.now then return end
+    local hours=(a.kind=="fracture" or a.kind=="wound") and 10 or 7
+    local duration=(hours-2*(level-1))*60
+    if a.finish<=t.now+duration then return end
+    return duration,a.kind=="fallout" and "antirad" or "meds"
+end
+function treat(t,level)
+    local duration=clinic(t,level)
+    if not duration then return false end
+    local a=t.ill
+    a.clinic,a.care,a.finish=true,true,t.now+duration
+    t.open,t.pain,t.side=nil,t.now,t.now
+    learn(t,"aid",8,"clinic"..a.id)
     return true
 end
 function walk(t,d,crouch,heavy,sprint)

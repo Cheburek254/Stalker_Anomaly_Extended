@@ -503,4 +503,13 @@
   <string id="st_lz_home_vit_filter"><text>Маска или закрытый костюм уменьшают пыль с учётом износа.</text></string>
   <string id="st_lz_home_vit_clean"><text>Перед едой помогают вода, фляга и чай.</text></string>
   <string id="st_lz_home_vit_safe_rest"><text>Сон от пяти часов в убежище помогает при кашле и пыли.</text></string>
+  <string id="st_lz_home_vit_clinic"><text>Медпункт</text></string>
+  <string id="st_lz_home_vit_fracture"><text>Перелом</text></string>
+  <string id="st_lz_home_vit_leg_left"><text>Левая нога</text></string>
+  <string id="st_lz_home_vit_leg_right"><text>Правая нога</text></string>
+  <string id="st_lz_home_vit_help_fracture"><text>Фиксация из набора выживания, армейской или научной аптечки.</text></string>
+  <string id="st_lz_home_vit_meds"><text>Медикаменты</text></string>
+  <string id="st_lz_home_vit_antirad"><text>Антирад</text></string>
+  <string id="st_lz_home_vit_spend"><text>Потратить 1 ед. со склада</text></string>
+  <string id="st_lz_home_vit_treated"><text>Медпункт начал лечение. Срок указан в состоянии персонажа.</text></string>
 </string_table>
