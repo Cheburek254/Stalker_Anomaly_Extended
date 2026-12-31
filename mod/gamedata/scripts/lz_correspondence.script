@@ -1,0 +1,83 @@
+-- A contact accepts only the contract of the original faction. Never a general ATM.
+local agents={
+    stalker="esc_2_12_stalker_trader",csky="mar_base_owl_stalker_trader",
+    dolg="bar_visitors_barman_stalker_trader",freedom="mil_smart_terrain_7_10_freedom_trader_stalker",
+    ecolog="yan_stalker_sakharov",killer="cit_killers_merc_trader_stalker",
+    army="agr_smart_terrain_1_6_army_trader_stalker",bandit="val_smart_terrain_7_4_bandit_trader_stalker",
+    monolith="pri_monolith_monolith_trader_stalker",renegade="lz_boathouse",
+    greh="red_greh_trader",isg="jup_depo_isg_tech"
+}
+function agent(origin)return agents[origin]end
+function private(origin)
+    return origin=="monolith" or origin=="greh" or origin=="renegade" or origin=="isg"
+end
+function accepts(origin,code)
+    local id=agents[origin]
+    if origin=="renegade" then return code=="RUB" end
+    return id and lz_traders.accepts(id,"cash",code)
+end
+function nearby(origin)
+    local id=agents[origin]
+    local a=db.actor
+    if not id or not a or not a:alive() then return end
+    if origin=="renegade" then
+        local d=lz_lending.distance(origin)
+        if d and d<=10 then return id end
+        return
+    end
+    local _,_,map=lz_debtor.profile(origin)
+    if map~=level.name() then return end
+    local npc=get_story_object(id)
+    if npc and npc:alive() and npc:relation(a)~=game_object.enemy
+        and npc:position():distance_to(a:position())<=4 then return id end
+end
+local notes={
+    stalker={"Печати на двери целы. Отец каждый вечер точит резцы.",
+        "Сняли пломбу. Отец уже выточил первую втулку.",
+        "Квитанцию признали. У нас остался даже старый токарный."},
+    csky={"На берег выбросило ещё один ящик. Ищем номер партии.",
+        "Экипаж вернулся на воду. Поставщик отозвал претензии.",
+        "По журналу нашли приборы. Лодка снова на ходу."},
+    dolg={"Шофёр просил список раненых. Пока его не выдаём.",
+        "Водители расписались за рейс. Все раненые уже в тылу.",
+        "Горючее зачли. Водитель сам вернул ведомость дежурному."},
+    freedom={"Передатчики молчат. Дежурим у приёмника по очереди.",
+        "Расписку сожгли. Вольные стоянки выходят на связь.",
+        "Связного оправдали. Координаты передатчиков у нас."},
+    ecolog={"Установка гудит всю ночь. Пробы держат температуру.",
+        "Подрядчик снял претензии. Отчёт выйдет под вашими именами.",
+        "Журнал приняли. Вернули грант и права на результаты."},
+    killer={"Пока ты в списке, никто не соглашается идти за вещами.",
+        "Брокер снял заказ. Жетоны ребят передали родным.",
+        "Раздел платежей вскрыли. Брокеру закрыли доступ к кассе."},
+    army={"Ревизор запросил вторую ведомость. Тяну время.",
+        "Склад опечатали после сверки. Тебя вычеркнули из акта.",
+        "Рота подтвердила приём. В деле появилась вторая подпись."},
+    bandit={"В общаке считают каждый рубль. Проводник пока молчит.",
+        "Твою строку зачеркнули. За маршрут спросят с другого.",
+        "Двойной сбор нашли. Проводник ушёл с завода живым."},
+    monolith={"У алтаря сменили караул. Твоя ячейка ещё пуста.",
+        "Хранитель принял последний взнос. Дозор отозван.",
+        "Нашли метки соседнего отряда. Твой знак сняли с журнала."},
+    renegade={"Лодочник держит документы в жестяной коробке.",
+        "Бумаги оставили у причала. Лодочник вернул оба паспорта.",
+        "Жетон узнали. Напарник ждёт на другом берегу."},
+    greh={"В штольне зажгли восемь огней. Девятый берегут.",
+        "Резерв восстановлен. Мы зажгли последний светильник.",
+        "Опись сошлась. Все девять огней теперь горят у входа."},
+    isg={"В штабе сверяют телеметрию. Сохрани копию полётного листа.",
+        "Страховщик закрыл дело. Борт списан окончательно.",
+        "Камеру нашли на базе. С тебя сняли и последнюю претензию."}
+}
+function letter(s)
+    local f=s and s.family
+    local list=f and notes[s.origin]
+    if not list then return end
+    local closed=f.paid>=f.total
+    local stage=closed and (f.proof and 3 or 2) or 1
+    local due=lz_credit.arrears(s,"family")
+    local extra=closed and "Расписка погашена." or due>0 and ("Просрочено "..due.." RUB.") or
+        f.proof and "Улику зачли. Сумма уменьшена." or s.evidence and "Копия получена. Подай её на пересмотр." or
+        f.paid>0 and ("Дошло "..f.paid.." RUB.") or "Переводов пока нет."
+    return {text=list[stage],detail=extra,stage=stage,private=private(s.origin),origin=s.origin}
+end

@@ -46,6 +46,12 @@ function send(key)
     local v=sync()
     local m=lz_network.send(get(),v,key)
     if not m then return false end
+    if key=="family" and lz_family then
+        local letter=lz_family.letter()
+        if letter then
+            m.payload,m.detail,m.private,m.origin_side=letter.text,letter.detail,letter.private,letter.origin
+        end
+    end
     lz_network.advance(state,v)
     return true
 end
@@ -63,7 +69,7 @@ function offer(kind,id)
     elseif kind=="courier" and not v.external then
         local m=find(id)
         local r=lz_cashier.nearby()
-        if not m or m.topic=="roads" or m.sent or not r then return end
+        if not m or m.private or m.topic=="roads" or m.sent or not r then return end
         q.fee,q.desk=450,r.id
     else return end
     return q

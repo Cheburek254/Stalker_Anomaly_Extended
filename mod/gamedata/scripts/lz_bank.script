@@ -4,8 +4,10 @@ local trusted={bar_visitors_barman_stalker_trader=true,esc_2_12_stalker_trader=t
 local daily={RUB=40000,USD=250,EUR=200,UAH=180}
 local tills={}
 function accepts(id) return trusted[id] or false end
-function available(id,code,day,open)
-    if not daily[code] or not lz_traders.accepts(id,"desk",code) then return 0 end
+function available(id,code,day,open,origin)
+    local contract=origin and id==lz_correspondence.agent(origin)
+        and (code=="RUB" or lz_correspondence.accepts(origin,code))
+    if not daily[code] or not (contract or lz_traders.accepts(id,"desk",code)) then return 0 end
     local desk=tills[id] or {}
     tills[id]=desk
     local bin=desk[code] or {n=daily[code]*2,day=day}

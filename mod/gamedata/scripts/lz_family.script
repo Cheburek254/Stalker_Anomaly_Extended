@@ -14,7 +14,7 @@ local function advance()
     end
     local h=clock()
     if s.detail then for n in pairs(s.detail) do if n<math.floor(h/168)-4 then s.detail[n]=nil end end end
-    local open=(s.dead or 0)<7 or lz_comms.status().bank
+    local open=(s.dead or 0)<7 or lz_comms.status().bank or (s.family~=nil and not s.closed[lz_correspondence.agent(s.origin)] and lz_correspondence.nearby(s.origin)~=nil)
     if h>s.now or open~=s.open then lz_credit.apply(s,s.next_id,"time",h,open) end
     return s
 end
@@ -68,6 +68,8 @@ local function monitor()
     end
     lz_pursuit.reconcile(s,lz_home.here())
 end
+-- Reading correspondence must never advance a contract or trigger another sync.
+function letter() return lz_correspondence.letter(s) end
 function view()
     if advance() then monitor();return lz_health.clone(s) end
 end
@@ -110,7 +112,13 @@ function offer(op,n,channel,code)
         if lz_core.balance("RUB")+amount>2147483647 then return nil,"excess" end
         return q
     end
-    if channel=="cash" then
+    if channel=="contact" then
+        if op~="family" then return nil,"changed" end
+        if not lz_correspondence.accepts(s.origin,code or "RUB") then return nil,"currency" end
+        q.desk=lz_correspondence.nearby(s.origin)
+        if not q.desk or s.closed[q.desk] then return nil,"agent" end
+        if (not code or code=="RUB") and db.actor:money()<amount then return nil,"funds" end
+    elseif channel=="cash" then
         local desk=lz_cashier.nearby()
         if not desk then return nil,"desk" end
         q.desk=desk.id
@@ -120,7 +128,7 @@ function offer(op,n,channel,code)
         if (not code or code=="RUB") and lz_core.balance("RUB")<amount then return nil,"funds" end
     else return nil,"changed" end
     if code and code~="RUB" then
-        local fx,reason=lz_core.debt_quote(math.floor(s.now/24),channel,q.desk,code,amount)
+        local fx,reason=lz_core.debt_quote(math.floor(s.now/24),channel,q.desk,code,amount,s.origin)
         if not fx then return nil,reason end
         for k,v in pairs(fx) do q[k]=v end
     end

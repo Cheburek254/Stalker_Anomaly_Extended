@@ -123,7 +123,7 @@ function UILZFinance:Refresh(msg)
                 if r.kind=="contract" then
                     local part=({family="Расписка",loan="Платёж по займу",issue="Выдача займа",proof="Переплата",grace="Переговоры"})[r.contract]
                     text="#"..r.id.."   Д"..r.day.."   "..(part or "Договор")..
-                        (r.channel=="bank" and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
+                        (r.channel=="bank" and "    Счёт " or r.channel=="contact" and "    Посредник " or "    Наличные ")..string.format("%+d RUB",r.delta)
                 end
                 if r.kind=="contract" and r.tender then
                     text=text.."    /    -"..w.amount(r.tender,-r.units).."    сдача "..r.change.." RUB"

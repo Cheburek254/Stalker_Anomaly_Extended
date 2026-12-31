@@ -35,13 +35,14 @@ function draw(w,line,button,msg)
         elseif (v.until_hour or 0)>v.h then line(w,12,"Резервное питание до "..moment(v.until_hour)) end
     elseif x.page==2 then
         local topic=lz_network.topics[x.topic]
-        line(w,3,title[topic],true)
-        line(w,4,topic=="roads" and "Местная сеть   /   ответ через час" or
+        local story=topic=="family" and lz_family.letter()
+        line(w,3,story and lz_origins.get(story.origin).title or title[topic],true)
+        line(w,4,story and story.private and "Закрытая сеть   /   ответ через 8 ч" or topic=="roads" and "Местная сеть   /   ответ через час" or
             "Большая земля   /   ответ через "..({family=8,market=2,weather=3})[topic].." ч")
         line(w,6,"Вне зоны связи запись останется в очереди до появления сигнала.")
-        line(w,7,"Если шлюз недоступен, кассир может отправить письмо с курьером.")
+        line(w,7,story and story.private and "Сведения останутся внутри Зоны." or "Если шлюз недоступен, кассир может отправить письмо с курьером.")
         line(w,8,"На каждую тему можно отправить один запрос в день.")
-        line(w,10,"Курьер доставит ответ через 18 ч. Для получения нужна местная сеть.")
+        if not story or not story.private then line(w,10,"Курьер доставит ответ через 18 ч. Для получения нужна местная сеть.") end
         button(w,8,"Тема <");button(w,9,"Тема >");button(w,10,"Отправить")
     else
         local rows=lz_comms.mail()
@@ -49,7 +50,7 @@ function draw(w,line,button,msg)
         x.offset=math.min(x.offset,math.max(0,#rows-1))
         local m=rows[#rows-x.offset]
         if m then
-            line(w,2,"Письмо №"..m.id.."     /     "..title[m.topic],true)
+            line(w,2,"Письмо №"..m.id.."     /     "..(m.origin_side and lz_origins.get(m.origin_side).title or title[m.topic]),true)
             line(w,3,game.translate_string(m.origin).."     /     "..moment(m.at))
             if m.sent then
                 line(w,5,"Передано    "..moment(m.sent).."     /     "..(m.courier and "курьер" or
@@ -57,6 +58,7 @@ function draw(w,line,button,msg)
                 if m.read_at then
                     line(w,7,"Ответ получен    "..moment(m.read_at),true)
                     line(w,9,m.payload or (m.topic=="family" and family[1+(m.id-1)%3]) or "Данные недоступны.")
+                    if m.detail then line(w,10,m.detail) end
                 else line(w,7,"Ожидание ответа с "..moment(m.eta)..". Проверьте связь.") end
             else
                 line(w,5,"Ожидает отправки. Оплата не списывалась.")

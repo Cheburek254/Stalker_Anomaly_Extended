@@ -101,21 +101,21 @@ end
 function advance(s,v)
     for _,m in ipairs(s.mail) do
         if not m.read_at and v.h>=m.at then
-            if m.topic=="roads" and not m.sent and v.zone then
-                m.sent,m.eta=v.h,v.h+1
-            elseif not m.sent and v.external then
+            if (m.topic=="roads" or m.private) and not m.sent and v.zone then
+                m.sent,m.eta=v.h,v.h+(m.private and 8 or 1)
+            elseif not m.sent and not m.private and v.external then
                 m.sent=v.h
                 m.eta=v.h+({family=8,market=2,weather=3})[m.topic]
                 m.gateway=v.path[#v.path]
             end
-            if m.eta and v.h>=m.eta and (v.external or ((m.courier or m.topic=="roads") and v.zone)) then
+            if m.eta and v.h>=m.eta and ((v.external and not m.private) or ((m.private or m.courier or m.topic=="roads") and v.zone)) then
                 m.read_at=v.h
             end
         end
     end
 end
 function courier(m,v)
-    if not m or m.topic=="roads" or m.sent or m.at>v.h or v.external then return false end
+    if not m or m.private or m.topic=="roads" or m.sent or m.at>v.h or v.external then return false end
     m.courier,m.sent,m.eta=true,v.h,v.h+18
     return true
 end

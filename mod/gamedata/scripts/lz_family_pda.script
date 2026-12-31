@@ -1,4 +1,4 @@
-local messages={currency="В этой кассе не принимают выбранную валюту.",change="В кассе не хватает рублей для сдачи.",
+local messages={agent="Подойдите к посреднику или тайнику своей группировки.",currency="В этой кассе не принимают выбранную валюту.",change="В кассе не хватает рублей для сдачи.",
     scanned="Копия записана в КПК.",revised="Расписка пересмотрена. Переплата возвращена на счёт.",
     issued="Кредит зачислен на счёт.",limit="Выберите сумму в пределах лимита.",
     far="Для записи подойдите к точке.",origin="Группировка пока не определена.",changed="Условия изменились. Обновите предложение.",
@@ -22,8 +22,15 @@ local function story(w,line,button,s,x,p)
     elseif not f then line(w,8,"Выбран свободный режим. Семейных обязательств нет.")
     else
         line(w,8,"Внесено    "..f.paid.." RUB     /     Осталось    "..(f.total-f.paid).." RUB")
-        line(w,9,"Взыскатели    "..p.hunters)
-        for i,v in ipairs(p.proof) do line(w,i+9,v) end
+        if f.paid>=f.total then
+            local letter=lz_correspondence.letter(s)
+            line(w,9,"Расписка погашена. Ответ можно запросить в разделе связи.",true)
+            line(w,10,letter.text)
+            if not f.proof then line(w,11,"Ещё можно предъявить улику и вернуть переплату.") end
+        else
+            line(w,9,"Взыскатели    "..p.hunters)
+            for i,v in ipairs(p.proof) do line(w,i+9,v) end
+        end
         button(w,5,"Платежи")
     end
 end
@@ -45,8 +52,10 @@ local function payments(w,line,button,s,x)
     line(w,6,"К оплате сейчас    "..lz_credit.arrears(s,"family").." RUB",true)
     local code=x.foreign and f.tender or "RUB"
     if f.tender and f.tender~="RUB" then button(w,9,"Валюта") end
+    local name=lz_origins.get(s.origin).channel
+    line(w,12,"Посредник    "..name.."    /    "..(s.origin=="renegade" and "радиус 10 м" or "радиус 4 м"))
     local available=x.channel=="bank" and lz_core.balance(code) or lz_core.cash(code)
-    line(w,7,"Источник    "..(x.channel=="bank" and "счёт" or "наличные").."   /    Доступно    "..lz_wallet.amount(code,available))
+    line(w,7,"Источник    "..(x.channel=="bank" and "счёт" or x.channel=="contact" and "посредник" or "касса").."   /    Доступно    "..lz_wallet.amount(code,available))
     local q,why=lz_family.offer("family",x.n,x.channel,code)
     if code~="RUB" then
         local rate=lz_wallet.lot_value(code,math.floor(s.now/24))
@@ -97,7 +106,9 @@ function action(w,n)
         elseif n==6 then x.week=math.min(4,x.week+1)
         elseif n==7 then x.week=math.max(0,x.week-1) end
     elseif x.page==3 and n==9 then x.page,x.week=6,0
-    elseif n==5 then x.page=x.page==1 and 2 or 1
+    elseif n==5 then
+        if x.channel=="contact" then x.channel="bank" end
+        x.page=x.page==1 and 2 or 1
     elseif x.page==1 and n==10 then x.page,x.offset=5,0
     elseif x.page==5 and n==6 then x.case=x.case=="loan" and "family" or "loan"
     elseif x.page==5 and n==7 then
@@ -108,6 +119,9 @@ function action(w,n)
     elseif x.page==1 and (n==6 or n==7) then x.pending=lz_family.offer(n==6 and "start" or "free")
     elseif n==6 or n==7 then x.n=(x.n-1+(n==6 and -1 or 1))%6+1
     elseif x.page==2 and n==9 then x.foreign=not x.foreign
+    elseif x.page==2 and n==8 then
+        x.channel=({bank="cash",cash="contact",contact="bank"})[x.channel]
+        if x.channel=="contact" and not lz_correspondence.accepts(lz_family.view().origin,"RUB") then x.foreign=true end
     elseif n==8 then x.channel=x.channel=="bank" and "cash" or "bank"
     elseif n==10 then x.pending=x.offer end
     w:Refresh(msg)
