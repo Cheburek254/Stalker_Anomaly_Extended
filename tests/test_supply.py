@@ -231,7 +231,7 @@ class ActualData(unittest.TestCase):
 
     def test_faction_registry_and_budget(self):
         script=scenarios.SCRIPTS/'lz_debtor.script'
-        self.assertEqual(script.read_bytes().replace(b'\\r\\n',b'\\n'),scenarios.render_lua(self.rows))
+        self.assertEqual(script.read_bytes().replace(b'\r\n',b'\n'),scenarios.render_lua(self.rows))
         starts=economy.parse(Path(GAME)/'configs/plugins/new_game_start_locations.ltx')
         self.assertEqual({r['id']+'_start_locations' for r in self.rows},
                          {k for k in starts if k.endswith('_start_locations') and not k.startswith('zombied')})
