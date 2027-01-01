@@ -8,6 +8,7 @@ import release35 as release
 from summary_report import OUT
 
 GROUPS={
+'Полевой тест':{'playtest':'Карточка ошибки и инструкция','analysis35':'Последний разбор журнала','pda':'Макет КПК','downloads':'Пакеты для тестирования'},
 'Сборка':{'map':'Карта разработки','wiring35':'Связи скриптов','startup35':'Загрузка и вкладки MT','addons35':'Дополнения и источники','profile35':'Файлы в профиле MO2','engine35':'Процессор и MT','routes35':'Расчёт маршрутов','compat31':'Совместимость'},
 'Деньги':{'tender35':'Валюты торговцев','stock35':'Запасы и наценки','debtfx35':'Курсы для платежей','special27':'Тихий и Шустрый','parcel35':'Доставка в убежище','cargo28':'Перевозка трофеев','supplier35':'Импорт и рынок'},
 'Сюжет':{'release35':'Кампания из ZIP','burden35':'Нагрузка долга','letters35':'Посредники','family32':'Условия старта','lending33':'Улики и кредит','pursuit34':'Коллекторы','network26':'Покрытие КПК'},
@@ -44,7 +45,11 @@ def main():
     if opt.profile:
         p=json.loads((OUT/'profile35.json').read_text('utf8'))
         mode='включён' if p['enabled'] else 'отключён'
-        message=f"В профиле «{p['selected']}» мод {mode}. Версия на диске {p['version'] or 'не определена'}. Обновление не устанавливалось."
+        message=f"В профиле «{p['selected']}» мод {mode}. Версия на диске {p['version'] or 'не определена'}. Диагностика {'включена, файл проверен' if p.get('diagnostics') else 'не подтверждена'}. Пересечений файлов — {p['conflicts']}."
+    for name in ('playtest','pda','downloads'):
+        src=Path(__file__).parent.parent/'docs'/(name+'.html')
+        if src.is_file():
+            (OUT/src.name).write_bytes(src.read_bytes())
     groups=[]
     for group,entries in GROUPS.items():
         links=[]

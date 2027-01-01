@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Живая Зона · полевой журнал</title>
+<style>
+*{box-sizing:border-box}body{max-width:980px;margin:32px auto;padding:0 20px 72px;background:#131918;color:#dce4d9;font:16px/1.5 system-ui}h1{font-size:clamp(28px,5vw,46px);margin:10px 0}h2{font-size:20px;margin-top:30px}small,a,b,output{color:#eab96d}fieldset,aside{border:1px solid #48564e;background:#202927;padding:18px;border-radius:8px;margin:15px 0}legend{padding:0 8px;color:#edc586}fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}input,textarea,select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #55645b;color:#edf2ed;background:#111a19;border-radius:4px;font:inherit}textarea{min-height:100px;resize:vertical}.wide{grid-column:1/-1}button{border:none;background:#d9aa62;color:#171c1a;font:700 15px system-ui;padding:13px 20px;margin:8px 8px 4px 0;cursor:pointer;border-radius:4px}button+button{background:#374740;color:#e3e9df}code{overflow-wrap:anywhere}button:focus,a:focus{outline:2px solid white}ol{padding-left:22px}li{margin:8px 0}
+</style>
+<small>ЖИВАЯ ЗОНА　/　0.35.8　/　ПОЛЕВАЯ ПРОВЕРКА</small>
+<h1>Журнал прохождения</h1>
+<aside><ol><li>В MO2 выбери <b>Living Zone</b>. Проверь две галочки Living Zone и Living Zone Diagnostics. Начни новую игру в DX11.</li>
+<li>В игровом мире нажми <b>F10</b>. Должна появиться надпись LZ TEST #1. При проблеме нажми ещё раз и запиши номер. При вылете без метки достаточно последнего действия.</li>
+<li>После выхода или вылета <b>до следующего запуска</b> открой <code>LivingZone\tools\Analyze-LZ.cmd</code>. Сохрани копии <code>build\analysis35.*</code> и исходного xray*.log под именем прогона. Повторный анализ обновляет отчёт.</li>
+<li>Запиши номер строки L из разбора. Скачай заполненный отчёт. Перед передачей проверь фрагменты на личные данные.</li></ol></aside>
+<form id="journal"></form>
+<button id="save">Скачать отчёт .md</button><button id="more">Добавить ошибку</button><button id="clear">Очистить черновик</button>
+<p><output id="status"></output></p>
+<script>
+const $=id=>document.getElementById(id),form=$('journal'),key='lz358-field-v1'
+let data={},cards=0
+try{data=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+function persist(){
+ const fields=[...form.querySelectorAll('input,textarea,select')]
+ try{localStorage.setItem(key,JSON.stringify({cards,values:fields.map(el=>el.value)}));$('status').textContent='Черновик сохранён в этом браузере. Для передачи скачай файл.'}
+ catch{$('status').textContent='Хранение отключено. Скачай файл перед закрытием.'}
+}
+function block(title,fields){
+ const wrap=document.createElement('fieldset'),heading=document.createElement('legend')
+ heading.textContent=title;wrap.append(heading)
+ for(const [name,def='',type='input'] of fields){
+  const label=document.createElement('label'),el=document.createElement(type)
+  label.textContent=name;el.dataset.name=name
+  if(type==='select'){for(const v of def)el.add(new Option(v,v))}
+  else{el.value=def;if(type==='textarea')label.className='wide'}
+  label.append(el);wrap.append(label)
+ }
+ form.append(wrap)
+}
+function card(){
+ block('Ошибка '+(++cards),[['Название'],['Приоритет',['Не определён','P0 · вылет или блокировка','P1 · нарушение механики','P2 · неудобство или сигнал'],'select'],['Метка F10 / сеанс / загрузка / L…'],['Сохранение до ошибки'],['Карта, ориентир, день, час, связь'],['NPC, предмет, состояние'],['Предусловия и шаги','','textarea'],['Ожидал'],['Получилось'],['Повторы / попытки, после загрузки и без логера'],['Приложения и временное решение'],['Строки отчёта и остатки до и после','','textarea']])
+}
+block('Условия',[['Дата и номер прогона',new Date().toLocaleDateString('ru')],['Сборка','Anomaly 1.5.3 RU / MT / DX11 / 0.35.8'],['Профиль и дополнения','Living Zone + Living Zone Diagnostics'],['Фракция, история и сложность'],['Разрешение, настройки, питание'],['Игровые дни, часы за ПК, вылеты']])
+block('Экономика и баланс',[['День / заказы и минуты / выручка по источникам / расходы / база / остаток долга / наличные и счёт по валютам','1  | \n7  | \n21 | \n42 | ','textarea'],['Связь, доставка, цены, контроль дорог, медпомощь и другие наблюдения','','textarea'],['Что проверено, что ещё осталось','','textarea']])
+for(let i=0;i<Math.min(100,Math.max(1,Number(data.cards)||1));i++)card()
+const all=el=>[...el.querySelectorAll('input,textarea,select')]
+all(form).forEach((el,i)=>{if(typeof data.values?.[i]==='string')el.value=data.values[i]})
+function report(){return ['# Живая Зона 0.35.8 · полевой отчёт',...[...form.children].map(g=>'\n## '+g.firstChild.textContent+'\n\n'+all(g).map(e=>'**'+e.dataset.name+'**\n\n'+(e.value||'—')).join('\n\n'))].join('\n')}
+form.oninput=persist
+form.onsubmit=e=>e.preventDefault()
+$('more').onclick=()=>{card();persist();form.lastChild.scrollIntoView()}
+$('clear').onclick=()=>{if(confirm('Удалить локальный черновик?')){try{localStorage.removeItem(key)}catch{}location.reload()}}
+$('save').onclick=()=>{const a=document.createElement('a');a.download='LZ-0358-'+Date.now()+'.md';a.href=URL.createObjectURL(new Blob([report()],{type:'text/markdown;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+</script></html>

@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT/'tools'
-NODE = ('orders','wardrobe','ballistics','campaign','front','strategy','people')
+NODE = ('orders','wardrobe','ballistics','campaign','front','strategy','people','field')
 
 
 def main():

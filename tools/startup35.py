@@ -62,8 +62,11 @@ return events,calls
 """
 
 
-def check(mt):
+def check(mt,diagnostics=False):
     code=release.scripts(release.verify(release.ARCHIVE))
+    if diagnostics:
+        import diagnostics35
+        code[diagnostics35.SRC.stem]=diagnostics35.package()
     axr=(mt/'scripts/axr_main.script').read_bytes()
     start=re.search(rb'^function on_game_start\(\).*?^end\b',axr,re.S|re.M)[0]
     tabs=(mt/'scripts/pda_dynamic_tabs.script').read_bytes()
@@ -83,6 +86,8 @@ def check(mt):
         vm.execute((release.TOOLS/'sandbox35.lua').read_bytes())
         vm.execute(SURFACE)
         g=vm.globals()
+        if diagnostics:
+            vm.execute('lines={};printf=function(s) table.insert(lines,s) end;time_global=function()return 100 end')
         g.names=vm.table_from(names)
         g.load_module('pda_dynamic_tabs',tabs)
         for k in names:
@@ -90,6 +95,10 @@ def check(mt):
         g.load_module('axr_main',start)
         g.axr_main.on_game_start()
         events,calls=vm.execute(CHECK)
+        if diagnostics:
+            vm.execute("""local log=table.concat(lines,"|")
+                assert(log:find("event=hooks") and not log:find("observer_error") and
+                       not log:find("event=unavailable"),log)""")
         hooks={key:len(value) for key,value in g.hooks.items()}
         if hooks.keys()-declared:
             raise ValueError(f'Unsupported MT events: {sorted(hooks.keys()-declared)}')
@@ -106,6 +115,8 @@ if __name__=='__main__':
     parser.add_argument('mt',type=Path)
     opt=parser.parse_args()
     rows=check(opt.mt)
+    observed=check(opt.mt,True)
+    print("Observer MT load orders",len(observed),observed[0])
     write('startup35','Регистрация в скриптах MT',
           'Проверили прямой, обратный и десять перемешанных порядков загрузки скриптов из ZIP. Использованы функции из локальных axr_main и pda_dynamic_tabs.',
           ['Прогон','Файлы','События','Подписки','Вкладки','Штатные вкладки доступны'],rows,

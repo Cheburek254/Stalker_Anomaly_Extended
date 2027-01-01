@@ -54,6 +54,20 @@ def boot(code, task, side, seed, dump=None):
     vm = LuaRuntime(encoding='cp1251')
     vm.execute((TOOLS/'sandbox35.lua').read_bytes())
     vm.execute(task)
+    observed='zzz_lz_diagnostics' in code
+    if observed:
+        vm.execute("""
+        tick=0
+        time_global=function()return tick end
+        device=function()return {is_paused=function()return false end} end
+        log_errors=0
+        log_receipts=0
+        printf=function(s)
+            if s:find("event=observer_error") or s:find("event=missing") or
+               s:find("event=unavailable") or s:find("event=rollback") then log_errors=log_errors+1;last_error=s end
+            if s:find("event=receipt") then log_receipts=log_receipts+1 end
+        end
+        """)
     g = vm.globals()
     for name in sorted(code):
         g.load_module(name, code[name])
@@ -62,6 +76,18 @@ def boot(code, task, side, seed, dump=None):
         if fn:
             fn()
     g.boot(side, seed, None if dump is None else vm.table_from(dump, recursive=True))
+    if observed:
+        vm.execute("""
+        local function last(k) hooks[k][#hooks[k]]() end
+        last("actor_on_first_update")
+        local original=step
+        step=function(...)
+            original(...)
+            tick=tick+800
+            last("actor_on_update")
+            assert(log_errors==0 and log_receipts>0,last_error or "no observed receipts")
+        end
+        """)
     return vm
 
 
@@ -100,9 +126,14 @@ def compare(code, game):
 def main():
     data = verify(ARCHIVE)
     rows = compare(scripts(data), Path(os.environ['LZ_GAME']))
+    import diagnostics35
+    observed=scripts(data)
+    observed[diagnostics35.SRC.stem]=diagnostics35.package()
+    assert rows==compare(observed,Path(os.environ['LZ_GAME'])), 'Observer affected playthrough'
+    print('Matched 96 instrumented runs')
     manifest = write_manifest(ARCHIVE, data)
     write('release35', 'Проверка сборки '+VERSION,
-          f"{len(data)} файлов внутри архива. Для каждой строки сравнили два прохождения по 42 дня. Одно шло непрерывно, другое продолжалось после переноса сохранения на 21-й день в новую среду LuaJIT. Итоги совпали.",
+          f"{len(data)} файлов внутри архива. Для каждой строки сравнили два прохождения по 42 дня. Одно шло непрерывно, другое продолжалось после переноса сохранения на 21-й день в новую среду LuaJIT. Итоги совпали. Повтор с включённым логером дал те же показатели во всех 96 прогонах.",
           ['Старт', 'Темп', 'Задержка', 'Задания', 'Внесено', 'Долг', 'Остаток', 'Дефицит', 'Письма', 'Дни поиска'], rows,
           'Игра и MO2 не запускались. Карта, инвентарь, касса и доступ к дому имитируются. Размеры наград взяты из локальных конфигов. Заложены расходы 9 500 ₽ в день, заём, водосборник и один дополнительный груз. Дефицит показывает расходы, на которые не хватило наличных. При задержке взносы начинаются с 15-го дня. Дни поиска включают действующие заказы без назначенной группы.')
     print('Verified', len(rows)*2, 'runs,', manifest['sha256'])

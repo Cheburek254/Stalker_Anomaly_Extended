@@ -1,0 +1,234 @@
+-- Living Zone 0.35.8 optional observer. No save keys, files or game ticks of its own.
+local seq,epoch,mark,call=0,0,0,0
+local live,last,scan,sample,stall=false,0,0,0,0
+local next_id,area=nil,"-"
+local counts,errors={},{}
+local function only(x)
+    local k=type(x)
+    if k=="boolean" then return x and "1" or "0" end
+    if k=="number" then return tostring(x) end
+    if k=="string" then return (x:sub(1,72):gsub("[^%w_%.%-]","_")) end
+    return "-"
+end
+local function emit(kind,data)
+    seq=seq+1
+    local out={"[LZTEST] v=1 seq="..seq,"load="..epoch,"ms="..time_global(),"map="..only(area),"event="..kind}
+    for k,v in pairs(data or {}) do out[#out+1]=k.."="..only(v) end
+    printf(table.concat(out," "))
+end
+local function guarded(name,fn,...)
+    local ok=pcall(fn,...)
+    if not ok and not errors[name] then
+        errors[name]=true
+        pcall(emit,"observer_error",{at=name})
+    end
+end
+local function register(name,fn)
+    RegisterScriptCallback(name,function(...) guarded(name,fn,...) end)
+end
+local function count(name)
+    counts[name]=(counts[name] or 0)+1
+    return counts[name]
+end
+local function flush()
+    if next(counts) then emit("counts",counts); counts={} end
+end
+local function receipts()
+    local id=lz_core.ticket().id
+    if not next_id then next_id=id; return end
+    if next_id==id then return end
+    if id<next_id then emit("rollback",{expected=next_id,actual=id}) end
+    local rows=lz_core.journal().receipts
+    for _,r in ipairs(rows) do
+        if r.id>=next_id then
+            if r.id~=next_id then emit("missing",{expected=next_id,actual=r.id}) end
+            emit("receipt",{id=r.id,day=r.day,kind=r.kind,qty=r.count,delta=r.delta,npc=r.npc,
+                channel=r.channel,tender=r.tender,fee=r.fee,units=r.units,change=r.change,ref=r.reference,manifest=r.manifest,outcome=r.outcome,sale=r.sale})
+            next_id=r.id+1
+        end
+    end
+    if id>next_id then emit("missing",{expected=next_id,actual=id}) end
+    next_id=id
+end
+local function snapshot()
+    if not live or not db.actor then return end
+    area=level.name()
+    local row={hp=db.actor.health,rad=db.actor.radiation,food=db.actor.satiety,
+        hour=math.floor(lz_shelter.hour()*100)/100,next=lz_core.ticket().id}
+    for _,code in ipairs({"RUB","USD","EUR","UAH","BTC","ETH"}) do
+        row["bank_"..code]=lz_core.balance(code)
+        if code~="BTC" and code~="ETH" then row["cash_"..code]=lz_core.cash(code) end
+    end
+    emit("state",row)
+end
+local function checkpoint()
+    if live then guarded("ledger",receipts) end
+    flush()
+    guarded("state",snapshot)
+end
+local function update()
+    if not live then return end
+    local now=time_global()
+    local dt=now-last
+    last=now
+    if dt<0 then scan=now; sample=now; stall=now+5000 end
+    if dt>300 and dt<5000 and now>stall and not device():is_paused() then
+        stall=now+5000
+        emit("delay",{dt=dt})
+    end
+    if now>=scan then scan=now+500; guarded("ledger",receipts) end
+    if now>=sample then sample=now+15000; checkpoint() end
+end
+local ops={
+    base="confirm",bench="configure remove",family="confirm record cost",cashier="confirm",
+    clothing="toggle",comms="confirm send",depot="command",dispatch="command casualty",
+    enterprise="command",home="start purchase",home_shop="command",industry="command",
+    population="help traded",jobs="accept collect",patrol="order assign",ruck="command",shelter="purchase",
+    shipments="sign collect",special="confirm",vitals="pay home_pay",wallet="settle",
+    core="transfer exchange native_payment order_fittings collect_fittings",
+    pda="UILZFinance.Action",armory="UILZArmory.Action",home_pda="UILZHome.Action"
+}
+local function before(op,id,a,b,c)
+    local row={op=op,call=id}
+    if type(a)=="table" then
+        row.action=rawget(a,"op") or rawget(a,"action")
+        row.page=rawget(a,"page") or rawget(a,"index")
+        row.n=rawget(a,"n")
+        row.code=rawget(a,"code")
+    elseif type(a)=="number" or type(a)=="string" then row.action=a end
+    row.arg=b; row.extra=c
+    emit("begin",row)
+end
+local function after(op,id,ok,why)
+    local result=ok==false and "deny" or ok==nil and "return" or "ok"
+    emit("end",{op=op,call=id,result=result,reason=ok==false and why or nil,
+        cash=live and db.actor and db.actor:money() or nil})
+    if live and op:sub(1,5)=="core." then receipts() end
+end
+local function finish(op,id,...)
+    guarded("after",after,op,id,...)
+    return ...
+end
+local signal
+local function network(v)
+    if type(v)~="table" then return end
+    local tag=only(v.zone)..only(v.bank)..only(v.external)
+    if signal==tag then return end
+    signal=tag
+    emit("network",{zone=v.zone,bank=v.bank,external=v.external})
+end
+local function observe_status(...)
+    guarded("network",network,...)
+    return ...
+end
+local function wrap(module,key,op)
+    local fn=module[key]
+    if type(fn)~="function" then return false end
+    module[key]=function(...)
+        call=call+1
+        local id=call
+        guarded("before",before,op,id,...)
+        -- Deliberately keep game exceptions and multiple/nil returns unchanged.
+        return finish(op,id,fn(...))
+    end
+    return true
+end
+local function install()
+    local comms=_G.lz_comms
+    if comms and type(comms.status)=="function" then
+        local status=comms.status
+        comms.status=function(...) return observe_status(status(...)) end
+    end
+    local n=0
+    for k,list in pairs(ops) do
+        local m=_G["lz_"..k]
+        for field in list:gmatch("%S+") do
+            local class,key=field:match("^(%w+)%.(%w+)$")
+            local owner=class and ((m and m[class]) or _G[class]) or m
+            local op=k.."."..(key or field)
+            local success,done=pcall(wrap,owner,key or field,op)
+            if success and done then n=n+1 else emit("unavailable",{op=op}) end
+        end
+    end
+    emit("hooks",{total=n})
+end
+local function item_event(name)
+    return function(obj,b,c)
+        if count(name)<=12 then
+            emit(name,{section=obj and obj:section(),arg=b,value=c})
+        end
+    end
+end
+local function simple(name)
+    return function(a,b) emit(name,{arg=a,value=b}) end
+end
+local function kill(name)
+    return function(obj,killer)
+        if killer and db.actor and killer:id()==db.actor:id() then item_event(name)(obj)
+        else count("world_"..name) end
+    end
+end
+local function size(t)
+    local n=0
+    for _ in pairs(t or {}) do n=n+1 end
+    return n
+end
+local function loaded(d)
+    if not d then return end
+    local v,s=d.lz_vitals or {},d.lz_credit or {}
+    local family=s.family or {}
+    emit("world",{roads=size(d.lz_roads),people=size(d.lz_people and d.lz_people.members),
+        homes=size(d.lz_homes and d.lz_homes.entries),mail=size(d.lz_network and d.lz_network.mail),
+        choice=s.choice,origin=s.origin,jobs=s.jobs,debt=family.total,paid=family.paid,
+        food=v.food,water=v.water,rest=v.rest,pain=v.pain,blood=v.blood})
+end
+local started=false
+function on_game_start()
+    if started then return end
+    started=true
+    guarded("boot",emit,"boot",{build="0.35.8",key="F10"})
+    register("load_state",function(data)
+        flush()
+        epoch=epoch+1
+        signal=nil
+        live=false
+        area="-"
+        local saved=data and data.living_zone
+        next_id=saved and saved.next_id or 1
+        emit("load",{schema=saved and saved.schema or 0,next=next_id})
+        loaded(data)
+    end)
+    register("actor_on_first_update",function()
+        last=time_global(); sample=last+15000; scan=last+500; stall=last+5000
+        area=level.name(); live=true
+        emit("ready")
+        checkpoint()
+    end)
+    register("actor_on_update",update)
+    register("on_key_press",function(key)
+        if not live or not DIK_keys or not DIK_keys.DIK_F10 or key~=DIK_keys.DIK_F10 then return end
+        mark=mark+1
+        emit("mark",{id=mark})
+        checkpoint()
+        if actor_menu and actor_menu.set_msg then actor_menu.set_msg(1,"LZ TEST #"..mark,3) end
+    end)
+    register("save_state",function() checkpoint();emit("save") end)
+    register("actor_on_net_destroy",function() live=false;flush();emit("leave") end)
+    register("on_before_level_changing",function() checkpoint();emit("travel") end)
+    register("actor_on_before_death",function() checkpoint();emit("dying") end)
+    register("actor_on_sleep",simple("sleep"))
+    register("ActorMenu_on_mode_changed",simple("menu"))
+    register("ActorMenu_on_trade_started",simple("trade_open"))
+    register("ActorMenu_on_trade_closed",function() checkpoint();emit("trade_close") end)
+    register("actor_on_weapon_fired",function() count("shots") end)
+    register("actor_on_hit_callback",function(_,power,_,attacker,bone)
+        if count("hits")<=8 then emit("hit",{power=power,source=attacker and attacker:section(),bone=bone}) end
+    end)
+    register("npc_on_death_callback",kill("stalker"))
+    register("monster_on_death_callback",kill("mutant"))
+    for _,name in ipairs({"weapon_reload","weapon_jammed","item_take","item_drop",
+        "item_use","item_put_in_box","item_take_from_box","trade"}) do
+        register("actor_on_"..name,item_event(name))
+    end
+    guarded("install",install)
+end

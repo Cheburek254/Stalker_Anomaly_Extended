@@ -2,6 +2,8 @@
 
 Локальный проект под русскую Anomaly 1.5.3 и многопоточный xray-monolith. Новая игра. Целевая сборка и совместимость дополнений ещё проверяются.
 
+- [Диагностика тестового профиля](docs/diagnostics-35.md) · [Форма отчёта](docs/playtest.html) · [Шаблон Markdown](docs/test-report.md)
+- [Эскиз КПК](docs/pda.html) · [План моделей и механик](docs/pda-design.md) · [Пакеты тестирования](docs/downloads.html)
 - [Сводка сборки и лист прохождения](build/index.html) · [Карта кода](build/map.html) · [Подготовка профиля](docs/readiness.md)
 - [Подбор дополнений и порядок проверки](docs/addons-35.md) · [Интерактивный список](build/addons35.html)
 - [Многопоточность и инструменты](docs/engine.md) · [Тест на ноутбуке](build/engine35.html)

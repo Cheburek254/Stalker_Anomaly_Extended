@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>КПК · прототип интерфейса</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:clamp(6px,3vw,40px);background:radial-gradient(ellipse at 30% 4%,#354337,#141913 60%,#0d0f0d);font:16px/1.5 "Segoe UI",sans-serif;color:#c5ccad}main{width:min(100%,960px)}header,footer,.row,nav,.top,.status{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,footer{margin:16px 3%;font-size:14px;color:#b1b8a5}header{font-weight:bold;letter-spacing:2px;text-transform:uppercase}button{cursor:pointer;background:#222d25;color:#cad3b6;padding:10px 15px;border:1px solid #536456;box-shadow:inset 0 1px #ffffff18;font:inherit}button:hover,button:focus-visible,button[aria-pressed=true]{color:#ffca76;border-color:#bc8e52;background:#3c3724}button:disabled{opacity:.55;cursor:default}.shell{position:relative;padding:clamp(18px,4vw,47px);border:4px solid #161916;border-radius:38px;box-shadow:0 20px 36px #000b,inset 0 2px 6px #b0ab87,inset 0 -7px 8px #111,0 0 0 3px #363933;background:linear-gradient(110deg,#5b5c4d,#292e29 40%,#444940 82%,#1e2622)}
+.screw{position:absolute;background:linear-gradient(45deg,#393d31 40%,#141611 42% 54%,#68695b 56%);height:12px;width:12px;border-radius:50%;box-shadow:0 0 0 3px #171b16,0 2px 1px 3px #747867}.tl{left:3%;top:3%}.tr{right:3%;top:3%}.br{right:3%;bottom:3%}.bl{left:3%;bottom:3%}.vents{position:absolute;top:3%;left:40%;width:20%;height:6px;background:repeating-linear-gradient(90deg,#181d19 0 9px,#535746 10px 13px);border-radius:8px}.glass{position:relative;border-radius:5px;border:5px solid #121611;box-shadow:0 2px 2px #8b8c76,0 -2px 5px #0e110e;background:radial-gradient(ellipse at 30% 15%,#2b3931,#121c19 85%);overflow:hidden}.glass:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#00000010 0 1px,transparent 1px 4px),linear-gradient(132deg,#ffffff06 30%,transparent 31%)}.top,.status{padding:10px 20px;color:#a6b99b;background:#121b17;font:14px Consolas,monospace}.top strong{color:#d7e3bc}.top strong:before{content:'●';color:#b4cf74;margin-right:10px}.top .dim:before{color:#ce8860}nav{gap:2px;background:#0b100d}nav button{flex:1;padding:13px 8px;display:flex;align-items:center;justify-content:center;gap:10px;letter-spacing:1px;font-weight:600}svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}article{min-height:365px;padding:clamp(14px,3vw,30px)}h1{font-size:26px;line-height:1.2;font-weight:500;letter-spacing:1px;margin:0 0 16px;color:#e3e7d2}small{color:#a7b49e;font:14px/1.55 Consolas,monospace}b{color:#ecc079;font-weight:500;font-family:Consolas,monospace}.row{padding:12px 0;border-bottom:1px solid #4b584b}.row span{flex:1;min-width:120px}.row b{min-width:105px;text-align:right}p{color:#b2bfa8}.status{border-top:1px solid #445342;min-height:48px;color:#e9c78e}.cells{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:18px 0}.cells i{aspect-ratio:1;background:#0d191684;border:1px solid #445344}.cells i.used{background:repeating-linear-gradient(135deg,#82764b 0 2px,#504931 2px 7px);border-color:#b99d65}footer span{flex:1;min-width:190px}@media(max-width:600px){nav button{flex-direction:column;font-size:12px;gap:2px;letter-spacing:0;padding:9px 2px}.top{font-size:12px}.row{font-size:14px}.row b{min-width:70px}header{letter-spacing:1px}.vents{top:1.1%}.screw{display:none}.shell{border-radius:16px;padding:14px 6px}article{min-height:420px}}
+</style>
+<main><header>Живая зона　/　Эскиз КПК <span>Модель 03　·　Демо</span></header>
+<section class="shell"><i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i><div class="vents"></div>
+<div class="glass"><div class="top"><strong id="signal"></strong><span>КОРДОН　·　ДЕНЬ 07　14:26</span></div>
+<nav>
+<button id="wallet"><svg viewBox="0 0 26 26"><path d="M22 10V7H6a2 2 0 0 1 0-4h13v4M4 5v15q0 2 2 2h16v-6"/><path d="M23 10h-6a3 3 0 0 0 0 6h6zM17 13h1"/></svg>Финансы</button>
+<button id="arms"><svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="9"/><path d="M13 1v7m0 10v7M1 13h7m10 0h7M12 13h2"/></svg>Оружие</button>
+<button id="home"><svg viewBox="0 0 26 26"><path d="M2 12 13 3l11 9M5 10v13h16V10M10 23V13h6v10M12 17v1"/></svg>Убежище</button>
+</nav><article id="view"></article><div role="status" id="status" class="status"></div></div></section>
+<footer><span>Пробные цифры. Нажми на вкладки и смени условия.</span><button id="net"></button><button id="place"></button></footer></main>
+<script>
+const $=id=>document.getElementById(id),tabs=['wallet','arms','home']
+let tab='wallet',online=true,inside=false,changed=false,reserved=false,payment=false
+function row(a,b,c=''){return '<div class="row"><span>'+a+'</span><b>'+b+'</b>'+(c?'<b>'+c+'</b>':'')+'</div>'}
+function render(){
+ for(const id of tabs)$(id).setAttribute('aria-pressed',String(tab===id))
+ $('signal').textContent=online?'СЕТЬ ЗОНЫ  /  БАНК':'ТОЛЬКО РАДИО'
+ $('signal').className=online?'':'dim'
+ $('net').textContent=online?'Отключить сеть':'Поймать сигнал'
+ $('place').textContent=inside?'Выйти из дома':'Войти в дом'
+ let body,msg,button,action,locked=false
+ if(tab==='wallet'){
+  body='<h1>Лицевой счёт</h1>'+row('Валюта','На руках','На счёте')+row('Рубли','12 480',payment?'24 600':'34 600')+row('Доллары США','52','120')+row('BTC','—','0,00031')+'<p>Взнос по долгу до 22:00　<b>'+(payment?'внесён':'10 000 ₽')+'</b></p>'
+  msg=payment?'Квитанция № 108 сохранена.':online?'Перевод со счёта • комиссия 0 ₽':'Нет связи с банком. Доступна оплата в кассе.'
+  button=payment?'Оплачено':'Внести 10 000 ₽';locked=!online||payment;action=()=>payment=true
+ }else if(tab==='arms'){
+  body='<h1>АК-74М　/　Оружейная</h1>'+row('Патрон','5,45 × 39 БП')+row('Крышка',changed?'С планкой':'Штатная')+row('Оптика',changed?'Крепление свободно':'Нет крепления')+row('Деталь в запасе',changed?'Штатная':'С планкой')+'<p>Предыдущая деталь вернётся в рюкзак.</p>'
+  button=changed?'Вернуть штатную':'Установить крышку';locked=!inside;action=()=>changed=!changed
+  msg=inside?'Домашний верстак • инструмент не расходуется':'В поле для этой операции нужен инструмент. Зайди в дом.'
+ }else{
+  const used=reserved?17:14
+  body='<h1>Кордон　/　Полевой дом</h1>'+row('Склад I',used+' из 24 ячеек')+'<div class="cells">'+Array.from({length:24},(_,i)=>'<i class="'+(i<used?'used':'')+'"></i>').join('')+'</div>'+row('Груз № 031','3 ячейки')+'<p>Блок питания в пути. Расчётное прибытие к 19:40.</p>'
+  msg=reserved?'Для груза оставлено место.':online?'Можно зарезервировать место до доставки.':'Нет связи. Показаны последние сведения о складе.'
+  button=reserved?'Снять бронь':'Зарезервировать';locked=!online;action=()=>reserved=!reserved
+ }
+ $('view').innerHTML=body+'<button id="act">'+button+'</button>'
+ $('act').disabled=locked;$('act').onclick=()=>{if(!locked){action();render()}}
+ $('status').textContent=msg
+}
+for(const id of tabs)$(id).onclick=()=>{tab=id;render()}
+$('place').onclick=()=>{inside=!inside;render()}
+$('net').onclick=()=>{online=!online;render()}
+render()
+</script></html>

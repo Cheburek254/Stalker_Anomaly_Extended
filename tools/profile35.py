@@ -47,7 +47,10 @@ def local(root,data):
         m=re.search(rb'\[Living Zone\] ([0-9.]+) core ready',actual.read_bytes())
         version=m[1].decode() if m else None
     stats={k:sum(r[1]==k for r in rows) for k in ('Добавится','Изменится','Совпадает','Вне архива')}
-    return dict(selected=active,enabled='Living Zone' in profiles[active],version=version,
+    from diagnostics35 import NAME,REL,SRC,content
+    diag=root/'mods'/NAME/REL
+    diagnostics=NAME in profiles[active] and diag.is_file() and diag.read_bytes()==content(SRC)
+    return dict(diagnostics=diagnostics,selected=active,enabled='Living Zone' in profiles[active],version=version,
                 dx11=binary.is_file() and binary.resolve()==(game/'bin/AnomalyDX11.exe').resolve(),
                 conflicts=sum(r[2]!='—' for r in rows),stats=stats),rows
 
