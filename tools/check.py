@@ -1,7 +1,7 @@
 from pathlib import Path
 import argparse, csv, re, json, zipfile
 from xml.etree import ElementTree
-from payload import files as payload, MOD
+from payload import files as payload, MOD, content
 import traders
 R=Path(__file__).resolve().parents[1]
 def load():
@@ -76,5 +76,5 @@ def main():
                 info=zipfile.ZipInfo(p.relative_to(MOD).as_posix(),(2026,1,1,0,0,0))
                 info.create_system=3
                 info.external_attr=0o100644 << 16
-                z.writestr(info,p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+                z.writestr(info,content(p),compress_type=zipfile.ZIP_DEFLATED)
 if __name__=='__main__':main()

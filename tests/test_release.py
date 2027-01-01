@@ -11,7 +11,7 @@ import campaign
 
 class Release(unittest.TestCase):
     def setUp(self):
-        self.payload = {p.relative_to(release.MOD).as_posix():p.read_bytes() for p in release.files()}
+        self.payload = {p.relative_to(release.MOD).as_posix():release.canonical(p) for p in release.files()}
 
     def test_reject_tampering_and_unexpected_files(self):
         with tempfile.TemporaryDirectory() as d:

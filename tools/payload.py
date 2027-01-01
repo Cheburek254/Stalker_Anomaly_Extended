@@ -4,6 +4,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MOD = ROOT / "mod"
 
+def content(path):
+    """Project files are text. Match .gitattributes even in a mixed working tree."""
+    raw=path.read_bytes().replace(b'\r\n',b'\n')
+    if b'\r' in raw or b'\x00' in raw:
+        raise ValueError(f'Unexpected binary or bare CR in {path.name}')
+    return raw.replace(b'\n',b'\r\n') if path.suffix=='.script' else raw
+
+
 def files():
     scripts = sorted((MOD / "gamedata/scripts").glob("lz_*.script"))
     if not scripts:

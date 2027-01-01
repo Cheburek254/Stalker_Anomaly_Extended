@@ -11,7 +11,7 @@ from lupa.luajit21 import LuaRuntime
 
 import campaign
 import economy
-from payload import MOD, ROOT, files
+from payload import MOD, ROOT, files, content as canonical
 from summary_report import OUT, write
 
 TOOLS = ROOT / 'tools'
@@ -27,7 +27,7 @@ def verify(archive):
             raise ValueError('Missing, duplicate, corrupt or unapproved archive entries')
         data = {n: z.read(n) for n in z.namelist()}
     for n, content in data.items():
-        if content != expected[n].read_bytes():
+        if content != canonical(expected[n]):
             raise ValueError('Payload drift: '+n)
     return data
 

@@ -1,5 +1,6 @@
 """One command for the offline acceptance run. Never opens Anomaly or MO2."""
 import argparse
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +18,7 @@ def main():
     parser.add_argument('--meshes', type=Path)
     parser.add_argument('--skip-views', action='store_true', help='Skip Node report UI checks and PowerShell map generation')
     parser.add_argument('--source', type=Path, help='Pinned xray-monolith ZIP for the optional MSVC relay benchmark')
+    parser.add_argument('--mo2',type=Path,help='Optional portable instance to inspect read-only')
     args = parser.parse_args()
     game, mt = args.game.resolve(), args.mt.resolve()
     os.environ['LZ_GAME'] = str(game)
@@ -28,7 +30,16 @@ def main():
     def tool(name, *values):
         run(*python, TOOLS/(name+'.py'), *values)
     tool('check', '--game', game, '--mt', mt, '--package')
-    run(*python, '-m', 'unittest', 'discover', '-s', 'tests', '-q')
+    suite=subprocess.run([*python, '-m', 'unittest', 'discover', '-s', 'tests', '-q'],
+                         cwd=ROOT,stderr=subprocess.PIPE,encoding='utf8')
+    print(suite.stderr,file=sys.stderr)
+    suite.check_returncode()
+    tested=int(re.search(r'Ran (\d+) tests',suite.stderr)[1])
+    skipped=re.search(r'skipped=(\d+)',suite.stderr)
+    if skipped:
+        tested-=int(skipped[1])
+    if args.mo2:
+        tool('profile35',args.mo2.resolve())
     if not args.skip_views:
         import ballistics
         import clothes
@@ -47,6 +58,8 @@ def main():
     tool('routes35', *(['--source',args.source.resolve()] if args.source else []))
     tool('letters35')
     tool('supplier35')
+    tool('wiring35')
+    tool('startup35',mt)
     tool('special27', game)
     for name in ('cargo28','exposure29','clinic30'):
         tool(name)
@@ -54,10 +67,14 @@ def main():
     for name in ('family32','lending33','pursuit34','burden35','tender35','addons35'):
         tool(name)
     if not args.skip_views:
-        tool('map','--audit', ROOT/'build/audit.md')
+        audit=ROOT/'build/audit.md'
+        tool('map', *(['--audit',audit] if audit.is_file() else []))
         for name in NODE:
             run('node', ROOT/'tests'/(name+'_ui.cjs'))
     tool('release35')
+    if not args.skip_views:
+        tool('hub35',str(tested),*(['--profile'] if args.mo2 else []))
+        run('node',ROOT/'tests/hub_ui.cjs')
 
 
 if __name__ == '__main__':
