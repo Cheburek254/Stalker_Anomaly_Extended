@@ -1,0 +1,94 @@
+-- The landing area is shared with the home stash. Overflow remains retrievable.
+local function cells(sec)
+    local p=lz_ruck.parcel(sec)
+    return p and p.w*p.h or 1
+end
+function status(i,r)
+    if not r or not r.owned or not r.box then return end
+    local used=0
+    local cap=r.rack and 48 or 24
+    if r.report then
+        for sec,v in pairs(r.report.rows) do used=used+cells(sec)*v.count end
+    end
+    local a=lz_special.active()
+    local d=a and a.courier
+    if d and (d.site~=i or d.box~=r.box.id or lz_shelter.hour()>=d.eta+72) then d=nil end
+    local needed=d and cells(a.sec) or 0
+    local held=d and d.reserved and needed or 0
+    return {used=used,cap=cap,held=held,need=needed,eta=d and d.eta,id=d and a.id,rev=d and a.rev,
+        free=math.max(0,cap-used-held),known=r.report~=nil}
+end
+function toggle(i,id,rev)
+    local r=lz_home.get(i)
+    if not lz_comms.status().zone then return false,"Нет связи с курьером." end
+    if lz_home.here()==i and not lz_shelter.scan(i) then return false,"Нет доступа к ящику." end
+    local q=status(i,r)
+    if not q or not id or q.id~=id or q.rev~=rev then return false,"Данные заказа изменились." end
+    if q.held==0 and (not q.known or q.need>q.free) then return false,"Освободите место и обновите склад." end
+    if not lz_special.reserve(i,id,rev,q.held==0) then return false,"Бронь недоступна." end
+    if q.held==0 and lz_story then lz_story.note("reserve") end
+    return true,q.held==0 and "Место сохранено до выдачи или возврата." or "Бронь снята."
+end
+function accepts(i,sec,n)
+    local r=lz_home.get(i)
+    if not r or not r.owned then return true end
+    local q=status(i,r)
+    if not q or q.held==0 then return true end
+    return lz_shelter.scan(i) and status(i,r).free>=cells(sec)*(n or 1)
+end
+function issue(i)
+    local r=lz_home.get(i)
+    if not lz_shelter.scan(i) then return false end
+    local q=status(i,r)
+    return q and q.need>0 and (q.held>0 or q.need<=q.free)
+end
+function draw(w,line,button,msg)
+    local i=w.index
+    local r=lz_home.get(i)
+    local live=lz_shelter.scan(i)
+    local q=status(i,r)
+    button(w,13,"prod_back")
+    if not q then line(w,1,"Нет привязанного склада.");return end
+    w.landing=q
+    line(w,1,lz_shelter.tr("title"..i).."   /   ПРИЁМКА",true)
+    line(w,2,live and "Ящик проверен на месте" or "Последний отчёт склада",true)
+    if q.known then
+        line(w,3,"Занято  "..q.used.."     /     Лимит приёмки  "..q.cap.."     /     Свободно  "..q.free)
+        if q.used>q.cap then line(w,4,"Склад переполнен. Личные вещи можно забрать в любое время.",true) end
+    else line(w,3,"Обновите данные внутри дома.") end
+    if q.id then
+        local h=math.floor(lz_shelter.hour())
+        line(w,5,"Заказ № "..q.id.."     /     Нужно ячеек  "..q.need.."     /     Бронь  "..q.held,true)
+        line(w,6,(h<q.eta and ("До прибытия  "..(q.eta-h)) or ("До возврата  "..(q.eta+72-h))).." ч")
+        button(w,6,q.held>0 and "release_space" or "hold_space")
+        line(w,7,"Получение через «Финансы / Заказы». При выдаче бронь снимается.")
+    else line(w,5,"Нет заказов в пути. Курьера можно вызвать в разделе «Заказы».") end
+    line(w,9,"Стеллаж увеличивает лимит приёмки с 24 до 48 ячеек.")
+    if live then
+        if r.bed then button(w,7,"furn_bed") end
+        if r.rack then button(w,8,"furn_rack") end
+        if r.layout and r.layout.bed then button(w,9,"store_bed") end
+        if r.layout and r.layout.rack then button(w,10,"store_rack") end
+        line(w,10,lz_shelter.tr("furn_hint"))
+    end
+    line(w,13,q.known and ("Ячейка схемы = "..(q.cap/24).." ед.") or "Склад не проверен")
+    line(w,14,"Серый — вещи, янтарный — бронь")
+    if q.known then
+        local used=math.ceil(24*q.used/q.cap)
+        lz_panel.cargo(w,used,math.ceil(24*q.held/q.cap))
+    end
+    button(w,3,"update")
+    line(w,15,msg,true)
+end
+function action(w,n)
+    local msg
+    if n==13 then w.landing=nil
+    elseif n==6 then
+        local _,m=toggle(w.index,w.landing.id,w.landing.rev)
+        msg=m
+    elseif n>=7 and n<=10 then
+        local _,key=lz_furniture.place(w.index,(n==7 or n==9) and "bed" or "rack",n>=9)
+        msg=lz_shelter.tr("furn_"..key)
+    end
+    w:Refresh(msg)
+end

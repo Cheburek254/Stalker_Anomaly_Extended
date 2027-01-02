@@ -6,6 +6,7 @@ function draw(w,line,button,msg)
     local x=w.contacts
     local entries=lz_population.contacts()
     local n=#entries
+    if n>0 and lz_story then lz_story.note("contact") end
     x.count=n
     x.index=math.min(math.max(1,x.index),math.max(1,n))
     local p=entries[x.index]

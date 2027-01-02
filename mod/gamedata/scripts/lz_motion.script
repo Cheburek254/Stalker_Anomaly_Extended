@@ -1,0 +1,78 @@
+-- Additive motion of held items. The engine retains the clip, hit marks,
+-- projectile, ammo, audio, and hand poses. Degrees, metres, milliseconds.
+local curves={
+    settle={{0,0,0,0,0,0,0},{88,.003,-.006,-.007,.5,.5,1.4},{175,-.002,.002,0,-.2,0,-.5},{264,0,0,0,0,0,0}},
+    check={{0,0,0,0,0,0,0},{210,-.011,.008,-.01,-1.2,-1,-4},{630,-.009,.007,-.009,-1,-.8,-3.6},{960,0,0,0,0,0,0}},
+    ready={{0,0,0,0,0,0,0},{95,.009,-.015,-.017,-1,1.3,3},{220,-.003,.002,.003,.4,-.3,-.7},{335,0,0,0,0,0,0}},
+    ak={{0,0,0,0,0,0,0},{210,-.012,-.019,-.020,2,-1,-4},{610,-.022,-.011,-.014,2.4,-2,-6.5},
+        {880,-.015,-.017,-.021,1.8,-1.2,-4.5},{1120,-.011,-.008,-.012,1,-1,-3.5},
+        {1390,-.002,.002,.004,-.4,.4,.7},{1550,0,0,0,0,0,0}},
+    knife={{0,0,0,0,0,0,0},{54,.012,-.003,-.010,-1.2,1.4,3.8},{135,-.013,.002,.018,.7,-1.5,-4.6},{275,0,0,0,0,0,0}},
+    thrust={{0,0,0,0,0,0,0},{85,-.006,-.007,-.021,-.8,-1,2.5},{162,.006,.003,.024,.6,.5,-1.3},{300,0,0,0,0,0,0}},
+    wind={{0,0,0,0,0,0,0},{140,.018,.008,-.024,2,2,5},{340,0,0,0,0,0,0}},
+    toss={{0,0,0,0,0,0,0},{75,-.009,.008,.021,1,-1,-2},{174,-.005,-.011,.008,-1,-.4,-1.3},{285,0,0,0,0,0,0}}
+}
+local current
+local function reset()
+    if not current then return end
+    game.clear_hud_offset(current.hand,55)
+    current=nil
+end
+local function choose(sec,action)
+    local group=lz_fittings.groups[sec]
+    local bolt=sec=="bolt" or sec=="bolt_bullet"
+    if group and group~="knife" and group~="axe" and group~="throw" and group~="launcher" then
+        local hand=group=="pistol" and 0 or 2
+        if action:match("^anm_(inspect)") or action:match("^anm_check") then return "check",hand end
+        if group~="ak" and (action=="anm_show" or action=="anm_show_empty") then return "settle",hand end
+    end
+    if not bolt and group~="ak" and group~="knife" then return end
+    if action=="anm_show" or action=="anm_show_empty" then return "ready",group=="ak" and 2 or 0 end
+    if bolt then
+        if action=="anm_throw_begin" then return "wind",0 end
+        if action=="anm_throw" then return "toss",0 end
+    elseif group=="knife" then
+        if action=="anm_attack" then return "knife",0 end
+        if action=="anm_attack2" then return "thrust",0 end
+    elseif action:match("^anm_reload") then return "ak",2 end
+end
+function play(info,o,owner)
+    local a=db.actor
+    if not o or not a or not game.set_hud_offset or not game.clear_hud_offset or
+       (owner and owner:id()~=a:id()) then return end
+    local action=info and info.anm_name or ""
+    local key,hand=choose(o:section(),action)
+    if not key then
+        if current and current.id==o:id() then reset() end
+        return
+    end
+    if not lz_compat.active("animation") then return end
+    local gun=a:active_item()
+    if not gun or o:id()~=gun:id() then return end
+    reset()
+    local speed=math.max(.5,math.min(2,tonumber(info.anm_speed) or 1))
+    current={id=o:id(),start=time_global(),speed=speed,hand=hand,points=curves[key]}
+end
+function update()
+    local t=current
+    if not t then return end
+    local gun=db.actor and db.actor:active_item()
+    if not gun or gun:id()~=t.id or not lz_compat.active("animation") then reset();return end
+    local elapsed=(time_global()-t.start)*t.speed
+    local curve=t.points
+    if elapsed<0 or elapsed>=curve[#curve][1] then reset();return end
+    local index=2
+    while elapsed>curve[index][1] do index=index+1 end
+    local a,b=curve[index-1],curve[index]
+    local q=(elapsed-a[1])/(b[1]-a[1])
+    q=q*q*(3-2*q)
+    local function mix(k)return a[k]+(b[k]-a[k])*q end
+    game.set_hud_offset(t.hand,mix(2),mix(3),mix(4),mix(5),mix(6),mix(7),1)
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_hud_animation_play",play)
+    RegisterScriptCallback("actor_on_update",update)
+    RegisterScriptCallback("actor_on_before_death",reset)
+    RegisterScriptCallback("actor_on_net_destroy",reset)
+    RegisterScriptCallback("load_state",reset)
+end

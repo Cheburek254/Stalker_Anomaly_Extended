@@ -9,7 +9,7 @@ SCRIPT='zzz_lz_diagnostics.script'
 SRC=ROOT/'tools/diagnostics'/SCRIPT
 REL='gamedata/scripts/'+SCRIPT
 OUT=ROOT/'build'
-ARCHIVE=OUT/'LivingZone-Diagnostics-0.35.8-MO2.zip'
+ARCHIVE=OUT/'LivingZone-Diagnostics-0.35.9-MO2.zip'
 
 def package():
     OUT.mkdir(exist_ok=True)
@@ -30,8 +30,8 @@ def deploy(root,data):
     core=root/'mods/Living Zone/gamedata/scripts/lz_core.script'
     if not (root/'portable.txt').is_file() or any(p.resolve()!=p for p in (target,profile,core)):
         raise ValueError('Expected portable MO2 with local folders')
-    if b'[Living Zone] 0.35.8 core ready' not in core.read_bytes():
-        raise ValueError('Install Living Zone 0.35.8 first')
+    if b'[Living Zone] 0.35.9 core ready' not in core.read_bytes():
+        raise ValueError('Install Living Zone 0.35.9 first')
     raw=profile.read_bytes()
     text=raw.decode('utf-8-sig')
     rows=text.splitlines()
@@ -40,7 +40,7 @@ def deploy(root,data):
     for p in mod.rglob('*'):
         if p.is_file() and p not in (target,mod/'meta.ini'):
             raise ValueError('Unexpected files in observer directory')
-    if target.exists() and not target.read_bytes().startswith(b'-- Living Zone 0.35.8 optional observer.'):
+    if target.exists() and not target.read_bytes().startswith((b'-- Living Zone 0.35.8 optional observer.', b'-- Living Zone 0.35.9 optional observer.')):
         raise ValueError('Unknown observer file')
     rows=[r for r in rows if r not in ('+'+NAME,'-'+NAME)]
     rows.insert(rows.index('+Living Zone'),'+'+NAME)

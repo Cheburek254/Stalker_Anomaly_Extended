@@ -154,6 +154,7 @@ local function transact(gun,plan,kit,detach)
         return false,"failed"
     end
     pcall(lz_fit_visual.sync,gun,new)
+    if lz_story and not detach then lz_story.note("fit") end
     return true,detach and "returned" or "applied"
 end
 

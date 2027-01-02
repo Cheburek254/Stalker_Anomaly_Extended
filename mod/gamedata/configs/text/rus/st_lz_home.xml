@@ -532,4 +532,19 @@
   <string id="st_lz_home_supply_sell"><text>Продать</text></string>
   <string id="st_lz_home_supply_hq"><text>Запрос штаба</text></string>
   <string id="st_lz_home_supply_risk"><text>Контрабанда</text></string>
+  <string id="st_lz_home_furn_place"><text>Поставить</text></string>
+  <string id="st_lz_home_furn_store"><text>Убрать</text></string>
+  <string id="st_lz_home_furn_placed"><text>Модель установлена.</text></string>
+  <string id="st_lz_home_furn_stored"><text>Модель убрана. Улучшение сохранено.</text></string>
+  <string id="st_lz_home_furn_unavailable"><text>Не удалось разместить объект.</text></string>
+  <string id="st_lz_home_furn_hint"><text>Установка на полу в 90 см перед вами. Выберите свободное место.</text></string>
+  <string id="st_lz_home_furn_edge"><text>Отойдите от границы комнаты.</text></string>
+  <string id="st_lz_home_furn_crowded"><text>Слишком близко к ящику или другой установке.</text></string>
+  <string id="st_lz_home_landing"><text>Приёмка</text></string>
+  <string id="st_lz_home_hold_space"><text>Забронировать</text></string>
+  <string id="st_lz_home_release_space"><text>Снять бронь</text></string>
+  <string id="st_lz_home_furn_bed"><text>Спальник</text></string>
+  <string id="st_lz_home_furn_rack"><text>Стеллаж</text></string>
+  <string id="st_lz_home_store_bed"><text>Убрать мешок</text></string>
+  <string id="st_lz_home_store_rack"><text>Убрать ящик</text></string>
 </string_table>

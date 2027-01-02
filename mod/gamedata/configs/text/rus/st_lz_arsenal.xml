@@ -1806,4 +1806,10 @@
   <string id="st_lz_work_available">
     <text>Все детали уже есть.</text>
   </string>
+  <string id="st_lz_work_hide_model">
+    <text>Скрыть обвес</text>
+  </string>
+  <string id="st_lz_work_show_model">
+    <text>Показать обвес</text>
+  </string>
 </string_table>

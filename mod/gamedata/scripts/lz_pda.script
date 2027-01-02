@@ -1,46 +1,14 @@
 -- Living Zone 0.8. The MT registry owns the tab, no override of pda_16.xml.
 local tab,window
 local cash_codes={"RUB","USD","EUR","UAH"}
-local function pos(w,x,y,width,height)
-    w:SetWndPos(vector2():set(x,y))
-    w:SetWndSize(vector2():set(width,height))
-    return w
-end
-
 class "UILZFinance" (CUIScriptWnd)
 function UILZFinance:__init() super()
-    self:SetWndRect(Frect():set(0,0,1024,768))
-    local frame=CScriptXmlInit()
-    frame:ParseFile("pda_contacts.xml")
-    pos(frame:InitFrame("frame1",self),32,66,748,80)
-    pos(frame:InitFrame("frame2",self),32,152,748,490)
-    local xml=utils_ui.get_utils_xml()
-    self.rows,self.buttons,self.actions={},{},{}
-    for i=1,14 do
-        self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),52,
-            i==1 and 78 or (168+(i-2)*28),700,24)
-    end
-    for i=1,14 do
-        local top=i<=4 or i>=11
-        local x=top and (50+(i>=11 and i-7 or i-1)*90) or (50+(i-5)*120)
-        local y=top and 108 or 566
-        local key="lz_fin_"..i
-        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),x,y,top and 87 or 110,27)
-        self.buttons[i]=btn
-        self:Register(btn,key)
-        local idx=i
-        self.actions[i]=function() self:Action(idx) end
-        self:AddCallback(key,ui_events.BUTTON_CLICKED,self.actions[i],self)
-    end
+    lz_panel.init(self,"finance","lz_fin_")
     self.page,self.index,self.size,self.offset=1,1,1,0
 end
 function UILZFinance:__finalize()
 end
-local function line(self,i,text,gold)
-    local obj=self.rows[i]
-    obj:SetTextColor(gold and GetARGB(255,239,192,109) or GetARGB(255,215,223,221))
-    obj:SetText(text)
-end
+local function line(w,i,text,gold) lz_panel.row(w,i,text,gold) end
 local function button(self,i,text)
     local b=self.buttons[i]
     b:Show(text~=nil)
@@ -52,28 +20,29 @@ end
 function UILZFinance:Refresh(msg)
     local w,c=lz_wallet,lz_core
     local net=lz_comms.sync()
+    lz_panel.reset(self,net)
     for i=2,14 do line(self,i,"") end
-    line(self,1,"ФИНАНСЫ       Наличные   "..c.cash("RUB").." RUB       Счёт   "..c.balance("RUB").." RUB       День "..w.get_day(),true)
+    line(self,1,"ФИНАНСЫ      /      На руках  "..c.cash("RUB").." RUB       На счёте  "..c.balance("RUB").." RUB",true)
     local titles={"Кошелёк","Касса","Журнал","Торговцы"}
     for i,name in ipairs(titles) do button(self,i,i==self.page and "> "..name or name) end
     for i=5,10 do button(self,i,nil) end
+    if self.buttons[15] then button(self,15,nil) button(self,16,nil) end
     button(self,11,self.net and "> Связь" or "Связь")
     button(self,12,self.special and "> Заказы" or "Заказы")
     button(self,13,self.shipping and "> Грузы" or "Грузы")
     button(self,14,self.family and "> Долг" or "Долг")
+    if self.buttons[17] then
+        button(self,18,self.story and "Личные дела" or nil)
+        button(self,17,lz_story.available() and (self.story and "> Сюжет" or "Сюжет") or nil)
+    end
+    if self.story then return lz_story.draw(self,line,button,msg) end
     if self.shelves then return lz_stock_pda.draw(self,line,button) end
     if self.family then return lz_family_pda.draw(self,line,button,msg) end
     if self.shipping then return lz_shipping_pda.draw(self,line,button,msg) end
     if self.special then return lz_special_pda.draw(self,line,button,msg) end
     if self.net then return lz_network_pda.draw(self,line,button,msg) end
     if self.page==1 then
-        line(self,2,"ЭЛЕКТРОННЫЙ КОШЕЛЁК                                      НАЛИЧНЫЕ",true)
-        for i=1,5 do
-            local code=w.offer(i,1,true).code
-            local paper=c.cash(code)
-            line(self,i+2,(i==self.index and ">   " or "     ")..w.holding(i).."                  /      "..
-                (paper and w.amount(code,paper) or "Только в электронном виде"),i==self.index)
-        end
+        lz_panel.wallet(self)
         local b,s=w.offer(self.index,self.size,true),w.offer(self.index,self.size,false)
         line(self,9,"Обмен со счёта    /    "..w.formatted(b).."    /    комиссия 2% включена",true)
         line(self,10,"Купить за "..b.rub.." RUB        Продать за "..s.rub.." RUB")
@@ -92,7 +61,13 @@ function UILZFinance:Refresh(msg)
         line(self,6,"Сумма    "..w.amount(code,lz_cashier.units(code,self.size)),true)
         line(self,8,"Для RUB комиссия вычитается из выдачи. Для остальных валют нужна рублёвая наличность.")
         line(self,9,"Криптовалюту сначала продайте за электронные рубли.")
-        line(self,10,"Список касс и ставки смотрите в разделе «Торговцы».")
+        local n,sec,found,count=c.bundle(code)
+        line(self,10,"Пачка   "..w.amount(code,n).."      /      В рюкзаке   "..count.." шт.      /      Операции без сети",true)
+        line(self,12,"Пачку можно убрать в тайник. Чтобы расплатиться, откройте её.")
+        if self.buttons[15] and not self.pending then
+            if c.cash(code)>=n then button(self,15,"В пачку") end
+            if found then button(self,16,"Открыть пачку") end
+        end
         button(self,5,"Валюта <") button(self,6,"Валюта >")
         button(self,7,"Сумма -") button(self,8,"Сумма +")
         if r and lz_traders.accepts(r.id,"desk",code) then
@@ -108,16 +83,16 @@ function UILZFinance:Refresh(msg)
         elseif r then line(self,11,"Кассир не работает с этой валютой.") end
     elseif self.page==3 then
         local j=c.journal()
-        local names={fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие",queued="Принято",cleared="Зачислено",special="Спецзаказ",cargo="Караван",contract="Договор"}
+        local names={story="Обратный адрес",seal="В пачку",unseal="Из пачки",fx="Обмен",buy="Покупка",sell="Продажа",deposit="Взнос",withdraw="Снятие",queued="Принято",cleared="Зачислено",special="Спецзаказ",cargo="Караван",contract="Договор"}
         local rank,xp=c.charm()
         line(self,2,"Расход "..j.spent.."   Доход "..j.earned.." RUB   /   Харизма "..rank.."/20    "..xp.." ОП   /   Скидка до "..(rank*.25).."%",true)
         for i=1,10 do
             local r=j.receipts[#j.receipts-self.offset-i+1]
             if r then
-                local text="#"..r.id.."   Д"..r.day.."      "..names[r.kind].."   "..w.receipt_text(r)
-                text=text..((r.kind=="fx" or r.channel=="bank") and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
+                local text="#"..r.id.."   Д"..r.day.."      "..(names[r.kind] or r.kind).."   "..w.receipt_text(r)
+                text=text..((r.kind=="fx" or r.channel=="bank" or r.channel=="crypto") and "    Счёт " or "    Наличные ")..string.format("%+d RUB",r.delta)
                 if r.tender then
-                    text="#"..r.id.."   Д"..r.day.."   "..names[r.kind].."   "..
+                    text="#"..r.id.."   Д"..r.day.."   "..(names[r.kind] or r.kind).."   "..
                         (r.channel=="cash" and "нал." or "счёт").."    "..(r.units<0 and "-" or "+")..w.amount(r.tender,math.abs(r.units))
                 end
                 if r.kind=="contract" then
@@ -158,7 +133,9 @@ function UILZFinance:Refresh(msg)
         local q=self.pending
         for i=5,8 do button(self,i,nil) end
         button(self,9,"Отмена") button(self,10,"Подтвердить")
-        if q.desk then
+        if q.notes then
+            line(self,13,(q.opening and "Вернуть в кошелёк " or "Упаковать из кошелька ")..w.amount(q.code,q.n).."?",true)
+        elseif q.desk then
             if q.offline then
                 line(self,13,"Передать "..w.formatted(q).." под квитанцию до восстановления связи?",true)
                 return
@@ -173,8 +150,20 @@ end
 
 function UILZFinance:Action(i)
     local msg
+    if i==18 and not self.story then return end
+    if i<=4 or i>=11 and i<=14 then self.story=nil end
+    if i==17 and lz_story.available() then
+        self.pending,self.family,self.special,self.shelves,self.shipping,self.net=nil,nil,nil,nil,nil,nil
+        self.page,self.story=9,{}
+        return self:Refresh()
+    end
+    if self.story then return lz_story.action(self,i) end
     if i<=4 or i>=11 then self.family,self.shelves=nil,nil end
-    if i==14 then
+    if i==15 or i==16 then
+        if self.page~=2 or self.pending then return end
+        self.pending=lz_core.note_offer(cash_codes[self.index],i==16)
+        if not self.pending then msg="Состав кошелька или рюкзака изменился." end
+    elseif i==14 then
         self.pending,self.page,self.net,self.special,self.shipping,self.family=nil,8,nil,nil,nil,lz_family_pda.new()
     elseif i==13 then
         self.pending,self.page,self.net,self.special,self.shipping=nil,7,nil,nil,lz_shipping_pda.new()
@@ -195,7 +184,9 @@ function UILZFinance:Action(i)
         local q=self.pending
         self.pending=nil
         if i==10 then
-            if q.desk then
+            if q.notes then
+                msg=lz_core.note_confirm(q) and "Готово. Запись в журнале." or "Отказ. Проверьте сумму, пачку и место в рюкзаке."
+            elseif q.desk then
                 msg=lz_cashier.confirm(q) and "Операция проведена. Чек в журнале." or "Отказ. Проверьте сумму, комиссию и доступность кассы."
             else msg=lz_wallet.settle(q,tab) end
         end
@@ -218,6 +209,7 @@ end
 function get_ui()
     window=window or UILZFinance()
     window.pending=nil
+    if window.story then window.story={} end
     if window.net then window.net.pending=nil end
     if window.special then window.special.pending=nil end
     if window.family then window.family.pending=nil end
@@ -230,8 +222,8 @@ local function inventory(ui)
     if not ui.lz_info then
         local x=ui.player_community:GetWndPos().x
         local width=ui.player_icon:GetWndPos().x-x-8
-        ui.lz_info=pos(ui.xml:InitTextWnd("player:community",ui.player_dialog),x,62,width,16)
-        pos(ui.player_money,x,80,width,22)
+        ui.lz_info=lz_panel.pos(ui.xml:InitTextWnd("player:community",ui.player_dialog),x,62,width,16)
+        lz_panel.pos(ui.player_money,x,80,width,22)
         ui.player_money:SetFont(GetFontLetterica16Russian())
     end
     ui.player_money:SetText("Наличные   "..db.actor:money().." RUB")

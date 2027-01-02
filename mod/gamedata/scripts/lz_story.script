@@ -1,0 +1,337 @@
+-- Original PDA investigation for new loner saves. Native quest flags are read-only.
+local book,epoch=nil,0
+local series={
+    {"agro","lttz_ll_visit_agro_ug","lttz_ll_visit_agro_ug_task_done"},
+    {"bar","lttz_ll_visit_barkeep","living_legend_barkeep"},
+    {"radar","lttz_ll_turn_off_brain_scorcher","lttz_ll_turn_off_brain_scorcher_task_done","bar_deactivate_radar_done"},
+    {"north","lttz_ll_visit_beard","living_legend_rogue_start"},
+    {"strelok","lttz_ll_eidolon","living_legend_strelok_objective"},
+    {"legend","lttz_ll_finish_stalker","living_legend_done"},
+    {"forest","lttz_ms_red_forest_attackers","forest_haunters_done"},
+    {"defense","lttz_ms_protect_miracle_machine","psy_installation_defended","stalker_rogue_mortal_sin_warfare"},
+    {"prison","lttz_ms_war_prisoner","stalker_rogue_mortal_sin_interrogation","lim_stalker_scout_dialog"},
+    {"hospital","lttz_ms_hospital_assault","stalker_stitch_mortal_sin_generators"},
+    {"generators","lttz_ms_decisive_blow","gen_greh_sabaoth_mortal_sin_generators","greh_sabaoth_dead"},
+    {"sin","lttz_ms_zone_hero_stalker","mortal_sin_zone_hero"},
+    {"rally","lttz_oa_rally_point","operation_afterglow_transmission_report"},
+    {"delivery","lttz_oa_special_delivery","army_lt_jup_special_delivery","delivery_too_late"},
+    {"unit","lttz_oa_search_unit","degtyarev_further_cooperation_final","degtyarev_further_cooperation_final_bad"},
+    {"friends","lttz_oa_stitch","lttz_oa_rogue_done"},
+    {"glow","lttz_oa_loose_ends","operation_afterglow_complete"}
+}
+local function reached(i)
+    for n=1,i do book.counts["@"..series[n][1]]=1 end
+end
+function native(id)
+    if not book then return end
+    if id=="lttz_ms_protect_brain_scorcher" then reached(8) end
+    for i,r in ipairs(series) do if id==r[2] then reached(i) end end
+end
+function note(key)
+    if not book or not key then return end
+    local c=book.counts
+    c[key]=math.min(999,(c[key] or 0)+1)
+end
+local function start()
+    if not book and get_actor_true_community and get_actor_true_community()=="stalker" then
+        book={version=1,step=1,counts={},choices={},tapes={},ledger={},trust=0}
+        if actor_menu and actor_menu.set_msg then
+            actor_menu.set_msg(1,"Лида вызывает Ветра. КПК / Финансы / Сюжет",8)
+        end
+    end
+    if book and level and level.name then
+        local k=level.name()
+        if k then book.counts[k]=1 end
+    end
+end
+function available()return book~=nil end
+function snapshot()return book and lz_health.clone(book) end
+local function refresh()
+    if not book then return end
+    if has_alife_info then
+        for i=#series,1,-1 do
+            local row=series[i]
+            if book.counts["@"..row[1]] then break end
+            for j=3,#row do
+                if has_alife_info(row[j]) then reached(i);return end
+            end
+        end
+    end
+end
+local function medical()
+    local kit,wrap=false,false
+    if db.actor.iterate_ruck then
+        db.actor:iterate_ruck(function(_,o)
+            local kind=lz_health.medicine(o:section())
+            if kind=="kit" then kit=true end
+            if kind=="wrap" then wrap=true end
+        end,nil)
+    end
+    return kit and wrap
+end
+local function test(rule)
+    for branch in rule:gmatch("[^/]+") do
+        local ok=true
+        for token in branch:gmatch("%S+") do
+            local key,n=token:match("^([^:]+):?(%d*)$")
+            if key=="kit" then ok=ok and medical()
+            elseif (book.counts[key] or 0)<(tonumber(n) or 1) then ok=false end
+        end
+        if ok then return true end
+    end
+    return false
+end
+
+-- Accepted once per real smart terrain, irrespective of how often the PDA reopens.
+local recordings={
+    "Ветер. Если ты слушаешь это в первый раз, нас обоих зовут одинаково.",
+    "Лида. Я узнала его по стуку. Два коротких, потом ногтем по стеклу.",
+    "Штопор. Они возвращают пустые носилки, а деньги переводят как за полный рейс.",
+    "Ветер. Папа, прости. Я расписался твоей фамилией, чтобы они заплатили за станок.",
+    "Сестра. Дома нашлись три таких кассеты. На одной моя колыбельная.",
+    "Доктор. Они по очереди брали одно имя. Так спасали семьи тех, кто не дошёл."
+}
+local south={l01_escape=true,k00_marsh=true,l02_garbage=true}
+local function antenna()
+    local map=level.name()
+    local sites=SIMBOARD and SIMBOARD.smarts_by_names
+    local best,d
+    if sites and db.actor and db.actor.position then
+        local pos=db.actor:position()
+        for id,point in pairs(lz_roads.points) do
+            local a=sites[id]
+            if point.map==map and a and a.position and (not book.tapes[id] or book.step>=39 and south[map] and not book.counts.south) then
+                local distance=pos:distance_to(a.position)
+                if not d or distance<d or distance==d and id<best then best,d=id,distance end
+            end
+        end
+    end
+    return best,d
+end
+function listen()
+    if not book or book.ending then return end
+    local k,d=antenna()
+    if not k or d>85 then return end
+    if book.step>=39 and south[level.name()] then
+        book.counts.south=1
+        book.last="Штопор. Я у старого переезда. Видишь дым? Чайник кипит. Давай домой."
+    end
+    if not book.tapes[k] then
+        note("tape")
+        local n=book.counts.tape
+        book.tapes[k]=n
+        if not (book.step>=39 and south[level.name()]) then
+            book.last=recordings[n] or "Складской индекс совпал. Ещё одно семейное дело подтверждено."
+        end
+    end
+    return true
+end
+function ticket()
+    if not book or book.ending then return end
+    refresh()
+    local i=book.step
+    local item=lz_episodes.episodes[i]
+    local alt=item.alt and book.choices[i-1]==2
+    return {step=i,epoch=epoch,ok=test(alt and item.alt or item.rule),goal=alt and item.other or item.goal}
+end
+local endings={
+    "Открытая линия. Семьи признали голоса. Лида каждый четверг ведёт эфир и называет тех, кого ещё ищут.",
+    "Полевая почта. Адреса остались у врача. Караван снова идёт через мост, теперь с живыми пассажирами.",
+    "Показания. Реестр у майора. Три семьи получили страховку, остальные приехали требовать свои деньги лично.",
+    "Тихая смена. Новый диспетчер не спрашивает имён. На его столе лежат часы Ветра. Они снова идут."
+}
+function confirm(ticket_in,option)
+    local q=ticket()
+    if not q or not q.ok or not ticket_in or not ticket_in.ok or q.step~=ticket_in.step or q.epoch~=ticket_in.epoch then return false end
+    local i=q.step
+    local ep=lz_episodes.episodes[i]
+    if ep.a and option~=1 and option~=2 or not ep.a and option~=0 then return false end
+    local pay=ep.a and 2200 or 450
+    if i==40 then pay=4500+math.min(book.counts.tape or 0,6)*500 end
+    if not lz_core.story_pay(i,pay) then return false end
+    book.ledger[i]=pay
+    if ep.a then
+        book.choices[i]=option
+        book.trust=book.trust+(option==1 and 1 or -1)
+    end
+    book.step=i+1
+    epoch=epoch+1
+    if i==40 then
+        book.ending=option+(book.trust>=0 and 0 or 2)
+    end
+    return true
+end
+function benefit()
+    return book and book.ending
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",start)
+    RegisterScriptCallback("save_state",function(d)d.lz_story=snapshot() end)
+    RegisterScriptCallback("load_state",function(d)
+        epoch=epoch+1
+        local t=d.lz_story
+        book=t and t.version==1 and t.counts and t.step and t.step>=1 and t.step<=41 and lz_health.clone(t) or nil
+    end)
+end
+-- Shared finance panel. No replacement of stock quest manager or map scripts.
+local function paragraph(w,line,i,text,bright)
+    local s=""
+    for word in text:gmatch("%S+") do
+        if #s+#word>63 then line(w,i,s,bright);i=i+1;s="" end
+        s=s=="" and word or s.." "..word
+    end
+    line(w,i,s,bright)
+    return i+1
+end
+local guide={
+    {"Первая смена","Начни новую игру за одиночку с сюжетом Anomaly. В разделе «Долг» выбери семейную историю или свободный старт. Долг необязателен. За работой иди к местным жителям, а к Сидоровичу за следом Доктора.","Открывай «Сюжет» после вылазки. Дела и находки засчитываются заранее. За главы платят на рублёвый счёт."},
+    {"Полевые записи","На Кордоне, Болотах, Свалке, Агропроме, Янтаре, в Тёмной долине, на Затоне и Юпитере ищи посты из вкладки убежищ. Нужна дистанция до 85 м. Сигнал укажет ближайший непрочитанный узел.","Одна запись с точки. В финале можно вернуться к уже знакомому южному узлу. Для приёма открой сюжет и нажми «Принять»."},
+    {"Касса и рейсы","Касса работает рядом с кассиром. Рубли и валюту можно носить в пачках. Криптовалюта остаётся на счёте. В торговле клавиша V меняет способ оплаты. Проверяй курс перед подтверждением.","У посредника есть риск потери груза. В «Заказах» доступен курьер к личному ящику. Освободи место в приёмке заранее."},
+    {"Дежурство","Для производства нужен свой дом с привязанным ящиком. Проверь склад, питание и модули. Теневой канал рискует грузом. Посты дают задания на разведку, защиту, сопровождение и перемирие.","Ищи знакомых в контактах. Еда для голодного, бой и совместный заработок меняют отношения. У курьеров видны скатки."},
+    {"Сборы","В сетке рюкзака надень куртку или перчатки. Цельный костюм закрывает часть слоёв. Обвесы меняются в оружейной. Сравни патроны по бронепробитию, урону по мягкой цели и трассеру.","Для проверки патронов выбери оружие с загруженным новым типом. Для проверки аптечки оставь и её, и бинт в рюкзаке."},
+    {"Частоты","Следуй обычным заданиям «Живой легенды», затем «Смертного греха» и «Послесвечения». Провал родной сюжетной цепочки может прервать расследование. Сохраняйся перед штурмами.","Выборы необратимы после подтверждения. От того, кому уходят улики, зависят следующие цели, эпилог и постоянный бонус."}
+}
+local bonuses={"Кассы снижают комиссию на один процентный пункт.","Служба вывоза даёт скидку 20% на отправку заказа обвесов.",
+    "Кассы снижают комиссию на один процентный пункт.","Служба вывоза даёт скидку 20% на отправку заказа обвесов."}
+-- Optional evidence files. They remain open in free play and never expire.
+local files={
+    {"Пятый карман","grid cloth","Надень отдельную вещь и переложи или поверни предмет в сетке.","В вывернутом кармане подошвы мелом обведён размер. На складе детей обували за счёт погибших."},
+    {"Возвратный конверт","seal unseal tender","Собери пачку, вскрой её, проведи торговую сделку в другой валюте через V.","Банк брал разницу курса дважды. Мать Ветра подшила оба чека к одному заявлению."},
+    {"Биржевой шум","crypto mail_market","Запроси сводку рынка и обменяй BTC или ETH со счёта при связи с Большой землёй.","Время обменов совпадает с выходом колонн. Кто-то финансировал рейсы через внешний шлюз."},
+    {"Тонкий лёд","insured cargo_paid","Застрахуй груз у посредника и забери причитающийся расчёт.","Среди получателей страховой выплаты оказался человек, чью могилу показала тебе Лида."},
+    {"Склад номер ноль","home furniture reserve","В своём доме расставь оборудование и зарезервируй место под посылку курьера.","За ящиком лежал ключ. На бородке иголкой выцарапано имя «Лида»."},
+    {"Серая накладная","shadow production","Запусти производство и вложись в теневую поставку. Возможна полная потеря груза.","Номер пломбы уже был в ведомости. Контрабандисты возили лекарства в ящиках для запчастей."},
+    {"Большая земля","official production","Закажи официальную поставку через снабжение базы и запусти производство.","У завода был ещё один цех. В ночную смену к станкам ставили вернувшихся из Зоны."},
+    {"Двое на мосту","truce/report escort","Добейся временного перемирия или передай разведсводку и проведи поставку.","Один и тот же караульный подписался за обе стороны. Он ходил через мост каждый день."},
+    {"Ночная смена","balanced sleep clinic/balanced sleep care","В течение шести игровых часов совмести крупу, белок и чистую воду. Отдохни. При необходимости обратись за лечением или используй медикамент.","Лида узнала почерк фельдшера. В ведомости пропущена ночь, когда принимали первых выживших."},
+    {"Руки помнят","fit ammo skill","Установи обвес, проверь новый патрон в оружейной и получи первый уровень любого навыка.","Каждый Ветер левой рукой проверял крышку. Это был знак для своих."},
+    {"Поручитель","loan_issue loan_loan/loan_proof/contract mail_family","Погаси часть кредита или оспорь сумму семейного долга. Подойдёт и платёж по договору с письмом семье.","Сестра обнаружила ещё одного поручителя. Тот оставил свой адрес в графе свидетеля."},
+    {"Пропавший связист","service mail_roads","Закажи дорожную сводку и оплати ремонт узла связи или услуги связного.","Последний связист уцелел. С тех пор он запрашивает сводку дважды, под двумя именами."}
+}
+local function completed()
+    local n=0
+    for _,r in ipairs(files) do if test(r[2]) then n=n+1 end end
+    return n
+end
+local function files_page(w,line,button,v)
+    for _,k in ipairs(lz_skills.order) do
+        if lz_vitals.rank(k)>0 then note("skill");break end
+    end
+    local entry=files[v.file]
+    local done=test(entry[2])
+    line(w,1,"ЛИЧНЫЕ ДЕЛА    /    "..v.file.." из "..#files.."    /    "..entry[1],true)
+    line(w,2,done and "Закрыто" or "Открыто. Для основной линии выполнять необязательно.",true)
+    paragraph(w,line,3,entry[3])
+    if done then paragraph(w,line,7,entry[4],true) end
+    line(w,11,"Собрано "..completed().." из "..#files..". Шесть дел откроют запись после финала.")
+    button(w,9,"Назад");button(w,10,"Далее")
+end
+function draw(w,line,button,msg)
+    local v=w.story
+    if not book then line(w,2,"История доступна за одиночку с новой игры.");return end
+    local i=v.archive or book.step
+    button(w,5,"Архив <")
+    button(w,6,"Текущая")
+    button(w,7,"Справка")
+    button(w,8,"Записи")
+    if v.file then return files_page(w,line,button,v) end
+    if v.help then
+        local g=guide[v.help]
+        line(w,1,"СПРАВКА     /     "..v.help.." из "..#guide.."     /     "..g[1],true)
+        paragraph(w,line,3,g[2])
+        paragraph(w,line,8,g[3],true)
+        button(w,9,"Назад");button(w,10,"Далее");return
+    elseif v.tape then
+        line(w,1,"ПОЛЕВЫЕ ЗАПИСИ     /     "..(book.counts.tape or 0).." узлов",true)
+        line(w,2,"Последняя передача",true)
+        paragraph(w,line,3,book.last or "Записей пока нет. В справке есть список районов.")
+        if (book.counts.tape or 0)>0 then
+            line(w,7,"Плёнка "..v.tape,true)
+            paragraph(w,line,8,recordings[v.tape])
+            button(w,9,"Назад");button(w,10,"Далее")
+        end
+        return
+    elseif i>40 then
+        line(w,1,"ОБРАТНЫЙ АДРЕС    /    Эпилог    "..book.ending.." из 4",true)
+        paragraph(w,line,3,endings[book.ending])
+        paragraph(w,line,7,bonuses[book.ending],true)
+        if completed()>=6 then
+            paragraph(w,line,9,"Последняя запись. Щёлкает пружина. Отец спрашивает, кто в доме. Сестра смеётся. «Это наш почтальон. В первый раз пришёл за письмом для себя».",true)
+        else line(w,11,"Шесть личных дел откроют последнюю запись. Можно продолжать.") end
+        return
+    end
+    local ep=lz_episodes.episodes[i]
+    local q=ticket()
+    v.ticket=q
+    local past=v.archive~=nil
+    line(w,1,"ОБРАТНЫЙ АДРЕС     /     "..i.." из 40     /     "..ep.act,true)
+    line(w,2,ep.title.."     /     "..ep.voice,true)
+    paragraph(w,line,3,ep.text)
+    local alt=ep.alt and book.choices[i-1]==2
+    paragraph(w,line,6,past and (alt and ep.other or ep.goal) or q.goal,true)
+    local prev=book.choices[i-1]
+    if past then
+        local pick=book.choices[i]
+        paragraph(w,line,9,pick and (pick==1 and ep.u or ep.v) or "Глава закрыта. Выплачено на счёт "..book.ledger[i].." RUB.")
+        if i+1<book.step then button(w,10,"Архив >") end
+        return
+    end
+    if prev then
+        local p=lz_episodes.episodes[i-1]
+        paragraph(w,line,9,prev==1 and p.u or p.v)
+    elseif ep.a then
+        paragraph(w,line,9,"Решение изменит судьбу людей. Выбери ответ и подтверди его.")
+    else
+        local c=book.counts
+        line(w,9,"Плёнки "..(c.tape or 0).."     /     Письма семье "..(c.mail_family or 0).."     /     Работа "..(c.job or 0))
+    end
+    local k,d=antenna()
+    if k then
+        line(w,11,"Узел    "..game.translate_string(k).."    /    "..math.ceil(d).." м    /    приём до 85 м")
+        if d<=85 then button(w,8,"Принять") end
+    end
+    if v.pending then
+        local a=v.pending.option
+        line(w,12,"Подтвердить   /   "..(a==0 and "Закрыть главу" or a==1 and ep.a or ep.b).."?",true)
+        button(w,9,"Отмена");button(w,10,"Подтвердить")
+    elseif q.ok then
+        line(w,12,"Условия выполнены. "..(ep.a and "Выбери ответ." or "Можно закрыть главу."),true)
+        if ep.a then button(w,9,ep.a) end
+        button(w,10,ep.b or "Завершить")
+    else
+        line(w,12,"Дело открыто. Нажми «Текущая» для повторной проверки.")
+    end
+    if msg then line(w,13,msg,true) end
+end
+function action(w,n)
+    local v=w.story
+    local msg
+    if n==18 then w.story={file=1}
+    elseif n==6 then w.story={}
+    elseif n==5 then
+        if book.step>1 then w.story={archive=math.max(1,(v.archive or book.step)-1)}
+        else msg="Завершённых глав пока нет." end
+    elseif n==7 then w.story={help=1}
+    elseif n==8 then
+        if not v.file and not v.help and not v.tape and not v.archive and listen() then msg="Сигнал записан." end
+        w.story={tape=math.min(6,math.max(1,book.counts.tape or 0))}
+    elseif n==9 or n==10 then
+        local d=n==9 and -1 or 1
+        if v.file then v.file=(v.file+d-1)%#files+1
+        elseif v.help then v.help=(v.help+d-1)%#guide+1
+        elseif v.tape then v.tape=(v.tape+d-1)%math.max(1,math.min(6,book.counts.tape or 0))+1
+        elseif v.archive then v.archive=math.max(1,math.min(book.step-1,v.archive+d))
+        elseif v.pending then
+            if n==10 then
+                local step=v.pending.ticket.step
+                local ok=confirm(v.pending.ticket,v.pending.option)
+                msg=ok and ("Зачислено "..book.ledger[step].." RUB. Запись в архиве.") or "Проверь условия ещё раз."
+            end
+            v.pending=nil
+        elseif v.ticket and v.ticket.ok then
+            local ep=lz_episodes.episodes[v.ticket.step]
+            v.pending={ticket=v.ticket,option=ep.a and n-8 or 0}
+        end
+    end
+    w:Refresh(msg)
+end

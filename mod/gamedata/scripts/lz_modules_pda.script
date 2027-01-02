@@ -29,6 +29,12 @@ function draw(w,line,button,msg)
         button(w,14,"cancel");button(w,15,"confirm")
         msg=tr(p.ticket.op).."   "..p.ticket.delta.." RUB?"
     else
+        if q.level>0 then
+            button(w,8,"furn_place")
+            local room=lz_home.get(w.index)
+            if room and room.layout and room.layout[q.name] then button(w,9,"furn_store") end
+            line(w,13,lz_shelter.tr("furn_hint"))
+        end
         button(w,1,"prev");button(w,2,"next");button(w,3,"update")
         if not q.eta and q.level<q.cap and q.unlocked then button(w,6,"mod_build") end
         if not q.eta and q.item and q.level>0 then button(w,7,"mod_run") end
@@ -45,6 +51,9 @@ function action(w,n)
     elseif n<=2 then
         local count=lz_modules.limits_for(w.index)
         p.k=(p.k-1+(n==1 and -1 or 1))%count+1
+    elseif n==8 or n==9 then
+        local _,key=lz_furniture.place(w.index,lz_modules.names[p.k],n==9)
+        msg=lz_shelter.tr("furn_"..key)
     elseif n==6 or n==7 then
         p.ticket=lz_base.quote(w.index,1,p.k,n==6 and "build" or "run")
         if not p.ticket then msg=tr("fail") end

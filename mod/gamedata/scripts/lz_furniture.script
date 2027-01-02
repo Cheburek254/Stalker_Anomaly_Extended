@@ -1,0 +1,96 @@
+-- A placement is a local MT visual, never a second inventory item.
+-- The save only contains coordinates. The model path is always from this list.
+local models={
+    water={"balon\\kanistra",.006,.25},
+    kitchen={"cooking\\multi_fuel_stove",.006,.29},
+    clinic={"equipments\\quest\\box_toolkit_drug",.054,.19},
+    garden={"lz\\garden",.006,.39},
+    radio={"devices\\dev_fmradio\\dev_fmradio",.006,.09},
+    press={"equipments\\quest\\box_toolkit_ammo",.054,.19},
+    lab={"el_tehnika\\notebook",.006,.29},
+    still={"kitchen_room\\teapot_1",.006,.26},
+    bed={"equipments\\item_sleepbag",.014,.23},
+    rack={"box\\box_metall_01",.006,.33}
+}
+local function tag(i,k) return "lz_room_"..i.."_"..k end
+local function valid(r,k,p)
+    local spec=models[k]
+    if not spec or not r or not r.owned or not r.rect or type(p)~="table" then return false end
+    for _,v in ipairs({"x","y","z"}) do
+        if type(p[v])~="number" or not (math.abs(p[v])<100000) then return false end
+    end
+    local b,m=r.rect,spec[3]
+    return p.x>=b.x+m and p.x<=b.x+b.w-m and p.z>=b.z+m and p.z<=b.z+b.h-m and math.abs(p.y-b.y)<.8
+end
+local function supported()
+    return level and level.get_attachment and level.add_attachment and level.remove_attachment and getFS
+end
+local function remove(i,k)
+    local id=tag(i,k)
+    if level.get_attachment(id) then level.remove_attachment(id) end
+end
+local function spawn(i,k,p)
+    local name=tag(i,k)
+    local spec=models[k]
+    local path="dynamics\\"..spec[1]
+    if not getFS():exist("$game_meshes$",path..".ogf") then return false end
+    local a=level.get_attachment(name) or level.add_attachment(name,path)
+    if not a then return false end
+    a:set_position(p.x,p.y+spec[2],p.z)
+    a:ph_freeze(true)
+    return true
+end
+function place(i,k,clear)
+    local r=lz_home.get(i)
+    if not models[k] or not r or not r.owned or lz_home.here()~=i or not supported() then return false,"unavailable" end
+    if not lz_base.built(i,k) then return false,"unavailable" end
+    local layout=r.layout or {}
+    if clear then
+        if not layout[k] then return false,"unavailable" end
+        local ok=pcall(remove,i,k)
+        if not ok then return false,"unavailable" end
+        layout[k]=nil
+        return true,"stored"
+    end
+    local a=db.actor:position()
+    local d=db.actor:direction()
+    local l=math.sqrt(d.x*d.x+d.z*d.z)
+    if l<.01 then return false,"edge" end
+    local p={x=a.x+.9*d.x/l,y=a.y,z=a.z+.9*d.z/l}
+    if not valid(r,k,p) then return false,"edge" end
+    for name,q in pairs(layout) do
+        if name~=k and valid(r,name,q) and (p.x-q.x)^2+(p.z-q.z)^2<(models[k][3]+models[name][3]+.05)^2 then
+            return false,"crowded"
+        end
+    end
+    local box=lz_shelter.box(i)
+    if not box then return false,"unavailable" end
+    local b=box:position()
+    if (p.x-b.x)^2+(p.z-b.z)^2<(models[k][3]+.35)^2 then return false,"crowded" end
+    local ok,done=pcall(spawn,i,k,p)
+    if not ok or not done then return false,"unavailable" end
+    layout[k]=p
+    r.layout=layout
+    if lz_story then lz_story.note("furniture") end
+    return true,"placed"
+end
+local function restore()
+    if not supported() then return end
+    for i,s in ipairs(lz_home.sites) do
+        if s.map==level.name() then
+            local r=lz_home.get(i)
+            for k in pairs(models) do
+                local p=r and type(r.layout)=="table" and r.layout[k]
+                if valid(r,k,p) and lz_base.built(i,k) then
+                    local ok,done=pcall(spawn,i,k,p)
+                    if not ok or not done then printf("[Living Zone] furniture unavailable: "..k) end
+                else
+                    pcall(remove,i,k)
+                end
+            end
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",restore)
+end

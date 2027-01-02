@@ -5,8 +5,14 @@ local percent={
     mil_smart_terrain_7_10_freedom_trader_stalker=3, yan_stalker_sakharov=2,
     zat_a2_stalker_barmen=3
 }
-function rate(id)
+local function base_rate(id)
     local r=percent[id]
+    local ending=lz_story and lz_story.benefit()
+    if r and (ending==1 or ending==3) then return r-1 end
+    return r
+end
+function rate(id)
+    local r=base_rate(id)
     if not r then return end
     local rank=lz_core.charm()
     return rank==0 and r or lz_skills.value("charisma","commission",rank,r)
@@ -35,7 +41,7 @@ function offer(code,index,withdraw)
     if v and not v.bank and (withdraw or not lz_bank.accepts(r.id) or lz_core.pending()>=16) then return end
     if lz_bank and lz_bank.available(r.id,code,day,not v or v.bank)<n and withdraw then return end
     local value=n*(code=="UAH" and 50 or 1)*lz_wallet.get_rates(day)[code]
-    local fee=withdraw and math.ceil(value*percent[r.id]/100) or 0
+    local fee=withdraw and math.ceil(value*base_rate(r.id)/100) or 0
     local rank=lz_core.charm()
     if rank>0 then fee=lz_skills.charge(fee,"commission",rank) end
     return {ticket=lz_core.ticket(),day=day,desk=r.id,code=code,index=index,

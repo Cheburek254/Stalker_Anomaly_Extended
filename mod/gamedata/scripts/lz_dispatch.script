@@ -219,6 +219,7 @@ function command(op,ticket)
         return ok,ok and "cancelled" or "changed"
     elseif op=="collect" then
         local paid=lz_jobs.collect(b,a.id,side,now(),pay)
+        if paid and lz_story then lz_story.note("job_paid");lz_story.note(a.kind) end
         if paid and lz_family then lz_family.record("job",paid) end
         return paid~=nil,paid and "paid" or "changed"
     elseif op~="act" then return false,"changed" end

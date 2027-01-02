@@ -93,6 +93,10 @@ function sign(t)
     lz_bank.change(q.desk,"RUB",-now)
     if lz_family then lz_family.cost("fees",q.fee) end
     lz_core.shipment(math.floor(q.hour/24),q.desk,q.seq,q.sec,now,sale,q.mode)
+    if lz_story then
+        lz_story.note("cargo")
+        if q.insured then lz_story.note("insured") end
+    end
     return true,"accepted"
 end
 local function tick()
@@ -143,6 +147,7 @@ function collect(t)
     lz_bank.change(q.desk,"RUB",-q.amount)
     lz_core.shipment(math.floor(q.h/24),q.desk,q.id,q.sec,q.amount,cash,cash>0 and "payout" or "insurance")
     if cash>0 then lz_vitals.earn("logistics",6,"cargo"..q.id) end
+    if lz_story then lz_story.note("cargo_paid") end
     return true,"paid"
 end
 local function update()

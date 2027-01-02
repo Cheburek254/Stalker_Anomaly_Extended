@@ -45,6 +45,7 @@ function start(i,day)
     if not s or rooms[i] then return false,"changed" end
     if day<(s.day or 0) then return false,"early" end
     rooms[i]={hits=0,seen={}}
+    if lz_story then lz_story.note("survey") end
     return true,"accepted"
 end
 function near(i,map,p,smart)
@@ -71,6 +72,7 @@ function mark(i,map,p,smart,reset)
         end
     end
     r.b,r.rect,r.watch,r.checked,r.box=point(p),rect,nil,nil,nil
+    if lz_story then lz_story.note("marks") end
     return true,"marked"
 end
 function kill(i,map,pos,smart,id,sec)
@@ -155,6 +157,7 @@ function purchase(i,action,map,p,hour,box,hostile,amount,payer)
     if action=="repair" then
         r.owned=true
         r.seen={}
+        if lz_story then lz_story.note("home") end
         return true,"key"
     end
     r[action]=true
@@ -219,6 +222,7 @@ function load_state(data)
             r.checked=r.checked==true and r.watch~=nil
             r.bed=r.owned and r.bed==true
             r.rack=r.owned and r.rack==true
+            if not r.owned or type(r.layout)~="table" then r.layout=nil end
             if not r.owned or not valid_report(r.report) then r.report=nil end
             rooms[i]=r
         end

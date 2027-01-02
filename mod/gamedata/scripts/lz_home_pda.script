@@ -1,39 +1,14 @@
 -- MT dynamic tab. Distant inventory pages are read-only snapshots.
 local tab,window
 local function tr(k) return lz_shelter.tr(k) end
-local function pos(w,x,y,width,height)
-    w:SetWndPos(vector2():set(x,y))
-    w:SetWndSize(vector2():set(width,height))
-    return w
-end
 class "UILZHome" (CUIScriptWnd)
 function UILZHome:__init() super()
-    self:SetWndRect(Frect():set(0,0,1024,768))
-    local frame=CScriptXmlInit()
-    frame:ParseFile("pda_contacts.xml")
-    pos(frame:InitFrame("frame1",self),32,66,748,80)
-    pos(frame:InitFrame("frame2",self),32,152,748,490)
-    local xml=utils_ui.get_utils_xml()
-    self.rows,self.buttons,self.actions={},{},{}
-    for i=1,15 do
-        self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),49,i==1 and 76 or 162+(i-2)*28,710,24)
-        local y=i<=5 and 108 or i<=10 and 561 or 598
-        local key="lz_house_"..i
-        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),48+((i-1)%5)*144,y,136,28)
-        self.buttons[i]=btn
-        self:Register(btn,key)
-        local idx=i
-        self.actions[i]=function() self:Action(idx) end
-        self:AddCallback(key,ui_events.BUTTON_CLICKED,self.actions[i],self)
-    end
+    lz_panel.init(self,"home","lz_house_")
     self.index,self.page=1,1
 end
 function UILZHome:__finalize()
 end
-local function line(w,i,text,accent)
-    w.rows[i]:SetTextColor(accent and GetARGB(255,239,192,109) or GetARGB(255,215,223,221))
-    w.rows[i]:SetText(text or "")
-end
+local function line(w,i,text,gold) lz_panel.row(w,i,text,gold) end
 local function button(w,i,key)
     w.buttons[i]:Show(key~=nil)
     if key then w.buttons[i]:TextControl():SetText(tr(key)) end
@@ -68,10 +43,12 @@ local function command_view(w,msg)
     line(w,15,msg,true)
 end
 function UILZHome:Refresh(msg)
+    lz_panel.reset(self)
     for n=1,15 do line(self,n);button(self,n) end
     local i=self.index
     local s,r=lz_home.sites[i],lz_home.get(i)
     local here=lz_home.here()
+    if self.landing then return lz_shelf.draw(self,line,button,msg) end
     if self.contacts then return lz_contacts_pda.draw(self,line,button,msg) end
     if self.vitals then return lz_vitals_pda.draw(self,line,button,msg) end
     if self.modules then return lz_modules_pda.draw(self,line,button,msg) end
@@ -97,7 +74,7 @@ function UILZHome:Refresh(msg)
     button(self,12,"pop_title")
     button(self,13,"roads")
     local hour=lz_shelter.hour()
-    line(self,1,i.." / 6     "..tr("title"..i).."     "..tr("day").." "..math.floor(hour/24),true)
+    line(self,1,i.." / 6     "..tr("title"..i).."     "..tr("day").." "..(math.floor(hour/24)+1),true)
     button(self,1,"prev");button(self,2,"next");button(self,3,"update")
     local smart=lz_shelter.smart(i)
     local detail=tr("away")
@@ -136,6 +113,7 @@ function UILZHome:Refresh(msg)
         line(self,4,tr("bed").." "..(r.bed and tr("ready") or lz_home.cost.bed.." RUB").."     "..tr("rack")..
             " "..(r.rack and tr("ready") or lz_home.cost.rack.." RUB"))
         line(self,5,tr("controls"))
+        button(self,8,"landing")
         if not r.bed then button(self,6,"bed") end
         if not r.rack then button(self,7,"rack") end
         if here==i and lz_base_pda then button(self,9,"mod_tab");button(self,10,"factory") end
@@ -171,6 +149,7 @@ function UILZHome:Action(n)
     local i=self.index
     local r=lz_home.get(i)
     local ok,reason
+    if self.landing then return lz_shelf.action(self,n) end
     if self.contacts then return lz_contacts_pda.action(self,n) end
     if self.vitals then return lz_vitals_pda.action(self,n) end
     if self.modules then return lz_modules_pda.action(self,n) end
@@ -193,6 +172,7 @@ function UILZHome:Action(n)
         elseif n<=2 then self.route=(self.route-1+(n==1 and -1 or 1))%#lz_roads.paths+1 end
         return self:Refresh()
     end
+    if n==8 and r and r.owned and not self.pending then self.landing={};return self:Refresh() end
     if n==12 and not self.pending then self.contacts={index=1};return self:Refresh() end
     if n==11 and not self.pending then self.vitals={};return self:Refresh() end
     if n==13 and not self.pending then self.route=1;return self:Refresh() end
@@ -225,6 +205,7 @@ function UILZHome:Action(n)
 end
 function get_ui()
     window=window or UILZHome()
+    window.landing=nil
     window.vitals,window.contacts=nil,nil
     window.pending,window.production,window.route=nil,nil,nil
     window.point,window.pay_path,window.quote,window.orders,window.modules=nil,nil,nil,nil,nil

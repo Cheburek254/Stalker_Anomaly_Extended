@@ -1,17 +1,18 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Живая Зона · пакеты для теста</title>
 <style>body{background:#121c19;color:#c9d6cb;max-width:900px;margin:5% auto;padding:16px;font:17px/1.6 system-ui}a,h2{color:#e4b56d}article{padding:18px;border:1px solid #48584e;margin:12px 0;background:#1a2622}code{overflow-wrap:anywhere;font-size:14px}small{display:block;color:#a6bfaa}b{color:#dbe9c8}</style>
-<h1>Пакеты для проверки 0.35.8</h1>
-<p>Основной профиль Living Zone готов к первому запуску с диагностикой. Для него достаточно русской Anomaly 1.5.3, MT 2026.12.26 и мода. Отдельная сборка движка и GAMMA целиком не требуются. Контрольный профиль MT Clean. Для сравнения анимаций используй LZ Animations.</p>
-<h2>Скачаны отдельно</h2>
-<p>Папка <code>outputs/Test-Addons</code> рядом с каталогом проекта. Оба архива оставлены выключенными. При просмотре списка файлов не обнаружено совпадений с именами файлов мода. Совместимость в игре ещё не проверена.</p>
+<h1>Пакеты для проверки 0.35.9</h1>
+<p>Основной профиль LZ Animations запускает русскую Anomaly 1.5.3 MT с тремя внешними пакетами, Living Zone и диагностикой. Для сравнения есть Living Zone без пакетов и MT Clean без нашего мода. Отдельная сборка движка и GAMMA целиком не требуются.</p>
+<h2>Установлены в LZ Animations</h2>
+<p>Архивы в <code>outputs/Test-Addons</code> рядом с каталогом проекта. В основном профиле включены MCM, FDDA, основная часть анимаций пищи, Living Zone и диагностика. FDDA переопределяет ui_sleep_dialog.script, а MCM заменяет ui_main_menu.script. Сравни сон, применение предмета и доступность инвентаря в отдельных новых играх.</p>
 <article><b>01　<a href="https://github.com/RAX-Anomaly/Anomaly-Mod-Configuration-Menu/tree/0e0484ba9636336abee8e89a79c2daece5249689">MCM 1.7.2</a></b><br>В архиве репозитория выбери корневой каталог с gamedata. Проверить главное меню, записи в настройках и возврат из игры. Затем подключить базовый FDDA.
 <small>MCM-1.7.2-0e0484b.zip · SHA-256</small><code>d7e938d4aaa8397defe40a6f8992524b5f6fb8f668ada12994712dc150f3147b</code></article>
-<article><b>03　<a href="https://github.com/Mirrowel/FDDA-enhanced-animations-Food-n-Drinks/releases/tag/1.2N">FDDA Enhanced Food and Drinks 1.2N</a></b><br>Установить только после п. 02. Через FOMOD выбрать нужные предметы. В архиве 45 моделей OGF и 97 текстур DDS. Проверить остаток доз, отмену, смену оружия и повторную загрузку.
+<article><b>02　<a href="https://github.com/FeelFried/FDDA-for-STALKER-Anomaly/tree/c012623f7affac2a0a9973f4e44c743b85794fcf">FDDA · исходный репозиторий автора</a></b><br>164 модели, 29 файлов движений OMF, 30 камерных анимаций. Импортированы игровые ресурсы. Проверены контрольная сумма и синтаксис Lua.
+<small>FDDA-c012623.zip · SHA-256</small><code>5f061c4d9d58f98a08d9779dad3fe52a82814f750768d49e9f78fded51c7ac60</code></article>
+<article><b>03　<a href="https://github.com/Mirrowel/FDDA-enhanced-animations-Food-n-Drinks/releases/tag/1.2N">FDDA Enhanced Food and Drinks 1.2N</a></b><br>Взята основная часть без смены вариантов хлеба, воды и колбасы, без Coffee in the Zone и Western Goods. Установлено 28 моделей OGF и 18 наборов движений OMF. Проверить остаток доз, отмену, смену оружия и повторную загрузку.
 <small>FDDA-Enhanced-Food-1.2N.7z · SHA-256</small><code>5f384365d7c3b7fd81dd1c36f3553984da37f94cfd25c44605ed7d4e84406d61</code></article>
-<h2>Для следующего этапа с анимациями</h2>
-<p>При автоматической загрузке ModDB вернул HTTP 403. Ниже страницы для ручного получения пакетов. Проверять каждый по отдельности после стабильного прогона без анимаций.</p>
-<article>02　<a href="https://www.moddb.com/mods/stalker-anomaly/addons/food-drug-and-drinks-animations-reuploaded/">Базовый FDDA</a> · еда, лекарства и разделка. Сперва без анимаций рюкзака и подбора. Затем п. 03.<br>
-04　<a href="https://www.moddb.com/addons/start/217549">Анимация болта</a> · бросок и возврат к оружию.<br>
+<h2>Дополнительные анимации</h2>
+<p>Для АК, болта и ножа используются авторские смещения рук поверх родных клипов Anomaly. Их можно отключить в настройках совместимости. Сторонние полные замены ниже не установлены. Автоматическая загрузка с ModDB вернула HTTP 403. Перед проверкой любого пакета отключить внутреннее управление анимациями.</p>
+<article>04　<a href="https://www.moddb.com/addons/start/217549">Анимация болта</a> · бросок и возврат к оружию.<br>
 05　<a href="https://www.moddb.com/mods/stalker-anomaly/addons/yet-another-knife-reanimation-v22">Нож</a> · удар и разделка.<br>
 06　<a href="https://www.moddb.com/mods/stalker-anomaly/addons/ak-reanimation-moddb-release">Семейство АК</a> · прицел, руки, крышка и сохранение нашей баллистики.</article>
 <p><a href="https://github.com/Grokitach/Stalker_GAMMA/blob/main/G.A.M.M.A/modpack_data/modpack_maker_list.txt">Исходный список GAMMA</a>. Не переносить целиком профили или сторонние ресурсы в Git.</p></html>

@@ -85,6 +85,7 @@ function toggle(id)
     if it.worn then nextGear[k]=nil else nextGear[k]={sec=it.sec,id=id} end
     local trial=lz_ruck.current(false,nextGear)
     if trial.overflow>old.overflow then return false,"gear_full" end
+    if not it.worn and lz_story then lz_story.note("cloth") end
     worn=nextGear
     sync(trial.layers.bonus)
     lz_ruck.commit(trial)

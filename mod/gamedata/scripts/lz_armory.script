@@ -10,42 +10,14 @@ local function result(ok,code)
     if bench_codes[code] then return game.translate_string("st_lz_bench_"..code) end
     return tr(code)
 end
-local function pos(w,x,y,width,height)
-    w:SetWndPos(vector2():set(x,y))
-    w:SetWndSize(vector2():set(width,height))
-    return w
-end
-
 class "UILZArmory" (CUIScriptWnd)
 function UILZArmory:__init() super()
-    self:SetWndRect(Frect():set(0,0,1024,768))
-    local frame=CScriptXmlInit()
-    frame:ParseFile("pda_contacts.xml")
-    pos(frame:InitFrame("frame1",self),32,66,748,80)
-    pos(frame:InitFrame("frame2",self),32,152,748,490)
-    local xml=utils_ui.get_utils_xml()
-    self.rows,self.buttons,self.actions={},{},{}
-    for i=1,15 do
-        self.rows[i]=pos(xml:InitTextWnd("item_info:weight",self),49,
-            i==1 and 76 or 162+(i-2)*28,710,24)
-        local y=i<=5 and 108 or i<=10 and 561 or 598
-        local key="lz_work_"..i
-        local btn=pos(xml:Init3tButton("multi_choice:form:btn_ok",self),48+((i-1)%5)*144,y,136,28)
-        self.buttons[i]=btn
-        self:Register(btn,key)
-        local idx=i
-        self.actions[i]=function() self:Action(idx) end
-        self:AddCallback(key,ui_events.BUTTON_CLICKED,self.actions[i],self)
-    end
+    lz_panel.init(self,"armory","lz_work_")
     self.bank=1
 end
 function UILZArmory:__finalize()
 end
-local function row(self,i,text,gold)
-    local obj=self.rows[i]
-    obj:SetTextColor(gold and GetARGB(255,239,192,109) or GetARGB(255,215,223,221))
-    obj:SetText(text or "")
-end
+local function row(w,i,text,gold) lz_panel.row(w,i,text,gold) end
 local function button(self,i,k,suffix)
     local b=self.buttons[i]
     b:Show(k~=nil)
@@ -68,10 +40,11 @@ function UILZArmory:Select(delta)
 end
 
 function UILZArmory:Refresh(msg)
+    lz_panel.reset(self)
     local gun=weapon(self)
     for i=1,15 do row(self,i);button(self,i,nil) end
     row(self,1,game.translate_string("st_lz_armory").."   /   "..tr("account").."   "..
-        lz_core.balance("RUB").." RUB      "..tr("day").." "..lz_wallet.get_day(),true)
+        lz_core.balance("RUB").." RUB      "..(lz_home and lz_home.here() and "В убежище" or "В поле"),true)
     local delivery=lz_core.delivery()
     if delivery then
         row(self,14,tr("delivery").."  "..#delivery.queue.."    /    "..tr("due").." "..delivery.due,true)
@@ -88,12 +61,26 @@ function UILZArmory:Refresh(msg)
     local slots=lz_builds.slots(gun)
     local selected=slots[self.index]
     local chosen=self.plan[selected]
+    if selected then lz_panel.select_row(self,self.index+2) end
     local current=lz_bench.current(gun)
     row(self,2,ui_item.get_sec_name(self.sec).."  #"..self.id.."   /   "..game.translate_string("st_lz_family_"..group),true)
     for i,slot in ipairs(slots) do
         local k=self.plan[slot]
         local tail=k and ("   /   "..tr(q.status[k]).."   "..q.prices[k].." RUB") or ""
         row(self,i+2,(i==self.index and "> " or "   ")..tr(slot).."    "..title(k)..tail,i==self.index)
+    end
+    local ammo=group~="knife" and group~="axe" and group~="throw" and gun.get_ammo_type and gun:get_ammo_type()
+    if ammo and SYS_GetParam then
+        local names=SYS_GetParam(0,self.sec,"ammo_class","") or ""
+        local idx=0
+        for key in names:gmatch("[^,%s]+") do
+            if ammo==idx then
+                if lz_story and key:match("^ammo_lz_") then lz_story.note("ammo") end
+                row(self,2,ui_item.get_sec_name(self.sec).."  /  "..ui_item.get_sec_name(key).."  /  #"..self.id,true)
+                break
+            end
+            idx=idx+1
+        end
     end
     row(self,9,tr("current").."   "..title(current[selected]))
     if chosen then row(self,10,tr("draft").."    "..game.translate_string("st_"..chosen.."_effect")) end
@@ -113,7 +100,11 @@ function UILZArmory:Refresh(msg)
     if chosen and (q.status[chosen]=="active" or q.status[chosen]=="owned") then button(self,9,"remove") end
     button(self,10,"apply");button(self,11,"refresh")
     if not delivery and #q.missing>0 then button(self,12,"buy") end
-    row(self,15,msg or tr("tip"),msg~=nil)
+    if lz_fit_visual.available(gun) then
+        button(self,14,lz_fit_visual.enabled(gun) and "hide_model" or "show_model")
+    end
+    local hint=chosen and (lz_fittings.parts[chosen].field and "Можно установить в поле." or "Установка на базе без расхода инструментов.")
+    row(self,15,msg or hint or tr("tip"),msg~=nil)
 end
 
 function UILZArmory:Action(i)
@@ -129,6 +120,9 @@ function UILZArmory:Action(i)
             elseif p.remove then msg=result(lz_bench.remove(gun,p.remove));self:Select(0)
             elseif p.save then msg=result(lz_builds.save(gun,self.bank,self.plan)) end
         end
+    elseif i==14 and gun then
+        local visible=lz_fit_visual.toggle(gun)
+        msg=visible and "Модели деталей включены." or "Модели деталей скрыты. Характеристики сохранены."
     elseif i==13 then msg=result(lz_core.collect_fittings())
     elseif i<=2 then self:Select(i==1 and -1 or 1)
     elseif not gun or i==11 then self:Select(0)

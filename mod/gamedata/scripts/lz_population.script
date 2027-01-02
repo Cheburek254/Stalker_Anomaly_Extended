@@ -75,6 +75,28 @@ local function destination(q,k)
     local o=entry and entry.smrt
     if o and q.position:distance_to(o.position)<=65 then return o:name() end
 end
+-- Cosmetic only. Keep the faction mesh, AI, skeleton and actual loot unchanged.
+local packs={courier="porter",medic="medbag",guard="guard"}
+function dress(o,p,escort)
+    if not (o and o.add_attachment and o.get_attachment and o.remove_attachment and o.get_bone_id and getFS) then return end
+    local kind=(p.role~="guard" or escort) and packs[p.role]
+    local key="lz_field_pack"
+    local a=o:get_attachment(key)
+    local model=kind and "dynamics\\lz\\"..kind
+    if a and (not model or a:get_model()~=model) then o:remove_attachment(key);a=nil end
+    if not model or a or not getFS():exist("$game_meshes$",model..".ogf") then return end
+    local bone=o:get_bone_id("bip01_spine1",false)
+    if not bone or bone<1 or bone>=65535 or o:bone_name(bone,false)~="bip01_spine1" then return end
+    a=o:add_attachment(key,model)
+    if not a then return end
+    a:set_type(1)
+    a:set_parent_bone(bone)
+    a:set_rotation(180,0,-90)
+    local z=p.armor and -.215 or -.19
+    a:set_position(kind=="medbag" and .11 or .19,0,z)
+    local k=p.gear==3 and 1 or .91
+    a:set_scale(k,k,k)
+end
 function visit(q,k)
     if not q.squad_members or (IsWarfare and IsWarfare()) then return end
     local h=clock()
@@ -111,6 +133,14 @@ function visit(q,k)
     end
     if #all==0 then groups[q.id]=nil;return end
     lz_people.shift(w,all,env)
+    local convoy=supplied
+    for _,p in ipairs(all) do if p.role=="courier" then convoy=true end end
+    for _,p in ipairs(all) do
+        if online[p.id] then
+            local ok,err=pcall(dress,online[p.id],p,convoy)
+            if not ok then printf("[Living Zone] pack overlay failed: %s",tostring(err)) end
+        end
+    end
     if post and env.open and not env.busy then
         for _,p in ipairs(all) do
             local o=online[p.id]
@@ -203,6 +233,7 @@ function help(ticket)
     p.food,p.water=math.min(100,p.food+62),math.min(100,p.water+70)
     revision=revision+1
     goodwill(level.object_by_id(p.id),lz_people.attitude(p,"aid",q.h))
+    if lz_story then lz_story.note("aid") end
     return true,"pop_done"
 end
 function on_game_start()

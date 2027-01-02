@@ -1,0 +1,22 @@
+<w>
+    <bezel width="1" height="1" stretch="1"><texture>lz_screen_header</texture></bezel>
+    <display width="1" height="1" stretch="1"><texture>lz_screen_body</texture></display>
+    <selection width="1" height="1" stretch="1"><texture>lz_screen_selection</texture></selection>
+    <cell width="1" height="1" stretch="1"><texture>lz_screen_cell</texture></cell>
+    <finance width="1" height="1" stretch="1"><texture>st_lz_finance_e</texture></finance>
+    <home width="1" height="1" stretch="1"><texture>st_lz_home_tab_e</texture></home>
+    <armory width="1" height="1" stretch="1"><texture>st_lz_armory_e</texture></armory>
+    <label width="710" height="25"><text align="l" font="letterica16" color="ui_gray_3"/></label>
+    <button5 width="142.0000" height="28">
+        <texture>lz_btn</texture>
+        <text font="letterica16" align="c"> </text>
+    </button5>
+    <button6 width="117.6667" height="28">
+        <texture>lz_btn</texture>
+        <text font="letterica16" align="c"> </text>
+    </button6>
+    <button8 width="87.2500" height="28">
+        <texture>lz_btn</texture>
+        <text font="letterica16" align="c"> </text>
+    </button8>
+</w>

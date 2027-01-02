@@ -103,8 +103,8 @@ class Reader(unittest.TestCase):
         self.log=self.root/'xray_test.log'
     def run_events(self,*events,tail='[xrLogger] InternalCloseLog',encoding='utf8'):
         turn=0
-        lines=['[Living Zone] 0.35.8 core ready']
-        for n,event in enumerate(('boot build=0.35.8','ready')+events,1):
+        lines=['[Living Zone] 0.35.9 core ready']
+        for n,event in enumerate(('boot build=0.35.9','ready')+events,1):
             if event=='load':
                 turn+=1
             lines.append(f'[LZTEST] v=1 seq={n} load={turn} ms=1 map=bar event={event}')
@@ -124,6 +124,10 @@ class Reader(unittest.TestCase):
         page=(self.root/'analysis35.html').read_text('utf8')
         self.assertIn('ошибка &lt;script&gt;',page)
         self.assertNotIn('PrivateUser',page)
+    def test_story_boundaries(self):
+        r=self.run_events('state chapter=5','state chapter=3','state chapter=41','load','state chapter=1','state chapter=41 ending=3')
+        self.assertEqual(r['types']['Откат или неверный номер главы'],1)
+        self.assertEqual(r['types']['Нет эпилога после финала'],1)
     def test_warning_signals(self):
         r=self.run_events(*(['begin call=1 op=test','end call=1 op=test result=deny reason=funds']*3),
                           'delay dt=500','observer_error at=ledger',tail='[Living Zone] receipt skipped: nil')
@@ -142,7 +146,7 @@ class Reader(unittest.TestCase):
         profile.write_bytes(b'# Test\r\n+Living Zone\r\n-Extra\r\n')
         core=root/'mods/Living Zone/gamedata/scripts/lz_core.script'
         core.parent.mkdir(parents=True)
-        core.write_bytes(b'[Living Zone] 0.35.8 core ready')
+        core.write_bytes(b'[Living Zone] 0.35.9 core ready')
         from unittest.mock import patch
         with patch.object(diag,'OUT',root):
             for _ in range(2):

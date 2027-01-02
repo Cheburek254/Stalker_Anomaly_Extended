@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Живая Зона · модели</title><style>
+*{box-sizing:border-box}body{max-width:1080px;padding:24px;margin:auto;background:#111917;color:#dbe1d2;font:16px/1.5 system-ui}header{color:#d8aa6d;letter-spacing:3px;font-size:13px}h1{font-size:clamp(28px,5vw,47px);font-weight:550;margin:12px 0 20px}main{display:grid;grid-template-columns:245px 1fr;gap:14px}nav{display:grid;gap:6px;max-height:610px;overflow:auto;align-content:start}nav button{font-size:14px}select{font:inherit;background:#24322c;color:#ffe1a0;padding:9px;border:1px solid #57635b;margin-bottom:14px}button[hidden]{display:none}button{background:#24322c;border:1px solid #425348;padding:10px 12px;color:#b9c9b8;font:inherit;cursor:pointer;text-align:left}button:hover,button[aria-pressed=true]{background:#473e2e;border-color:#c79955;color:#ffd289}article{min-width:0;background:#1a2823;border:1px solid #425348}canvas{display:block;width:100%;touch-action:none;cursor:grab;background:repeating-linear-gradient(90deg,transparent 0 31px,#98af940b 31px 32px),repeating-linear-gradient(0deg,transparent 0 31px,#98af940b 31px 32px),radial-gradient(#37443b,#141e1b)}footer{padding:10px 15px;display:flex;align-items:center;gap:15px;flex-wrap:wrap}strong{color:#e8bd7e}p,span{color:#9eaf9d}input{accent-color:#e4a857}@media(max-width:680px){main{grid-template-columns:1fr}nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header>LIVING ZONE　/　0.35.9　/　OGF</header>
+<h1>Снаряжение Зоны</h1>
+<select id="group" aria-label="Категория"><option>Снаряжение</option><option>Патроны</option><option>Одежда</option><option>Деньги</option><option>Обвесы</option></select>
+<main><nav id="nav"></nav><article><canvas width="1200" height="730" id="canvas"></canvas>
+<footer><strong id="name"></strong><span id="counts"></span></footer>
+<footer><button id="reset">Исходный вид</button><label><input id="wire" type="checkbox"> Сетка</label><label>Масштаб <input id="zoom" type="range" min="60" max="170" value="100"></label></footer></article></main>
+<p>Тяни мышью или пальцем, чтобы повернуть предмет. Геометрия взята из новых OGF сборки. Здесь упрощённые материалы и свет. Посадку в руках, коллизии и шейдеры нужно оценить в X-Ray.</p>
+<script>
+const data=@@DATA@@,$=id=>document.getElementById(id),canvas=$('canvas'),c=canvas.getContext('2d')
+let yaw=1.05,pitch=-.36,i=0,drag=null
+function draw(){
+ const m=data.items[i],v=m.vertices
+ const center=[0,1,2].map(j=>(Math.min(...v.map(p=>p[j]))+Math.max(...v.map(p=>p[j])))/2)
+ const size=Math.max(...v.map(p=>Math.hypot(...p.map((x,j)=>x-center[j]))))
+ const a=Math.cos(yaw),b=Math.sin(yaw),f=Math.cos(pitch),g=Math.sin(pitch),scale=317/size*Number($('zoom').value)/100
+ const pts=v.map(p=>{const [x,y,z]=p.map((t,j)=>t-center[j]),d=z*a-x*b
+ return [600+(x*a+z*b)*scale,365-(y*f-d*g)*scale,y*g+d*f]})
+ const faces=m.faces.map(([i,j,k,col])=>[pts[i],pts[j],pts[k],col,pts[i][2]+pts[j][2]+pts[k][2]]).sort((a,b)=>a[4]-b[4])
+ c.clearRect(0,0,1200,730)
+ for(const [p,q,r,k] of faces){
+  const u=[(q[0]-p[0])/scale,(p[1]-q[1])/scale,q[2]-p[2]],v=[(r[0]-p[0])/scale,(p[1]-r[1])/scale,r[2]-p[2]]
+  const nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]
+  if(nz<=0)continue
+  const l=.6+.83*Math.max(0,(-.4*nx+.78*ny+.46*nz)/Math.hypot(nx,ny,nz))
+  c.fillStyle='rgb('+data.colors[k].match(/../g).map(s=>Math.round(parseInt(s,16)*l)).join(',')+')'
+  c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.lineTo(r[0],r[1]);c.closePath();c.fill()
+  c.strokeStyle=$('wire').checked?'#bbc8ae':c.fillStyle;c.lineWidth=$('wire').checked?1.2:.55;c.stroke()
+ }
+ $('counts').textContent=m.key+'.ogf　·　'+m.faces.length+' треугольников'
+ $('name').textContent=m.name
+ ;[...$('nav').children].forEach((el,n)=>el.setAttribute('aria-pressed',String(n===i)))
+}
+function reset(){yaw=i>=10?.46:i===9?.68:1.05;pitch=i>=10?.84:.36;$('zoom').value=100;draw()}
+data.items.forEach((v,n)=>{const a=document.createElement('button');a.textContent=v.name;a.onclick=()=>{i=n;reset()};$('nav').append(a)})
+function filter(group){
+ let first=-1
+ ;[...$('nav').children].forEach((el,n)=>{el.hidden=data.items[n].group!==group;if(!el.hidden&&first<0)first=n})
+ if(first>=0){i=first;$('nav').scrollTop=0;reset()}
+}
+$('group').onchange=()=>filter($('group').value)
+filter('Снаряжение')
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()}}
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null
+$('reset').onclick=reset;$('zoom').oninput=$('wire').onchange=draw;reset()
+</script></html>

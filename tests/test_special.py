@@ -84,9 +84,10 @@ class Orders(unittest.TestCase):
             site=2;boxid=90
             box={id=function()return boxid end}
             lz_home.here=function()return site end
-            lz_home.get=function()return {owned=true} end
+            local room={owned=true,box={id=90},report={rows={}}}
+            lz_home.get=function()return room end
             lz_shelter.box=function()return box end
-            lz_shelter.scan=noop
+            lz_shelter.scan=function()return true end
             lz_comms.status=function()return {zone=signal}end
             lz_patrol.status=function()return blocked and 30 or 0 end
             function alife_create(sec,parent,inside)

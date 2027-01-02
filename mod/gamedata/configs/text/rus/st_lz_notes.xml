@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_lz_notes_rub"><text>Пачка купюр · 1000 RUB</text></string>
+<string id="st_lz_notes_rub_desc"><text>Наличными в пачке 1000 RUB. Можно оставить в тайнике. Чтобы потратить деньги, положите пачку в рюкзак и выберите нужную валюту в КПК / Финансы / Касса / Открыть пачку.</text></string>
+<string id="st_lz_notes_usd"><text>Пачка купюр · 10 USD</text></string>
+<string id="st_lz_notes_usd_desc"><text>Наличными в пачке 10 USD. Можно оставить в тайнике. Чтобы потратить деньги, положите пачку в рюкзак и выберите нужную валюту в КПК / Финансы / Касса / Открыть пачку.</text></string>
+<string id="st_lz_notes_eur"><text>Пачка купюр · 10 EUR</text></string>
+<string id="st_lz_notes_eur_desc"><text>Наличными в пачке 10 EUR. Можно оставить в тайнике. Чтобы потратить деньги, положите пачку в рюкзак и выберите нужную валюту в КПК / Финансы / Касса / Открыть пачку.</text></string>
+<string id="st_lz_notes_uah"><text>Пачка купюр · 500 UAH</text></string>
+<string id="st_lz_notes_uah_desc"><text>Наличными в пачке 500 UAH. Можно оставить в тайнике. Чтобы потратить деньги, положите пачку в рюкзак и выберите нужную валюту в КПК / Финансы / Касса / Открыть пачку.</text></string>
+</string_table>

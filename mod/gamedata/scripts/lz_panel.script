@@ -1,0 +1,148 @@
+-- Shared X-Ray PDA shell. Children are owned by the active CUIScriptWnd.
+function pos(w,x,y,width,height)
+    w:SetWndPos(vector2():set(x,y))
+    w:SetWndSize(vector2():set(width,height))
+    return w
+end
+local function ink(o,txt,bright)
+    o:SetTextColor(bright and GetARGB(255,244,193,111) or GetARGB(255,202,218,191))
+    o:SetText(txt or "")
+end
+local function text(w,x,y,width,h)
+    local t=pos(w.panel.xml:InitTextWnd("label",w),x,y,width,h)
+    if t.SetEllipsis then t:SetEllipsis(true) end
+    return t
+end
+local function art(w,id,x,y,width,h)
+    return pos(w.panel.xml:InitStatic(id,w),x,y,width,h)
+end
+function init(w,kind,prefix)
+    w:SetWndRect(Frect():set(0,0,1024,768))
+    local x=CScriptXmlInit()
+    x:ParseFile("lz_terminal.xml")
+    local p={xml=x,kind=kind,cells={},values={}}
+    w.panel=p
+    local money=kind=="finance"
+    local native=CScriptXmlInit()
+    native:ParseFile("pda_contacts.xml")
+    pos(native:InitFrame("frame1",w),28,44,764,103)
+    pos(native:InitFrame("frame2",w),28,152,764,548)
+    if x.InitStatic then
+        art(w,"bezel",34,50,752,91)
+        art(w,"display",34,158,752,536)
+        art(w,kind,47,56,25,25)
+        p.select=art(w,"selection",46,196,724,26)
+        p.select:Show(false)
+        if kind=="home" then
+            for i=1,24 do
+                local cell=art(w,"cell",454+(i-1)%12*26,465+math.floor((i-1)/12)*21,22,17)
+                cell:Show(false)
+                p.cells[i]=cell
+            end
+        end
+    end
+    p.signal=text(w,85,56,290,24)
+    p.location=text(w,385,56,255,24)
+    p.time=text(w,640,56,135,24)
+    w.rows,w.buttons,w.actions={},{},{}
+    for i=1,money and 14 or 15 do
+        local y=i==1 and 82 or 170+(i-2)*28
+        w.rows[i]=text(w,53,y,711,25)
+        local top=money and (i<=4 or i>=11) or (not money and i<=5)
+        local cols=money and (top and 8 or 6) or 5
+        local index=money and (i>=11 and i-7 or (i<=4 and i-1 or i-5)) or (i-1)%5
+        local step=730/cols
+        local key=prefix..i
+        local b=pos(x:Init3tButton("button"..cols,w),45+index*step,top and 108 or
+            (money and 585 or (i<=10 and 575 or 613)),step-4,28)
+        w.buttons[i]=b
+        w:Register(b,key)
+        local n=i
+        w.actions[i]=function() w:Action(n) end
+        w:AddCallback(key,ui_events.BUTTON_CLICKED,w.actions[i],w)
+    end
+    if money then
+        for i=15,18 do
+            local key=prefix..i
+            local b=pos(x:Init3tButton("button5",w),i==17 and 629 or i==18 and 483 or 45+(i-15)*146,620,142,28)
+            w.buttons[i]=b
+            w:Register(b,key)
+            local n=i
+            w.actions[i]=function() w:Action(n) end
+            w:AddCallback(key,ui_events.BUTTON_CLICKED,w.actions[i],w)
+            b:Show(false)
+        end
+    end
+    p.hint=text(w,53,655,710,30)
+    if p.hint.SetTextComplexMode then p.hint:SetTextComplexMode(true) end
+    if money then
+        for i=1,7 do
+            p.values[i]={text(w,260,170+(i-1)*28,215,25),text(w,518,170+(i-1)*28,231,25)}
+        end
+    end
+end
+function reset(w,net)
+    local p=w.panel
+    if not p then return end
+    if p.select then p.select:Show(false) end
+    for _,pair in ipairs(p.values) do for _,v in ipairs(pair) do v:Show(false) end end
+    for _,cell in ipairs(p.cells) do cell:Show(false) end
+    if not net and lz_comms and lz_comms.status then net=lz_comms.status() end
+    net=net or {}
+    local name=level and level.name and level.name()
+    local clock=level and level.get_time_hours and level.get_time_minutes and
+        string.format("%02d:%02d",level.get_time_hours(),level.get_time_minutes()) or ""
+    local signal=net.bank and (net.external and "ÁÀÍÊ   /   ÁÎËÜØÀß ÇÅÌËß" or "ÑÅÒÜ ÇÎÍÛ   /   ÁÀÍÊ") or
+        (net.zone and "ÑÅÒÜ ÇÎÍÛ   /   ÁÀÍÊ ÍÅÄÎÑÒÓÏÅÍ" or "ÍÅÒ ÑÂßÇÈ")
+    ink(p.signal,signal,not net.bank)
+    ink(p.location,name and game.translate_string(name) or "")
+    ink(p.time,"Ä "..(lz_wallet.get_day()+1).."    "..clock,true)
+    ink(p.hint,p.kind=="finance" and "Îáìåí è ïåðåâîäû òðåáóþò ïîäòâåðæäåíèÿ. Íàëè÷íûå è ñ÷¸ò ó÷èòûâàþòñÿ îòäåëüíî." or
+        p.kind=="home" and "Çàùèòà äåéñòâóåò â ïðåäåëàõ îòìå÷åííîé êîìíàòû." or "Âûáåðèòå îðóæèå è ñëîò äëÿ èçìåíåíèÿ ñáîðêè.")
+end
+function select_row(w,i)
+    if w.panel and w.panel.select then
+        pos(w.panel.select,46,169+(i-2)*28,724,26):Show(true)
+    end
+end
+function row(w,i,txt,bright)
+    local p=w.panel
+    if p and i==15 and txt and txt~="" then
+        ink(p.hint,txt,bright)
+        txt=""
+    end
+    ink(w.rows[i],txt,bright)
+end
+function wallet(w)
+    local panel=w.panel
+    local account,core=lz_wallet,lz_core
+    row(w,2,"ÂÀËÞÒÀ",true)
+    local function pair(i,a,b,active)
+        local values=panel.values[i]
+        for n,value in ipairs({a,b}) do
+            values[n]:Show(true)
+            ink(values[n],value,active)
+        end
+    end
+    pair(1,"ÍÀ ÐÓÊÀÕ","ÍÀ Ñ×¨ÒÅ",true)
+    row(w,3,"Ðóáëè")
+    pair(2,account.amount("RUB",core.cash("RUB")),account.amount("RUB",core.balance("RUB")))
+    local names={USD="Äîëëàðû ÑØÀ",EUR="Åâðî",UAH="Ãðèâíû",BTC="Áèòêîèí",ETH="Ýôèð"}
+    for i=1,5 do
+        local code=account.offer(i,1,true).code
+        local selected=w.index==i
+        local paper=core.cash(code)
+        row(w,i+3,(selected and ">   " or "     ")..names[code],selected)
+        pair(i+2,paper and account.amount(code,paper) or "—",account.holding(i),selected)
+        if selected then select_row(w,i+3) end
+    end
+end
+function cargo(w,used,reserved)
+    if not w.panel then return end
+    for i,c in ipairs(w.panel.cells) do
+        local n=i<=used and GetARGB(255,163,183,145) or i<=used+reserved and GetARGB(255,232,174,90)
+            or GetARGB(255,65,84,71)
+        c:SetTextureColor(n)
+        c:Show(true)
+    end
+end

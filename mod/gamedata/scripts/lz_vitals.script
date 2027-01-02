@@ -56,6 +56,9 @@ local function used(o,sec)
     local food=ini_sys:r_float_ex(sec,"eat_satiety") or 0
     local drink=-(ini_sys:r_float_ex(sec,"eat_thirstiness") or 0)/10
     local f,w=lz_health.consume(t,sec,food,drink)
+    if lz_story and lz_health.balanced(t)>0 then lz_story.note("balanced") end
+    if lz_story and food>0 then lz_story.note("meal") end
+    if lz_story and lz_health.medicine(sec) then lz_story.note("care") end
     if lz_compat.active("needs") then last.meal,last.drink=(last.meal or 0)+f,(last.drink or 0)+w end
     -- Do not refund negative effects of meds or alcohol as passive decay.
     last.food,last.water=nil,nil
@@ -65,6 +68,7 @@ local function used(o,sec)
     end
 end
 local function slept(hours)
+    if lz_story and (hours or 0)>0 then lz_story.note("sleep") end
     local bonus=lz_health.sleep(state(),hours,safe())
     if lz_compat.active("needs") then last.rest=(last.rest or 0)+bonus end
     last.pos,last.power,last.env=nil,nil,nil
@@ -190,6 +194,7 @@ function pay(q)
     end
     t,revision=after,revision+1
     if lz_family then lz_family.cost("doctor",q.price) end
+    if lz_story then lz_story.note("clinic") end
     return true,"vit_done"
 end
 function home_offer()
@@ -212,6 +217,7 @@ function home_pay(tkt)
     local after=lz_health.clone(t)
     if not lz_health.treat(after,q.level) or not lz_base.clinic(q.room,q.item,q.stamp) then return false,"changed" end
     t,revision=after,revision+1
+    if lz_story then lz_story.note("clinic") end
     return true,"vit_treated"
 end
 local function motion(info,o,owner)

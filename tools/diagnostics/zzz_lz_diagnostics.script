@@ -1,4 +1,4 @@
--- Living Zone 0.35.8 optional observer. No save keys, files or game ticks of its own.
+-- Living Zone 0.35.9 optional observer. No save keys, files or game ticks of its own.
 local seq,epoch,mark,call=0,0,0,0
 local live,last,scan,sample,stall=false,0,0,0,0
 local next_id,area=nil,"-"
@@ -59,6 +59,10 @@ local function snapshot()
         row["bank_"..code]=lz_core.balance(code)
         if code~="BTC" and code~="ETH" then row["cash_"..code]=lz_core.cash(code) end
     end
+    if _G.lz_story and lz_story.snapshot then
+        local story=lz_story.snapshot()
+        if story then row.chapter,row.ending,row.tapes=story.step,story.ending,story.counts.tape or 0 end
+    end
     emit("state",row)
 end
 local function checkpoint()
@@ -84,8 +88,8 @@ local ops={
     clothing="toggle",comms="confirm send",depot="command",dispatch="command casualty",
     enterprise="command",home="start purchase",home_shop="command",industry="command",
     population="help traded",jobs="accept collect",patrol="order assign",ruck="command",shelter="purchase",
-    shipments="sign collect",special="confirm",vitals="pay home_pay",wallet="settle",
-    core="transfer exchange native_payment order_fittings collect_fittings",
+    shipments="sign collect",special="confirm reserve",shelf="toggle",furniture="place",vitals="pay home_pay",wallet="settle",
+    story="confirm listen",core="note_confirm story_pay transfer exchange native_payment order_fittings collect_fittings",
     pda="UILZFinance.Action",armory="UILZArmory.Action",home_pda="UILZHome.Action"
 }
 local function before(op,id,a,b,c)
@@ -179,14 +183,14 @@ local function loaded(d)
     local family=s.family or {}
     emit("world",{roads=size(d.lz_roads),people=size(d.lz_people and d.lz_people.members),
         homes=size(d.lz_homes and d.lz_homes.entries),mail=size(d.lz_network and d.lz_network.mail),
-        choice=s.choice,origin=s.origin,jobs=s.jobs,debt=family.total,paid=family.paid,
+        chapter=d.lz_story and d.lz_story.step,choice=s.choice,origin=s.origin,jobs=s.jobs,debt=family.total,paid=family.paid,
         food=v.food,water=v.water,rest=v.rest,pain=v.pain,blood=v.blood})
 end
 local started=false
 function on_game_start()
     if started then return end
     started=true
-    guarded("boot",emit,"boot",{build="0.35.8",key="F10"})
+    guarded("boot",emit,"boot",{build="0.35.9",key="F10"})
     register("load_state",function(data)
         flush()
         epoch=epoch+1

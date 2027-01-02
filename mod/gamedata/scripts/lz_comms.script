@@ -53,6 +53,7 @@ function send(key)
         end
     end
     lz_network.advance(state,v)
+    if lz_story then lz_story.note("mail");lz_story.note("mail_"..key) end
     return true
 end
 function mail()
@@ -96,6 +97,7 @@ function confirm(q)
     revision=revision+1
     if lz_family then lz_family.cost("service",q.fee) end
     sync()
+    if lz_story then lz_story.note("service") end
     return true,"net_done"
 end
 local function update()

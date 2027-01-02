@@ -85,6 +85,7 @@ function command(action,id,where)
         if not a or a.z=="overflow" then return false,"stale" end
         ok,why=lz_grid.move(g,id,a.z,a.x,a.y,not a.rot)
     end
+    if ok and lz_story and (action=="move" or action=="turn") then lz_story.note("grid") end
     if ok then commit(g) end
     return ok,why
 end
@@ -186,6 +187,12 @@ function install()
         end
         if self.mode=="loot" and bag=="actor_bag" then
             local o=type(obj)=="number" and level.object_by_id(obj) or obj
+            local box=lz_shelf and self:GetPartner()
+            local home=box and lz_home.box_owner(box:id())
+            if o and home and not lz_shelf.accepts(home,o:section()) then
+                actor_menu.set_msg(1,"Место зарезервировано для груза.",4)
+                return
+            end
             if o and o:section():sub(1,9)=="lz_cloth_" then
                 local it=current().items[o:id()]
                 if it and it.worn then tell("remove");return end
@@ -206,6 +213,19 @@ function install()
             local ids={cell.ID}
             for id in pairs(cell.childs or {}) do ids[#ids+1]=id end
             return many(self,ids)
+        end
+        if self.mode=="loot" and bag=="actor_bag" and lz_shelf then
+            local box=self:GetPartner()
+            local home=box and lz_home.box_owner(box:id())
+            if home then
+                local cell=self.CC.actor_bag:GetCell_ID(obj:id())
+                local n=1
+                for _ in pairs(cell and cell.childs or {}) do n=n+1 end
+                if not lz_shelf.accepts(home,obj:section(),n) then
+                    actor_menu.set_msg(1,"Место зарезервировано для груза.",4)
+                    return
+                end
+            end
         end
         return stock_group(self,obj,bag,...)
     end

@@ -33,6 +33,10 @@ end
 
 -- Keep only a short history. The sequence number survives receipt eviction.
 local function commit(day,kind,label,count,delta,npc)
+    if lz_story then
+        lz_story.note(kind)
+        if kind=="fx" and (label=="BTC" or label=="ETH") then lz_story.note("crypto") end
+    end
     state.day = math.max(day,state.day)
     local rows = state.receipts
     rows[#rows+1] = {id=state.next_id, day=day, kind=kind, label=label,
@@ -44,6 +48,15 @@ local function commit(day,kind,label,count,delta,npc)
     return true
 end
 
+function story_pay(index,n)
+    if posting or not n or n<=0 or n~=math.floor(n) or state.lots.RUB+n>2147483647
+        or index~=(state.story_index or 0)+1 or index>40 then return false end
+    state.story_index=index
+    state.lots.RUB=state.lots.RUB+n
+    commit(lz_wallet.get_day(),"story","RUB",n,n,"radio")
+    state.receipts[#state.receipts].channel="bank"
+    return true
+end
 -- A bounded sales history survives the 32 visible receipt limit.
 local function sold(day,amount)
     if amount<=0 then return end
@@ -142,6 +155,7 @@ function native_payment(q,cart,ui,original,...)
     if not settled(q.ticket,q.day,cart,delta,other) then return false,"changed" end
     local r=state.receipts[#state.receipts]
     if converted then
+        if lz_story and q.code~="RUB" then lz_story.note("tender") end
         r.tender,r.units,r.channel=q.code,q.buy and -q.n or q.n,q.method
     end
     if not ok then error(err) end
@@ -320,6 +334,7 @@ function order_fittings(q,gun,plan)
         or now.day~=q.day or now.id~=q.id or now.region~=q.region then return false,"changed" end
     if not lz_builds.online(now.region) then return false,"offline" end
     if state.lots.RUB<now.total then return false,"funds" end
+    if lz_story then lz_story.note("parts") end
     state.delivery={id=state.next_id,due=now.due,queue=now.missing,paid=now.total}
     state.lots.RUB=state.lots.RUB-now.total
     commit(now.day,"buy",game.translate_string("st_lz_armory"),#now.missing,-now.total,"lz_armory")
@@ -350,10 +365,74 @@ function collect_fittings()
     return true,"collected"
 end
 
+-- Cash held in a sealed bundle is an item, never part of a spendable balance.
+local bundles={RUB=1000,USD=10,EUR=10,UAH=10}
+local redeemed={}
+function bundle(code)
+    local n=bundles[code]
+    if not n then return end
+    local sec="lz_notes_"..string.lower(code)
+    local found,count=nil,0
+    if db.actor.iterate_ruck then
+        db.actor:iterate_ruck(function(_,o)
+            if o:section()==sec and not redeemed[o:id()] then
+                count=count+1
+                if not found or found:id()>o:id() then found=o end
+            end
+        end,nil)
+    end
+    return n,sec,found,count
+end
+function note_offer(code,opening)
+    local n,sec,o=bundle(code)
+    if not n or (opening and not o) or (not opening and cash(code)<n) then return end
+    return {ticket=ticket(),code=code,notes=true,opening=opening,n=n,sec=sec,
+        balance=cash(code),item=opening and o:id() or nil}
+end
+function note_confirm(q)
+    if not q or not current(q.ticket) or not q.notes then return false end
+    local n,sec,o=bundle(q.code)
+    if not n or n~=q.n or sec~=q.sec or cash(q.code)~=q.balance then return false end
+    local opening=q.opening
+    local rub=q.code=="RUB"
+    local result=q.balance+(opening and n or -n)
+    if result<0 or result>(rub and 2147483647 or 1000000) then return false end
+    if opening then
+        if not o or o:id()~=q.item or redeemed[q.item] then return false end
+    elseif lz_ruck and not lz_ruck.accepts({sec}) then return false end
+    local a=db.actor
+    local function move(amount)
+        if not rub then state.paper[q.code]=amount;return true end
+        local ok=pcall(function()a:give_money(amount-a:money())end)
+        return ok and a:money()==amount
+    end
+    posting=true
+    local success=move(result)
+    if success then
+        local ok,done
+        if opening then
+            ok,done=pcall(alife_release,o)
+            if ok and done then redeemed[q.item]=true end
+        else
+            ok,done=pcall(alife_create,sec,a,true)
+            if ok and done and type(done.id)=="number" then redeemed[done.id]=nil end
+        end
+        success=ok and done
+    end
+    if not success then
+        if not move(q.balance) then printf("[Living Zone] cash rollback failed %s",q.code) end
+        posting=false
+        return false
+    end
+    posting=false
+    return commit(lz_wallet.get_day(),opening and "unseal" or "seal",q.code,n,rub and result-q.balance or 0,"wallet")
+end
+
 local function save(data)
     data.living_zone = copy(state)
 end
 local function load_game(data)
+    redeemed={}
     posting=false
     epoch = epoch+1
     local saved = data and data.living_zone
@@ -368,5 +447,5 @@ end
 function on_game_start()
     RegisterScriptCallback("save_state",save)
     RegisterScriptCallback("load_state",load_game)
-    printf("[Living Zone] 0.35.8 core ready")
+    printf("[Living Zone] 0.35.9 core ready")
 end

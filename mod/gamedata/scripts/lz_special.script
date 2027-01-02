@@ -56,6 +56,15 @@ function active()
     tick()
     return state.active and lz_health.clone(state.active)
 end
+function reserve(i,id,rev,value)
+    local a=get().active
+    local d=a and a.courier
+    if busy or not d or a.id~=id or a.rev~=rev or d.site~=i or clock()>=d.eta+72 then return false end
+    d.reserved=value==true
+    a.rev=a.rev+1
+    epoch=epoch+1
+    return true
+end
 local function crypto(code)
     if code~="ETH" then return true end
     return lz_network.permits(lz_comms.status(),code)
@@ -116,6 +125,7 @@ function offer(action,x)
             site=a.courier.site
             local box=lz_home.here()==site and lz_shelter.box(site)
             if not box or box:id()~=a.courier.box then return nil,"home" end
+            if lz_shelf and not lz_shelf.issue(site) then return nil,"shelf" end
             boxid=box:id()
         elseif method=="moving" or method=="blocked" then return nil,method
         else
@@ -198,6 +208,7 @@ function confirm(t)
         if q.site then pcall(lz_shelter.scan,q.site) end
         if a.route~="pickup" or q.site then lz_vitals.earn("logistics",8,"order"..a.id) end
     end
+    if lz_story then lz_story.note("special_"..action) end
     return true,action
 end
 local next_update=0

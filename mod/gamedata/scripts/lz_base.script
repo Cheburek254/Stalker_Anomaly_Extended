@@ -32,6 +32,14 @@ local function new(hour)
     if lz_supplier then lz_supplier.seed(s) end
     return s
 end
+function built(i,k)
+    local r=lz_home.get(i)
+    if not r or not r.owned then return false end
+    if k=="rack" or k=="bed" then return r[k]==true end
+    local t=world and world.facility and world.facility.modules
+    local site=t and t[lz_home.sites[i].id]
+    return site and site[k] and (site[k].level or 0)>0 or false
+end
 function radio()
     if not world then return 0 end
     local i=lz_home.here()
@@ -212,6 +220,7 @@ function confirm(t)
         local k=goods[t.k]
         local b=lz_depot.bin(world,lz_home.sites[t.i].id)
         local box=lz_shelter.box(t.i)
+        if lz_shelf and not lz_shelf.accepts(t.i,physical[k]) then return false end
         b[k]=b[k]-1
         local ok,result=pcall(alife_create,physical[k],box,true)
         if not ok or not result then b[k]=b[k]+1;return false end
@@ -230,6 +239,11 @@ function confirm(t)
             if t.delta<0 then lz_family.cost("home",-t.delta)
             elseif t.delta>0 then lz_family.record("loot",t.delta) end
         end
+    end
+    if lz_story then
+        local key=({supply_official="official",supply_shadow="shadow",build="build",install="build",
+            run="production",queue="production",redeem="production",send="escort",insured="escort"})[t.op]
+        if key then lz_story.note(key) end
     end
     revision=revision+1
     if lz_vitals then

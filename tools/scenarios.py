@@ -19,7 +19,7 @@ def engine(*extra):
         _G[name]=env
         setfenv(assert(loadstring(s,name)),env)()
     end""")
-    for name in ['lz_wallet','lz_market','lz_supply',*extra]:
+    for name in ['lz_panel','lz_wallet','lz_market','lz_supply',*extra]:
         load(name,(SCRIPTS/(name+'.script')).read_bytes())
     return vm
 

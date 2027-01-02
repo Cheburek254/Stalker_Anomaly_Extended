@@ -1,4 +1,6 @@
 * text=auto eol=lf
 *.script text eol=crlf
 *.cmd text eol=crlf
+*.dds binary
+*.ogf binary
 *.csv text eol=lf

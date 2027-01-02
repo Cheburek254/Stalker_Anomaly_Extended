@@ -34,6 +34,66 @@ local function sync_slot(obj,hud,slot,keys,state)
     return true
 end
 
+-- MT renders HUD and world attachments in separate coordinate systems.
+-- Stock skeletons remain intact. Geometry here is a sleeve, not an IK edit.
+local function mount(off,hud,kind,pistol)
+    local i=hud and 4 or 1
+    local h,l,rear=off[i]/1000,off[i+1]/1000,off[i+2]/1000
+    local k=pistol and .54 or math.min(1,l/.57)
+    local z=math.min(.32,l*.55)
+    local size,back=math.max(.55,k),math.max(.01,rear)
+    if kind=="cover" then return 0,h+.016*size,.099*k,1.04*size,.74*size,.90*k end
+    if kind=="rail" then return 0,h+.031*size,.093*k,size,.46*size,k end
+    if kind=="stock" then return 0,h-.008,-back+.106*size,1.08*size,size,.96*size end
+    if kind=="grip" then return 0,h-.071*size,.005,1.18*size,.94*size,1.14*size end
+    if kind=="balance" then return .025*size,h+.005,.11*k,.28*size,size,size end
+    if kind=="front" then return 0,h,z,1.06*size,.90*size,size end
+    if kind=="lamp" or kind=="dot" then return .04*size,h-.005,z+.015,.84*size,.84*size,.84*size end
+end
+function available(o)
+    return o and o.add_attachment and o.get_attachment and o.remove_attachment and getFS and
+        lz_mounts and lz_mounts.sites[o:section()]
+end
+function enabled(o)
+    return not se_load_var(o:id(),nil,"lz_no_overlay")
+end
+local function decorate(o,offsets,slot,part,hud,pistol)
+    local name="lz_fit_"..slot..(hud and "_hands" or "_world")
+    local a=o:get_attachment(name)
+    local kind=part and part:match("_(%w+)$")
+    local model=kind and "dynamics\\lz\\"..part
+    if a and (not part or a:get_model()~=model) then
+        o:remove_attachment(name)
+        a=nil
+    end
+    if not part or a then return end
+    local x,y,z,sx,sy,sz=mount(offsets,hud,kind,pistol)
+    if not x or not getFS():exist("$game_meshes$",model..".ogf") then return end
+    a=o:add_attachment(name,model)
+    if not a then return end
+    a:set_type(hud and 0 or 1)
+    if hud then a:set_hud_category(2) end
+    a:set_scale(sx,sy,sz)
+    a:set_position(x,y,z)
+end
+local function overlay(o,group,slot,keys,state)
+    local offsets=available(o)
+    if not offsets then return end
+    local active
+    if enabled(o) then
+        for _,k in ipairs(keys) do
+            if state[k] and state[k].active then active=k;break end
+        end
+    end
+    decorate(o,offsets,slot,active,false,group=="pistol")
+    decorate(o,offsets,slot,active,true,group=="pistol")
+end
+function toggle(o)
+    if not available(o) then return end
+    se_save_var(o:id(),nil,"lz_no_overlay",enabled(o))
+    sync(o,se_load_var(o:id(),nil,"lz_fittings"))
+    return enabled(o)
+end
 function sync(obj,state)
     local group=lz_fittings.groups[obj:section()]
     if not group or not ini_sys.r_bool_ex then return end
@@ -42,6 +102,9 @@ function sync(obj,state)
             pcall(sync_slot,obj,false,slot,keys,state or {})
             local active=db.actor:active_item()
             if active and active:id()==obj:id() then pcall(sync_slot,obj,true,slot,keys,state or {}) end
+        else
+            local ok,err=pcall(overlay,obj,group,slot,keys,state or {})
+            if not ok then printf("[Living Zone] attachment failed: %s",tostring(err)) end
         end
     end
 end

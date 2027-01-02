@@ -73,6 +73,8 @@ def main():
             run('node', ROOT/'tests'/(name+'_ui.cjs'))
     tool('release35')
     if not args.skip_views:
+        tool('gallery35')
+        run('node',ROOT/'tests/gallery_ui.cjs')
         tool('hub35',str(tested),*(['--profile'] if args.mo2 else []))
         run('node',ROOT/'tests/hub_ui.cjs')
 

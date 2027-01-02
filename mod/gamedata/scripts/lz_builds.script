@@ -93,7 +93,8 @@ function quote(gun,plan)
             keys[#keys+1]=k.."="..q.status[k]
         end
     end
-    q.fee=math.ceil(q.subtotal*15/100)
+    local ending=lz_story and lz_story.benefit()
+    q.fee=math.ceil(q.subtotal*((ending==2 or ending==4) and 12 or 15)/100)
     q.total=q.subtotal+q.fee
     q.signature=table.concat(keys,"|")
     return q

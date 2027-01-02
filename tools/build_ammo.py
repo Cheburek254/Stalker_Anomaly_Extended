@@ -191,6 +191,7 @@ def generate(game, scripts=None):
         'remove_tip':'Вернуть выбранную деталь в рюкзак?',
         'save_tip':'Перезаписать выбранный пресет?',
         'installed':'Комплект установлен.','available':'Все детали уже есть.',
+        'hide_model':'Скрыть обвес','show_model':'Показать обвес',
     }.items():string('st_lz_work_'+k,msg)
     ET.indent(text)
     files['text/rus/st_lz_arsenal.xml']=ET.tostring(text,encoding='windows-1251',xml_declaration=True)+b'\n'

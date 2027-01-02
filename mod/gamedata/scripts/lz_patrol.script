@@ -259,6 +259,7 @@ function order(k,op,quote)
     else return false,"changed" end
     p.revision=v.revision+1
     posts[k]=p
+    if lz_story and op=="report" then lz_story.note("report") end
     return true,"done_"..op
 end
 local function save(d)

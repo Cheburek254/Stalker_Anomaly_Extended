@@ -10,7 +10,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = Path('C:/Games/LivingZone/Anomaly-MT/appdata/logs')
-VERSION = '0.35.8'
+VERSION = '0.35.9'
 BOOT = re.compile(r'\[Living Zone\]\s+([\d.]+)\s+core ready')
 FATAL = re.compile(r'FATAL ERROR|unhandled exception|access violation|DXGI_ERROR_DEVICE_\w+|out of memory|stack overflow',re.I)
 SCRIPT = re.compile(r'lua error|script (?:runtime )?error|stack traceback|attempt to (?:index|call|perform|compare)|bad argument #|assertion failed|cannot open script|cannot load.*\.script|(?:lz_\w+\.script:\d+).*(?:error|nil)|\[Living Zone\].*(?:error|failed|skipped|unavailable)',re.I)
@@ -39,7 +39,7 @@ def analyze(path):
     findings=[]
     totals=Counter()
     versions=[]
-    last_seq=epoch=receipt=None
+    last_seq=epoch=receipt=chapter=None
     session=n=0
     close=False
     fatal=None
@@ -100,7 +100,7 @@ def analyze(path):
             if turn!=epoch or event in ('load','boot'):
                 incomplete()
                 denies.clear()
-                receipt=None
+                receipt=chapter=None
                 epoch=turn
                 if event=='load':
                     history.clear()
@@ -140,6 +140,13 @@ def analyze(path):
                 if integer(d,'fee',0)<0:
                     add('P1','Отрицательная комиссия',info)
             elif event=='state':
+                if 'chapter' in d:
+                    step=integer(d,'chapter')
+                    if not 1<=step<=41 or (chapter is not None and step<chapter):
+                        add('P1','Откат или неверный номер главы',info,'Сравнить с архивом КПК в той же загрузке.')
+                    if step==41 and integer(d,'ending',0) not in (1,2,3,4):
+                        add('P1','Нет эпилога после финала',info)
+                    chapter=step
                 for key,value in d.items():
                     if key.startswith(('cash_','bank_')):
                         try:
